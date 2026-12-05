@@ -1,0 +1,14 @@
+{
+  "name": "astra",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node packages/astra/src/main.ts"
+  }
+}

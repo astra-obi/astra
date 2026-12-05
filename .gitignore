@@ -1,0 +1,20 @@
+# deps / build
+node_modules/
+dist/
+dist-test/
+*.tsbuildinfo
+
+# secrets: never commit
+.env
+.env.*
+!.env.example
+*.key
+
+# installed exts: in dev the repo root is the config dir
+/exts/
+
+# design notes and plans, kept locally
+/spec/
+
+# os / editor
+.DS_Store
