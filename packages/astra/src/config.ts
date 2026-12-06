@@ -9,6 +9,8 @@
 //     "port": 8080
 //   }
 //
+// Public settings only: secrets come from env vars or .env (server/secrets).
+//
 
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";

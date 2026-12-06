@@ -8,17 +8,16 @@
 import { NovantDx } from "@astra-obi/dx-novant/novant-dx";
 import { httpMod } from "@astra-obi/server/http-mod";
 import { serve } from "@astra-obi/server/httpd";
+import { loadSecrets } from "@astra-obi/server/secrets";
 import { loadConfig } from "./config.ts";
 
-// TODO FIXIT
-const API_KEY = "ak_PASTE_KEY_HERE";
-
 try {
-  // load astra.json
+  // load astra.json and secrets
   const { host, port } = await loadConfig();
+  const secrets = await loadSecrets(process.cwd());
 
   // create dx
-  const dx = new NovantDx({ apiKey: API_KEY });
+  const dx = new NovantDx({ secrets });
 
   // start httpd server
   const httpd = await serve({ host, port, handler: httpMod({ dx }) });
