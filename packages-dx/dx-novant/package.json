@@ -1,0 +1,14 @@
+{
+  "name": "@astra-obi/dx-novant",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Astra dx for Novant",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@astra-obi/server": "0.0.0",
+    "@novant/sdk": "^0.3.0"
+  }
+}

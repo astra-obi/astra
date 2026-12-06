@@ -5,6 +5,7 @@
   "type": "module",
   "description": "The Astra command line interface",
   "dependencies": {
+    "@astra-obi/dx-novant": "0.0.0",
     "@astra-obi/server": "0.0.0"
   }
 }
