@@ -1,0 +1,10 @@
+{
+  "name": "@astra-obi/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Astra HTTP server",
+  "exports": {
+    "./*": "./src/*.ts"
+  }
+}
