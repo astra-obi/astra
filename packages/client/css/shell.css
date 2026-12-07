@@ -1,0 +1,34 @@
+/* Copyright (c) The Astra-OBI Authors */
+/* SPDX-License-Identifier: MIT */
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+.shell {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+
+.shell-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid #ddd;
+}
+
+.shell-brand {
+  font-weight: 600;
+}
+
+.shell-proj {
+  color: #555;
+}
+
+.shell-content {
+  padding: 24px;
+}

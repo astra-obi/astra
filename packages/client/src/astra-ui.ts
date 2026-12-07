@@ -6,15 +6,23 @@
 //
 
 import type { Proj } from "@astra-obi/shared/proj";
+import { Shell } from "./shell.ts";
 
 export const AstraUi = {
   /** Boot Astra user interface. */
   async boot(root: HTMLElement): Promise<void> {
-    // TODO FIXIT: temp page; shows the proj once it loads in the background
-    root.replaceChildren("Loading...");
+
+    // init shell
+    const shell = new Shell(root);
+
+    // TODO FIXIT: temp view; shows the proj once it loads in the background
+    shell.content.replaceChildren("Loading...");
     loadProj().then(
-      (proj) => showProj(root, proj),
-      (err) => root.replaceChildren(`Could not load the project: ${err.message}`),
+      (proj) => {
+        shell.setProjName(proj.name);
+        showProj(shell.content, proj);
+      },
+      (err) => shell.content.replaceChildren(`Could not load the project: ${err.message}`),
     );
   },
 };
@@ -28,7 +36,7 @@ async function loadProj(): Promise<Proj> {
   return res.json();
 }
 
-function showProj(root: HTMLElement, proj: Proj): void {
+function showProj(content: HTMLElement, proj: Proj): void {
   const h1 = document.createElement("h1");
   h1.textContent = proj.name;
   const dl = document.createElement("dl");
@@ -44,7 +52,7 @@ function showProj(root: HTMLElement, proj: Proj): void {
     dd.textContent = String(value);
     dl.append(dt, dd);
   }
-  root.replaceChildren(h1, dl);
+  content.replaceChildren(h1, dl);
 }
 
 await AstraUi.boot(document.body);
