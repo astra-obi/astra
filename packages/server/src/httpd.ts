@@ -10,8 +10,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import zlib from "node:zlib";
-
-export type Handler = (req: Request) => Response | Promise<Response>;
+import type { HttpMod } from "./http-mod.ts";
 
 /** A running httpd instance. */
 export interface Httpd {
@@ -25,7 +24,10 @@ export interface Httpd {
 export interface ServeOptions {
   host: string;
   port: number;
-  handler: Handler;
+
+  /** The root mod: services every request. */
+  mod: HttpMod;
+
   onError?: (err: unknown) => void;
 }
 
@@ -34,7 +36,7 @@ export function serve(opts: ServeOptions): Promise<Httpd> {
   const onError = opts.onError ?? ((err) => console.error(err));
 
   const server = http.createServer(async (nodeReq, nodeRes) => {
-    // Abort the handler if the client goes away before we finish.
+    // Abort the mod if the client goes away before we finish.
     const ac = new AbortController();
     nodeRes.on("close", () => {
       if (!nodeRes.writableFinished) {
@@ -54,7 +56,7 @@ export function serve(opts: ServeOptions): Promise<Httpd> {
 
     let res: Response;
     try {
-      res = await opts.handler(req);
+      res = await opts.mod.service(req);
     } catch (err) {
       onError(err);
       res = new Response("internal error", { status: 500 });

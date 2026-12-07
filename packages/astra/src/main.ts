@@ -6,9 +6,8 @@
 //
 
 import { NovantDx } from "@astra-obi/dx-novant/novant-dx";
-import { HttpMod } from "@astra-obi/server/http-mod";
-import { httpRoutes } from "@astra-obi/server/http-routes";
 import { serve } from "@astra-obi/server/httpd";
+import { RootMod } from "@astra-obi/server/root-mod";
 import { loadSecrets } from "@astra-obi/server/secrets";
 import { loadConfig } from "./config.ts";
 
@@ -21,7 +20,7 @@ try {
   const dx = new NovantDx({ secrets });
 
   // start httpd server
-  const httpd = await serve({ host, port, handler: new HttpMod(httpRoutes({ dx })).handler });
+  const httpd = await serve({ host, port, mod: new RootMod({ dx }) });
   console.log(`astra listening on http://${host}:${port}`);
 
   // stop cleanly: finish the requests in flight, then exit

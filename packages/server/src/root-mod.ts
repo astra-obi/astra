@@ -2,39 +2,42 @@
 // SPDX-License-Identifier: MIT
 
 //
-// Astra HTTP routes:
+// Astra root mod:
 //
-//   static    GET   /static/{path}  static assets
-//   pages     GET   /{page}         HTML pages
-//   data      GET   /data/{name}    JSON data
-//   actions   POST  /action/{name}  User actions
+//   static   GET /static/{path}   Static assets
+//   pages    GET /{page}          HTML pages
+//   data     GET /data/{name}     JSON data
+//   actions  POST /action/{name}  User actions
 //
 
 import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { fileURLToPath } from "node:url";
 import type { Dx } from "./dx.ts";
-import type { Route } from "./http-mod.ts";
+import { HttpMod } from "./http-mod.ts";
 
-export interface HttpRoutesOptions {
+export interface RootModOptions {
   dx: Dx;
 }
 
-/** Astra's routes, for HttpMod. */
-export function httpRoutes(opts: HttpRoutesOptions): Route[] {
-  const { dx } = opts;
-  return [
-    // pages
-    { method: "GET", path: "/", handler: indexPage },
+/** The root mod httpd serves: Astra's routes. */
+export class RootMod extends HttpMod {
+  constructor(opts: RootModOptions) {
+    const { dx } = opts;
+    super([
+      // static
+      { method: "GET", path: "/static/client/astra-ui.js", handler: () => clientJs("astra-ui") },
 
-    // actions
+      // pages
+      { method: "GET", path: "/", handler: indexPage },
 
-    // data
-    { method: "GET", path: "/data/proj", handler: async () => Response.json(await dx.proj()) },
+      // data
+      { method: "GET", path: "/data/proj", handler: async () => Response.json(await dx.proj()) },
 
-    // static
-    { method: "GET", path: "/static/client/astra-ui.js", handler: () => clientJs("astra-ui") },
-  ];
+      // actions
+      // TODO FIXIT
+    ]);
+  }
 }
 
 // pages

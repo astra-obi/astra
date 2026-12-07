@@ -2,42 +2,30 @@
 // SPDX-License-Identifier: MIT
 
 //
-// Astra HTTP mod: matches requests to routes
+// Astra HTTP mod: services requests, by default through routes
 //
 
-import type { Handler } from "./httpd.ts";
-
-/** One route: a method, a path pattern, and its handler. */
-export interface Route {
-  method: "GET" | "POST";
-
-  /** The path, where a `{name}` segment matches any one segment: "/data/x/{id}". */
-  path: string;
-
-  handler: RouteHandler;
-}
-
-/** Handles a request matched to a route; `args` holds its path's `{name}` segments. */
-export type RouteHandler = (req: Request, args: RouteArgs) => Response | Promise<Response>;
-
-export type RouteArgs = Readonly<Record<string, string>>;
+import type { HttpRoute, HttpRouteArgs } from "./http-route.ts";
 
 /**
- * Matches each request to the first route whose path and method fit, and calls
- * its handler. A path no route has is a 404; a path with no route for the
- * method is a 405. GET routes answer HEAD too.
+ * Base class for a mod: something that services HTTP requests. The contract is
+ * `service`; by default it routes each request to the first of `routes` whose
+ * path and method fit. A subclass gives its routes to the constructor, and can
+ * override `service` to do more (or something else) around them.
  */
 export class HttpMod {
-  readonly #routes: CompiledRoute[];
+  readonly #routes: CompiledHttpRoute[];
 
-  constructor(routes: Route[]) {
-    this.#routes = routes.map(compile);
+  constructor(routes: HttpRoute[] = []) {
+    this.#routes = routes.map(compileRoute);
   }
 
-  /** The handler to serve. */
-  readonly handler: Handler = (req) => this.#service(req);
-
-  #service(req: Request): Response | Promise<Response> {
+  /**
+   * Service `req`. By default: call the matching route's handler. A path no
+   * route has is a 404; a path with no route for the method is a 405. GET
+   * routes answer HEAD too.
+   */
+  async service(req: Request): Promise<Response> {
     const segs = splitPath(new URL(req.url).pathname);
     if (segs === undefined) {
       return text(400, "Bad request");
@@ -66,17 +54,19 @@ export class HttpMod {
   }
 }
 
-interface CompiledRoute extends Route {
+/** A route ready to match against a request's path segments. */
+interface CompiledHttpRoute extends HttpRoute {
   /** The `{name}` args if `segs` fit this route's path, else undefined. */
-  match(segs: string[]): RouteArgs | undefined;
+  match(segs: string[]): HttpRouteArgs | undefined;
 }
 
-function compile(route: Route): CompiledRoute {
+/** Compile `route` for matching; throws if its path is malformed. */
+function compileRoute(route: HttpRoute): CompiledHttpRoute {
   const pattern = splitPath(route.path);
   if (pattern === undefined) {
     throw new Error(`bad route path: ${route.path}`);
   }
-  const match = (segs: string[]): RouteArgs | undefined => {
+  const match = (segs: string[]): HttpRouteArgs | undefined => {
     if (segs.length !== pattern.length) {
       return undefined;
     }
