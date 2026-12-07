@@ -22,9 +22,10 @@ export class Shell {
 
   /** Build the shell and mount it into `root`, replacing what it holds. */
   constructor(root: HTMLElement) {
-    const brand = document.createElement("span");
-    brand.className   = "shell-brand";
-    brand.textContent = "Astra";
+    const brand = document.createElement("img");
+    brand.className = "shell-brand";
+    brand.src       = "/static/brand/astra-logo-light.png";
+    brand.alt       = "Astra";
 
     this.#projName = document.createElement("span");
     this.#projName.className = "shell-proj";

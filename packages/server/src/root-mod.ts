@@ -21,8 +21,9 @@ export interface RootModOptions {
 }
 
 // look up static resource dirs
-const clientJsDir = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/astra-ui")));
-const clientCssDir = join(clientJsDir, "..", "css");
+const clientJsDir    = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/astra-ui")));
+const clientCssDir   = join(clientJsDir, "..", "css");
+const clientBrandDir = join(clientJsDir, "..", "brand");
 
 /** The root mod httpd serves: Astra's routes. */
 export class RootMod extends HttpMod {
@@ -30,8 +31,9 @@ export class RootMod extends HttpMod {
     const { dx } = opts;
     super([
       // static resources
-      { method: "GET", path: "/static/js/*",  handler: staticRouteHandler(clientJsDir)  },
-      { method: "GET", path: "/static/css/*", handler: staticRouteHandler(clientCssDir) },
+      { method: "GET", path: "/static/brand/*", handler: staticRouteHandler(clientBrandDir) },
+      { method: "GET", path: "/static/css/*",   handler: staticRouteHandler(clientCssDir)   },
+      { method: "GET", path: "/static/js/*",    handler: staticRouteHandler(clientJsDir)    },
 
       // pages
       { method: "GET", path: "/", handler: indexPage },
@@ -54,6 +56,7 @@ const indexHtml = `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Astra</title>
+  <link rel="icon" type="image/png" href="/static/brand/astra-icon.png">
   <link rel="stylesheet" href="/static/css/shell.css">
   <script type="module" src="/static/js/astra-ui.ts"></script>
 </head>

@@ -22,7 +22,8 @@ body {
 }
 
 .shell-brand {
-  font-weight: 600;
+  display: block;
+  height: 24px;
 }
 
 .shell-proj {
