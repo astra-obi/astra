@@ -9,6 +9,7 @@ import http from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
+import zlib from "node:zlib";
 
 export type Handler = (req: Request) => Response | Promise<Response>;
 
@@ -132,9 +133,66 @@ async function writeResponse(
     nodeRes.setHeader("set-cookie", cookies);
   }
 
+  // Gzip when the body is worth it and the client accepts it. HEAD gets the
+  // same headers as GET would, just no body.
+  const gzip = res.body !== null && shouldGzip(req, res);
+  if (gzip) {
+    nodeRes.setHeader("content-encoding", "gzip");
+    nodeRes.removeHeader("content-length"); // the size changes
+  }
+  if (res.body !== null) {
+    nodeRes.appendHeader("vary", "accept-encoding");
+  }
+
   if (res.body === null || req.method === "HEAD") {
     nodeRes.end();
     return;
   }
-  await pipeline(Readable.fromWeb(res.body as NodeReadableStream<Uint8Array>), nodeRes);
+  const body = Readable.fromWeb(res.body as NodeReadableStream<Uint8Array>);
+  if (gzip) {
+    // best compression: bandwidth costs more than CPU
+    await pipeline(body, zlib.createGzip({ level: zlib.constants.Z_BEST_COMPRESSION }), nodeRes);
+  } else {
+    await pipeline(body, nodeRes);
+  }
+}
+
+/**
+ * Whether to gzip `res`: a text-like body not already encoded, for a client
+ * that accepts gzip. Gzip only, no br: browsers offer br only over HTTPS, and
+ * a proxy in front of Astra can add it there.
+ */
+function shouldGzip(req: Request, res: Response): boolean {
+  return (
+    !res.headers.has("content-encoding") &&
+    isCompressible(res.headers.get("content-type")) &&
+    acceptsGzip(req.headers.get("accept-encoding"))
+  );
+}
+
+/** Whether a body of this type shrinks when compressed (images, fonts, ... already are). */
+function isCompressible(contentType: string | null): boolean {
+  const type = (contentType ?? "").split(";")[0].trim().toLowerCase();
+  if (type === "text/event-stream") {
+    return false; // a stream of events must not sit in a compressor's buffer
+  }
+  return (
+    type.startsWith("text/") ||
+    type === "application/json" ||
+    type.endsWith("+json") ||
+    type === "application/javascript" ||
+    type === "image/svg+xml"
+  );
+}
+
+/** Whether an Accept-Encoding header allows gzip (q=0 means refused). */
+function acceptsGzip(header: string | null): boolean {
+  for (const part of (header ?? "").split(",")) {
+    const [name, ...params] = part.split(";").map((s) => s.trim().toLowerCase());
+    if (name === "gzip") {
+      const q = params.find((p) => p.startsWith("q="));
+      return q === undefined || Number(q.slice(2)) > 0;
+    }
+  }
+  return false;
 }
