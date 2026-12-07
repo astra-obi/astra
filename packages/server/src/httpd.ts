@@ -22,17 +22,24 @@ export interface Httpd {
 }
 
 export interface ServeOptions {
+
+  /** Hostname for this server. */
   host: string;
+
+  /** Port number to listen for HTTP requests on. */
   port: number;
 
   /** The root mod: services every request. */
   mod: HttpMod;
 
+  /** Optional error handler. */
   onError?: (err: unknown) => void;
 }
 
 /** Start an HTTP server and resolve once it is listening. */
 export function serve(opts: ServeOptions): Promise<Httpd> {
+
+  /** Default error handler. */
   const onError = opts.onError ?? ((err) => console.error(err));
 
   const server = http.createServer(async (nodeReq, nodeRes) => {

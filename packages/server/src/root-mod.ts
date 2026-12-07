@@ -10,23 +10,26 @@
 //   actions  POST /action/{name}  User actions
 //
 
-import { readFile } from "node:fs/promises";
-import { stripTypeScriptTypes } from "node:module";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Dx } from "./dx.ts";
 import { HttpMod } from "./http-mod.ts";
+import { staticRouteHandler } from "./static-handler.ts";
 
 export interface RootModOptions {
   dx: Dx;
 }
+
+/** The client's source dir, served under /static. */
+const clientJsDir = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/astra-ui")));
 
 /** The root mod httpd serves: Astra's routes. */
 export class RootMod extends HttpMod {
   constructor(opts: RootModOptions) {
     const { dx } = opts;
     super([
-      // static
-      { method: "GET", path: "/static/client/astra-ui.js", handler: () => clientJs("astra-ui") },
+      // static resources
+      { method: "GET", path: "/static/js/*", handler: staticRouteHandler(clientJsDir) },
 
       // pages
       { method: "GET", path: "/", handler: indexPage },
@@ -48,7 +51,7 @@ const indexHtml = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <title>Astra</title>
-  <script type="module" src="/static/client/astra-ui.js"></script>
+  <script type="module" src="/static/js/astra-ui.ts"></script>
 </head>
 <body></body>
 </html>
@@ -57,16 +60,5 @@ const indexHtml = `<!doctype html>
 function indexPage(): Response {
   return new Response(indexHtml, {
     headers: { "content-type": "text/html; charset=utf-8" },
-  });
-}
-
-// static
-
-/** A client module, read from its .ts source with the types stripped. */
-async function clientJs(name: string): Promise<Response> {
-  const file = fileURLToPath(import.meta.resolve(`@astra-obi/client/${name}`));
-  const js = stripTypeScriptTypes(await readFile(file, "utf8"));
-  return new Response(js, {
-    headers: { "content-type": "text/javascript; charset=utf-8" },
   });
 }

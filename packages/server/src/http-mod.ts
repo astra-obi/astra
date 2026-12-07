@@ -66,14 +66,25 @@ function compileRoute(route: HttpRoute): CompiledHttpRoute {
   if (pattern === undefined) {
     throw new Error(`bad route path: ${route.path}`);
   }
+  const isArg = (p: string) => p.startsWith("{") && p.endsWith("}");
+  const starIndex = pattern.indexOf("*");
+  if (starIndex !== -1 && starIndex !== pattern.length - 1) {
+    throw new Error(`bad route path: * must be last: ${route.path}`);
+  }
+  const hasStar = starIndex !== -1;
+  const fixed = hasStar ? pattern.slice(0, -1) : pattern;
+
   const match = (segs: string[]): HttpRouteArgs | undefined => {
-    if (segs.length !== pattern.length) {
+    if (hasStar ? segs.length <= fixed.length : segs.length !== fixed.length) {
       return undefined;
     }
     const args: Record<string, string> = {};
-    for (let i = 0; i < pattern.length; i++) {
-      const p = pattern[i];
-      if (p.startsWith("{") && p.endsWith("}")) {
+    if (hasStar) {
+      args["*"] = segs.slice(fixed.length).join("/");
+    }
+    for (let i = 0; i < fixed.length; i++) {
+      const p = fixed[i];
+      if (isArg(p)) {
         args[p.slice(1, -1)] = segs[i];
       } else if (p !== segs[i]) {
         return undefined;
