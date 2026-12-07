@@ -6,6 +6,7 @@
 //
 
 import type { Proj } from "@astra-obi/shared/proj";
+import { el } from "./dom.ts";
 import { Shell } from "./shell.ts";
 
 export const AstraUi = {
@@ -37,22 +38,16 @@ async function loadProj(): Promise<Proj> {
 }
 
 function showProj(content: HTMLElement, proj: Proj): void {
-  const h1 = document.createElement("h1");
-  h1.textContent = proj.name;
-  const dl = document.createElement("dl");
-  for (const [name, value] of [
+  const fields: [string, string | number][] = [
     ["Id", proj.id],
     ["City", proj.city],
     ["Area", proj.area],
     ["Time zone", proj.tz],
-  ]) {
-    const dt = document.createElement("dt");
-    dt.textContent = String(name);
-    const dd = document.createElement("dd");
-    dd.textContent = String(value);
-    dl.append(dt, dd);
-  }
-  content.replaceChildren(h1, dl);
+  ];
+  content.replaceChildren(
+    el("h1", {}, proj.name),
+    el("dl", {}, ...fields.flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, String(value))])),
+  );
 }
 
 await AstraUi.boot(document.body);

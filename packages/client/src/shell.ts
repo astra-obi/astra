@@ -8,6 +8,8 @@
 //   content  the current view
 //
 
+import { el } from "./dom.ts";
+
 /** The app shell, mounted into a root element. Views render into `content`. */
 export class Shell {
 
@@ -22,21 +24,19 @@ export class Shell {
 
   /** Build the shell and mount it into `root`, replacing what it holds. */
   constructor(root: HTMLElement) {
-    const brand = document.createElement("img");
-    brand.className = "shell-brand";
-    brand.src       = "/static/brand/astra-logo-light.png";
-    brand.alt       = "Astra";
+    // init proj_name container
+    this.#projName = el("span", { class: "shell-proj" });
 
-    this.#projName = document.createElement("span");
-    this.#projName.className = "shell-proj";
+    // init header
+    this.header = el("header", { class: "shell-header" },
+      el("img", { class: "shell-brand", src: "/static/brand/astra-logo-light.png", alt: "Astra" }),
+      this.#projName,
+    );
 
-    this.header = document.createElement("header");
-    this.header.className = "shell-header";
-    this.header.append(brand, this.#projName);
+    // init content
+    this.content = el("main", { class: "shell-content" });
 
-    this.content = document.createElement("main");
-    this.content.className = "shell-content";
-
+    // mount
     root.classList.add("shell");
     root.replaceChildren(this.header, this.content);
   }
