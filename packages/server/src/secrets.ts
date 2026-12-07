@@ -12,6 +12,7 @@ import { parseEnv } from "node:util";
 export interface Secrets {
   /** Get secret for 'name' or 'undefined' if not found. */
   get(name: string): string | undefined;
+
   /** Get secret for 'name' or throw if not found. */
   require(name: string): string;
 }

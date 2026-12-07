@@ -5,7 +5,7 @@
 // Astra dx for Novant, on @novant/sdk
 //
 
-import type { Dx, ProjMeta } from "@astra-obi/server/dx";
+import { Dx, type ProjMeta } from "@astra-obi/server/dx";
 import type { Secrets } from "@astra-obi/server/secrets";
 import { NovantClient } from "@novant/sdk";
 
@@ -13,10 +13,11 @@ export interface NovantDxOptions {
   secrets: Secrets;
 }
 
-export class NovantDx implements Dx {
+export class NovantDx extends Dx {
   readonly #client: NovantClient;
 
   constructor(opts: NovantDxOptions) {
+    super();
     this.#client = new NovantClient({ apiKey: opts.secrets.require("NOVANT_API_KEY") });
   }
 

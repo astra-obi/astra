@@ -17,7 +17,7 @@ export function httpMod(opts: HttpModOptions): Handler {
   return async (req) => {
     const { pathname } = new URL(req.url);
     if (pathname === "/data/proj") {
-      return Response.json(await opts.dx.projMeta());
+      return Response.json(await opts.dx.proj());
     }
     return new Response("Hello, World", {
       headers: { "content-type": "text/plain; charset=utf-8" },

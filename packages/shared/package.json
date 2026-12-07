@@ -1,0 +1,10 @@
+{
+  "name": "@astra-obi/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Astra code shared by the browser and the server",
+  "exports": {
+    "./*": "./src/*.ts"
+  }
+}
