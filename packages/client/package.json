@@ -1,0 +1,10 @@
+{
+  "name": "@astra-obi/client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Astra browser UI",
+  "exports": {
+    "./*": "./src/*.ts"
+  }
+}

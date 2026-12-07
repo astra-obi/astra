@@ -8,6 +8,7 @@
     "./*": "./src/*.ts"
   },
   "dependencies": {
+    "@astra-obi/client": "0.0.0",
     "@astra-obi/shared": "0.0.0"
   }
 }
