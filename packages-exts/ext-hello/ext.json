@@ -1,0 +1,8 @@
+{
+  "id": "hello",
+  "name": "Hello",
+  "version": "0.0.0",
+  "astra": "*",
+  "client": "src/hello-client.ts",
+  "server": "src/hello-server.ts"
+}
