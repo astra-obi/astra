@@ -4,7 +4,7 @@
 //
 // Shell: the frame around every view
 //
-//   header   brand, the project's name, and the account menu
+//   header   brand, the project's name, a tab per app, and the account menu
 //   content  the current view
 //
 
@@ -23,16 +23,23 @@ export class Shell {
   /** Current project name element. */
   readonly #projName: HTMLElement;
 
+  /** App tabs element. */
+  readonly #tabs: HTMLElement;
+
   /** Build the shell and mount it into `root`, replacing what it holds. */
   constructor(root: HTMLElement) {
     // init proj_name container
     this.#projName = el("span", { class: "shell-proj" });
+
+    // init app tabs
+    this.#tabs = el("nav", { class: "shell-tabs", "aria-label": "Apps" });
 
     // init header
     this.header = el("header", { class: "shell-header" },
       el("img", { class: "shell-logo-light", src: "/static/brand/astra-logo-light.png", alt: "Astra" }),
       el("img", { class: "shell-logo-dark", src: "/static/brand/astra-logo-dark.png", alt: "Astra" }),
       this.#projName,
+      this.#tabs,
       accountMenu(),
     );
 
@@ -47,6 +54,24 @@ export class Shell {
   /** Update project name. */
   setProjName(name: string): void {
     this.#projName.textContent = name;
+  }
+
+  /** Set the app tabs: one link per app, in order. */
+  setApps(apps: { id: string; label: string }[]): void {
+    this.#tabs.replaceChildren(
+      ...apps.map((app) => el("a", { href: `/app/${app.id}`, "data-app": app.id }, app.label)),
+    );
+  }
+
+  /** Mark app `id`'s tab as the current one. */
+  setCurrentApp(id: string): void {
+    for (const tab of this.#tabs.querySelectorAll("a")) {
+      if (tab.dataset.app === id) {
+        tab.setAttribute("aria-current", "page");
+      } else {
+        tab.removeAttribute("aria-current");
+      }
+    }
   }
 }
 

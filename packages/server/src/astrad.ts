@@ -47,7 +47,7 @@ export class Astrad {
     }
     const { env, config, log } = this.cx;
     const { host, port } = config;
-    log.props("env", { homeDir: env.homeDir, extDir: env.extDir });
+    log.props("env", { version: this.cx.version, homeDir: env.homeDir, extDir: env.extDir });
 
     // load exts
     const exts: Ext[] = [];
@@ -55,7 +55,7 @@ export class Astrad {
       exts.push(await loadExt(env.extDir, id, this.cx));
     }
     this.#exts = exts;
-    log.props("exts", Object.fromEntries(exts.map((e) => [e.id, e.name])));
+    log.props("exts", Object.fromEntries(exts.map((e) => [e.id, `${e.version}  ${e.name}`])));
 
     // start exts, in order
     for (const ext of exts) {

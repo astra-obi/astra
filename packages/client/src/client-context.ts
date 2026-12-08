@@ -14,11 +14,17 @@ export interface ExtInfo {
   /** Ext display name. */
   readonly name: string;
 
+  /** Ext version. */
+  readonly version: string;
+
   /** URL of Ext client side module, or `null` for none. */
   readonly client?: string;
 }
 
 export interface ClientContext {
+  /** Astra's version. */
+  readonly version: string;
+
   /** The enabled exts, in astra.json order. */
   readonly exts: readonly ExtInfo[];
 }

@@ -12,6 +12,9 @@ import type { Log } from "./log.ts";
 import type { Secrets } from "./secrets.ts";
 
 export interface ServerContext {
+  /** Astra's version, from its package.json. */
+  readonly version: string;
+
   /** Env for this context. */
   readonly env: Env;
 

@@ -5,7 +5,7 @@
 // Astra root mod:
 //
 //   static   GET /static/{path}   Static assets; an ext's files under /static/ext/{id}
-//   pages    GET /{page}          HTML pages
+//   pages    GET /{page}          HTML pages; each app's under /app/{id}
 //   data     GET /data/{name}     JSON data
 //   actions  POST /action/{name}  User actions
 //
@@ -30,7 +30,7 @@ const clientBrandDir = join(clientJsDir, "..", "brand");
 export class RootMod extends HttpMod {
   constructor(astrad: Astrad) {
     // the index page is built once: the exts do not change while Astra runs
-    const html = indexHtml(astrad.exts);
+    const html = indexHtml(astrad);
     super([
       // static resources
       { method: "GET", path: "/static/brand/*", handler: staticRouteHandler(clientBrandDir) },
@@ -44,6 +44,10 @@ export class RootMod extends HttpMod {
 
       // pages
       { method: "GET", path: "/", handler: () => htmlResponse(html) },
+      ...astrad.exts
+        .filter((ext) => ext.client !== undefined)
+        .flatMap((ext) => [`/app/${ext.id}`, `/app/${ext.id}/*`])
+        .map((path) => ({ method: "GET" as const, path, handler: () => htmlResponse(html) })),
 
       // data
       { method: "GET", path: "/data/proj", handler: async () => Response.json(await astrad.cx.dx.proj()) },
@@ -74,11 +78,13 @@ function extRoutes(ext: Ext): HttpRoute[] {
  * The client context, as JSON for the client's ClientContext: only what the
  * client may see. Never the ServerContext itself: it holds the secrets.
  */
-function clientContext(exts: readonly Ext[]) {
+function clientContext(astrad: Astrad) {
   return {
-    exts: exts.map((ext) => ({
+    version: astrad.cx.version,
+    exts: astrad.exts.map((ext) => ({
       id: ext.id,
       name: ext.name,
+      version: ext.version,
       client: clientUrl(ext),
     })),
   };
@@ -90,8 +96,8 @@ function clientUrl(ext: Ext): string | undefined {
 }
 
 /** The page that loads the client, with its import map and client context. */
-function indexHtml(exts: readonly Ext[]): string {
-  const preloads = exts
+function indexHtml(astrad: Astrad): string {
+  const preloads = astrad.exts
     .map(clientUrl)
     .filter((url) => url !== undefined)
     .map((url) => `\n  <link rel="modulepreload" href="${attr(url)}">`)
@@ -114,7 +120,7 @@ function indexHtml(exts: readonly Ext[]): string {
   <link rel="stylesheet" href="/static/css/shell.css">
   <!-- boot: the import map, then the client context -->
   <script type="importmap">${scriptJson({ imports: clientImports })}</script>
-  <script type="application/json" id="astra-client-context">${scriptJson(clientContext(exts))}</script>
+  <script type="application/json" id="astra-client-context">${scriptJson(clientContext(astrad))}</script>
   <script type="module" src="/static/js/astra-ui.ts"></script>${preloads}
 </head>
 <body></body>

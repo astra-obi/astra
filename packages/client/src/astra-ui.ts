@@ -6,9 +6,9 @@
 //
 
 import type { Proj } from "@astra-obi/shared/proj";
-import { type ExtInfo, readClientContext } from "./client-context.ts";
-import { el } from "./dom.ts";
-import { ExtClient } from "./ext-client.ts";
+import { type ClientContext, type ExtInfo, readClientContext } from "./client-context.ts";
+import { type App, ExtClient } from "./ext-client.ts";
+import { Router } from "./router.ts";
 import { Shell } from "./shell.ts";
 
 export const AstraUi = {
@@ -18,23 +18,33 @@ export const AstraUi = {
     // read the client context the server wrote into the page
     const cx = readClientContext();
 
-    // init shell
+    // init shell; the proj name fills in once it loads in the background
     const shell = new Shell(root);
-
-    // TODO FIXIT: temp view; shows the proj once it loads in the background
-    shell.content.replaceChildren("Loading...");
-    const projLoad = loadProj();
-
-    // load and start each ext's client side, while the proj loads
-    await loadExts(cx.exts);
-
-    projLoad.then(
-      (proj) => {
-        shell.setProjName(proj.name);
-        showProj(shell.content, proj);
-      },
-      (err) => shell.content.replaceChildren(`Could not load the project: ${err.message}`),
+    loadProj().then(
+      (proj) => shell.setProjName(proj.name),
+      (err) => console.error("astra: could not load the project", err),
     );
+
+    // load and start each ext's client side
+    const clients = await loadExts(cx.exts);
+    logBoot(cx, clients);
+
+    // the apps, by ext id
+    const apps = new Map<string, App>();
+    for (const client of clients) {
+      try {
+        const app = client.app();
+        if (app !== undefined) {
+          apps.set(client.ext.id, app);
+        }
+      } catch (err) {
+        console.error(`astra: ext ${client.ext.id}: app failed`, err);
+      }
+    }
+    shell.setApps([...apps].map(([id, app]) => ({ id, label: app.label })));
+
+    // show the page for the URL
+    new Router(shell, apps).show();
   },
 };
 
@@ -64,6 +74,18 @@ async function loadExts(exts: readonly ExtInfo[]): Promise<ExtClient[]> {
   return clients;
 }
 
+/** Log Astra's version and its exts to the console: nothing sensitive, all of it is in the page. */
+function logBoot(cx: ClientContext, clients: readonly ExtClient[]): void {
+  const started = new Set(clients.map((c) => c.ext.id));
+  const width = Math.max(0, ...cx.exts.map((e) => e.id.length));
+  console.group(`Astra ${cx.version}: ${cx.exts.length} exts`);
+  for (const ext of cx.exts) {
+    const client = ext.client === undefined ? "no client" : started.has(ext.id) ? "client started" : "client failed";
+    console.info(`${ext.id.padEnd(width)}  ${ext.version}  ${client}`);
+  }
+  console.groupEnd();
+}
+
 /** Read the proj from the server. */
 async function loadProj(): Promise<Proj> {
   const res = await fetch("/data/proj");
@@ -71,19 +93,6 @@ async function loadProj(): Promise<Proj> {
     throw new Error(`${res.status} ${res.statusText}`);
   }
   return res.json();
-}
-
-function showProj(content: HTMLElement, proj: Proj): void {
-  const fields: [string, string | number][] = [
-    ["Id", proj.id],
-    ["City", proj.city],
-    ["Area", proj.area],
-    ["Time zone", proj.tz],
-  ];
-  content.replaceChildren(
-    el("h1", {}, proj.name),
-    el("dl", {}, ...fields.flatMap(([name, value]) => [el("dt", {}, name), el("dd", {}, String(value))])),
-  );
 }
 
 await AstraUi.boot(document.body);

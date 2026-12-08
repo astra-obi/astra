@@ -13,6 +13,7 @@ import type { Env } from "@astra-obi/server/env";
 import { Log } from "@astra-obi/server/log";
 import { loadSecrets } from "@astra-obi/server/secrets";
 import type { ServerContext } from "@astra-obi/server/server-context";
+import pkg from "../package.json" with { type: "json" };
 
 const log = new Log("astra");
 
@@ -26,7 +27,7 @@ try {
   const dx = new NovantDx({ secrets });
 
   // start astrad
-  const cx: ServerContext = { env, config, log, secrets, dx };
+  const cx: ServerContext = { version: pkg.version, env, config, log, secrets, dx };
   const astrad = new Astrad(cx);
   await astrad.start();
 

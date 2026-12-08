@@ -14,6 +14,9 @@ export class Ext {
   /** The extension display name. */
   readonly name: string;
 
+  /** The ext's version, from ext.json. */
+  readonly version: string;
+
   /** The ext's folder: where its ext.json is. */
   readonly dir: string;
 
@@ -27,12 +30,14 @@ export class Ext {
   constructor(
     id: string,
     name: string,
+    version: string,
     dir: string,
     client: string | undefined,
     makeServer: (ext: Ext) => ExtServer,
   ) {
     this.id = id;
     this.name = name;
+    this.version = version;
     this.dir = dir;
     this.client = client;
     this.server = makeServer(this);

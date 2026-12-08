@@ -55,6 +55,32 @@ body {
   color: var(--astra-color-fg-muted);
 }
 
+/* app tabs */
+
+.shell-tabs {
+  display: flex;
+  align-self: stretch;
+  gap: 4px;
+}
+
+.shell-tabs a {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border-bottom: 2px solid transparent;
+  color: var(--astra-color-fg-muted);
+  text-decoration: none;
+}
+
+.shell-tabs a:hover {
+  color: var(--astra-color-fg);
+}
+
+.shell-tabs a[aria-current="page"] {
+  border-bottom-color: currentColor;
+  color: var(--astra-color-fg);
+}
+
 /* account menu */
 
 .shell-account {
