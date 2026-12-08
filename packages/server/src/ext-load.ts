@@ -12,7 +12,7 @@ import { Ext } from "./ext.ts";
 import { ExtServer } from "./ext-server.ts";
 import type { ServerContext } from "./server-context.ts";
 
-/** The fields ext.json may have; version, astra, and client are not used yet. */
+/** The fields ext.json may have; version and astra are not used yet. */
 const KNOWN = ["id", "name", "version", "astra", "client", "server"];
 
 /**
@@ -60,9 +60,12 @@ export async function loadExt(extDir: string, id: string, cx: ServerContext): Pr
   if (fields.id !== id) {
     throw bad(`id must be "${id}", to match its folder: ${JSON.stringify(fields.id)}`);
   }
-  const { name, server } = fields;
+  const { name, client, server } = fields;
   if (typeof name !== "string" || name === "") {
     throw bad("name must be a non-empty string");
+  }
+  if (client !== undefined && (typeof client !== "string" || !isInside(client))) {
+    throw bad(`client must be a path inside the ext's folder: ${JSON.stringify(client)}`);
   }
   if (server !== undefined && (typeof server !== "string" || !isInside(server))) {
     throw bad(`server must be a path inside the ext's folder: ${JSON.stringify(server)}`);
@@ -80,7 +83,7 @@ export async function loadExt(extDir: string, id: string, cx: ServerContext): Pr
   }
 
   // construct it
-  return new Ext(id, name, dir, (ext) => new ServerClass(ext, cx));
+  return new Ext(id, name, dir, client, (ext) => new ServerClass(ext, cx));
 }
 
 /** Whether `s` is a valid ext id: lowercase letters, digits, and dashes. */

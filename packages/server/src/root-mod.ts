@@ -4,7 +4,7 @@
 //
 // Astra root mod:
 //
-//   static   GET /static/{path}   Static assets
+//   static   GET /static/{path}   Static assets; an ext's files under /static/ext/{id}
 //   pages    GET /{page}          HTML pages
 //   data     GET /data/{name}     JSON data
 //   actions  POST /action/{name}  User actions
@@ -12,6 +12,7 @@
 //   each ext's routes: GET under /data/ext/{id}, POST under /action/ext/{id}
 //
 
+import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Astrad } from "./astrad.ts";
@@ -28,14 +29,21 @@ const clientBrandDir = join(clientJsDir, "..", "brand");
 /** The root mod httpd serves: Astra's routes. */
 export class RootMod extends HttpMod {
   constructor(astrad: Astrad) {
+    // the index page is built once: the exts do not change while Astra runs
+    const html = indexHtml(astrad.exts);
     super([
       // static resources
       { method: "GET", path: "/static/brand/*", handler: staticRouteHandler(clientBrandDir) },
       { method: "GET", path: "/static/css/*",   handler: staticRouteHandler(clientCssDir)   },
       { method: "GET", path: "/static/js/*",    handler: staticRouteHandler(clientJsDir)    },
+      ...astrad.exts.map((ext) => ({
+        method: "GET" as const,
+        path: `/static/ext/${ext.id}/*`,
+        handler: staticRouteHandler(ext.dir),
+      })),
 
       // pages
-      { method: "GET", path: "/", handler: indexPage },
+      { method: "GET", path: "/", handler: () => htmlResponse(html) },
 
       // data
       { method: "GET", path: "/data/proj", handler: async () => Response.json(await astrad.cx.dx.proj()) },
@@ -62,8 +70,33 @@ function extRoutes(ext: Ext): HttpRoute[] {
 
 // pages
 
-/** The page that loads the client. */
-const indexHtml = `<!doctype html>
+/**
+ * The client context, as JSON for the client's ClientContext: only what the
+ * client may see. Never the ServerContext itself: it holds the secrets.
+ */
+function clientContext(exts: readonly Ext[]) {
+  return {
+    exts: exts.map((ext) => ({
+      id: ext.id,
+      name: ext.name,
+      client: clientUrl(ext),
+    })),
+  };
+}
+
+/** URL of an ext's client module, if it has a client side. */
+function clientUrl(ext: Ext): string | undefined {
+  return ext.client === undefined ? undefined : `/static/ext/${ext.id}/${ext.client}`;
+}
+
+/** The page that loads the client, with its import map and client context. */
+function indexHtml(exts: readonly Ext[]): string {
+  const preloads = exts
+    .map(clientUrl)
+    .filter((url) => url !== undefined)
+    .map((url) => `\n  <link rel="modulepreload" href="${attr(url)}">`)
+    .join("");
+  return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -79,14 +112,38 @@ const indexHtml = `<!doctype html>
   </script>
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/shell.css">
-  <script type="module" src="/static/js/astra-ui.ts"></script>
+  <!-- boot: the import map, then the client context -->
+  <script type="importmap">${scriptJson({ imports: clientImports })}</script>
+  <script type="application/json" id="astra-client-context">${scriptJson(clientContext(exts))}</script>
+  <script type="module" src="/static/js/astra-ui.ts"></script>${preloads}
 </head>
 <body></body>
 </html>
 `;
+}
 
-function indexPage(): Response {
-  return new Response(indexHtml, {
+/**
+ * The import map's entries for the client package, so an ext's client module
+ * can import "@astra-obi/client/dom" and get /static/js/dom.ts.
+ */
+const clientImports: Record<string, string> = Object.fromEntries(
+  readdirSync(clientJsDir)
+    .filter((f) => f.endsWith(".ts"))
+    .map((f) => [`@astra-obi/client/${f.slice(0, -3)}`, `/static/js/${f}`]),
+);
+
+/** `value` as JSON safe inside a <script> tag: "<" escaped, so no "</script>" can end it. */
+function scriptJson(value: unknown): string {
+  return JSON.stringify(value).replaceAll("<", "\\u003c");
+}
+
+/** `s` escaped for an HTML attribute value in double quotes. */
+function attr(s: string): string {
+  return s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+}
+
+function htmlResponse(html: string): Response {
+  return new Response(html, {
     headers: { "content-type": "text/html; charset=utf-8" },
   });
 }

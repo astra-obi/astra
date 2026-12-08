@@ -9,18 +9,12 @@
 // the browser, before any of the ext's code runs.
 //
 
-/** An ext as the client knows it: its id and name, from the server. */
-export interface ExtInfo {
-  /** The ext's id, from ext.json. */
-  readonly id: string;
-
-  /** The ext's display name, from ext.json. */
-  readonly name: string;
-}
+import type { ExtInfo } from "./client-context.ts";
 
 /** Base class for the client side of an ext. */
 export class ExtClient {
-  /** The ext this is the client side of. */
+
+  /** Parent extension metadata. */
   readonly ext: ExtInfo;
 
   /** Ctor. */
