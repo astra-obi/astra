@@ -57,6 +57,14 @@ const indexHtml = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Astra</title>
   <link rel="icon" type="image/png" href="/static/brand/astra-icon.png">
+  <script>
+    // apply the saved color scheme before the first paint, so it never flashes
+    try {
+      const s = localStorage.getItem("astra.color-scheme");
+      if (s === "light" || s === "dark") document.documentElement.dataset.colorScheme = s;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/shell.css">
   <script type="module" src="/static/js/astra-ui.ts"></script>
 </head>

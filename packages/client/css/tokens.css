@@ -1,0 +1,28 @@
+/* Copyright (c) The Astra-OBI Authors */
+/* SPDX-License-Identifier: MIT */
+
+/*
+ * Design tokens. Every color holds its light and dark value in light-dark();
+ * the page's color-scheme picks one. "Auto" follows the system; a choice in
+ * Appearance sets data-color-scheme on <html> (color-scheme.ts).
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --astra-color-bg: light-dark(#ffffff, #0f1115);
+  --astra-color-fg: light-dark(#111318, #e6e8eb);
+  --astra-color-fg-muted: light-dark(#5b616b, #9aa1ab);
+  --astra-color-border: light-dark(#e2e4e8, #2a2f37);
+  --astra-color-hover: light-dark(#f1f3f5, #1b1f26);
+  --astra-color-selected: light-dark(#e6ecfb, #23304a);
+  --astra-shadow: 0 8px 24px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 50%));
+}
+
+:root[data-color-scheme="light"] {
+  color-scheme: light;
+}
+
+:root[data-color-scheme="dark"] {
+  color-scheme: dark;
+}

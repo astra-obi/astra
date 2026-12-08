@@ -3,6 +3,8 @@
 
 body {
   margin: 0;
+  background: var(--astra-color-bg);
+  color: var(--astra-color-fg);
   font-family: system-ui, sans-serif;
 }
 
@@ -12,23 +14,118 @@ body {
   min-height: 100vh;
 }
 
+/* header */
+
 .shell-header {
   display: flex;
   align-items: center;
   gap: 16px;
   height: 48px;
   padding: 0 16px;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--astra-color-border);
 }
 
-.shell-brand {
+.shell-logo-light,
+.shell-logo-dark {
   display: block;
   height: 24px;
 }
 
-.shell-proj {
-  color: #555;
+/* the logo for the scheme in use: dark on the dark scheme, chosen or from the system */
+.shell-logo-dark,
+:root[data-color-scheme="dark"] .shell-logo-light {
+  display: none;
 }
+
+:root[data-color-scheme="dark"] .shell-logo-dark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-scheme]) .shell-logo-light {
+    display: none;
+  }
+
+  :root:not([data-color-scheme]) .shell-logo-dark {
+    display: block;
+  }
+}
+
+.shell-proj {
+  color: var(--astra-color-fg-muted);
+}
+
+/* account menu */
+
+.shell-account {
+  margin-left: auto;
+}
+
+.shell-account-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--astra-color-border);
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.shell-account-button:hover {
+  background: var(--astra-color-hover);
+}
+
+.shell-menu {
+  position: fixed;
+  inset: auto;
+  min-width: 220px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--astra-color-border);
+  border-radius: 8px;
+  background: var(--astra-color-bg);
+  color: var(--astra-color-fg);
+  box-shadow: var(--astra-shadow);
+}
+
+.shell-menu-label {
+  padding: 4px 4px 8px;
+  color: var(--astra-color-fg-muted);
+  font-size: 12px;
+}
+
+.shell-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--astra-color-border);
+  border-radius: 6px;
+}
+
+.shell-segmented button {
+  flex: 1;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.shell-segmented button:hover {
+  background: var(--astra-color-hover);
+}
+
+.shell-segmented button[aria-pressed="true"] {
+  background: var(--astra-color-selected);
+}
+
+/* content */
 
 .shell-content {
   padding: 24px;
