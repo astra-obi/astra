@@ -28,8 +28,6 @@ const clientBrandDir = join(clientJsDir, "..", "brand");
 /** The root mod httpd serves: Astra's routes. */
 export class RootMod extends HttpMod {
   constructor(astrad: Astrad) {
-    const { dx } = astrad.cx;
-    const { exts } = astrad;
     super([
       // static resources
       { method: "GET", path: "/static/brand/*", handler: staticRouteHandler(clientBrandDir) },
@@ -40,13 +38,13 @@ export class RootMod extends HttpMod {
       { method: "GET", path: "/", handler: indexPage },
 
       // data
-      { method: "GET", path: "/data/proj", handler: async () => Response.json(await dx.proj()) },
+      { method: "GET", path: "/data/proj", handler: async () => Response.json(await astrad.cx.dx.proj()) },
 
       // actions
       // TODO FIXIT
 
       // exts
-      ...exts.flatMap(extRoutes),
+      ...astrad.exts.flatMap(extRoutes),
     ]);
   }
 }
