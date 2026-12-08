@@ -5,16 +5,22 @@
 // Astra entry point
 //
 
+import { join, resolve } from "node:path";
 import { NovantDx } from "@astra-obi/dx-novant/novant-dx";
 import { serve } from "@astra-obi/server/httpd";
+import type { Env } from "@astra-obi/server/env";
 import { RootMod } from "@astra-obi/server/root-mod";
 import { loadSecrets } from "@astra-obi/server/secrets";
-import { loadConfig } from "./config.ts";
+import { readConfig } from "./config.ts";
 
 try {
-  // load astra.json and secrets
-  const { host, port } = await loadConfig();
-  const secrets = await loadSecrets(process.cwd());
+  // init env, astra.json, and secrets
+  const env = initEnv(process.cwd());
+  const { host, port } = await readConfig(join(env.homeDir, "astra.json"));
+  const secrets = await loadSecrets(env.homeDir);
+  console.log("astra env:");
+  console.log(`  homeDir  ${env.homeDir}`);
+  console.log(`  extDir   ${env.extDir}`);
 
   // create dx
   const dx = new NovantDx({ secrets });
@@ -35,4 +41,13 @@ try {
   // any startup failure: say why and exit
   console.error(`astra: ${err instanceof Error ? err.message : String(err)}`);
   process.exit(1);
+}
+
+/** Initialize Astra env */
+function initEnv(homeDir: string): Env {
+  const home = resolve(homeDir);
+  return {
+    homeDir: home,
+    extDir: join(home, "packages-exts"),
+  };
 }

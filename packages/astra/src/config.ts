@@ -30,7 +30,7 @@ export const DEFAULTS: Config = {
  * Read and check astra.json, by default the one where Astra runs. A missing
  * or malformed one is an error, saying where.
  */
-export async function loadConfig(path = resolve("astra.json")): Promise<Config> {
+export async function readConfig(path = resolve("astra.json")): Promise<Config> {
   let text: string;
   try {
     text = await readFile(path, "utf8");
