@@ -9,11 +9,15 @@
 //   data     GET /data/{name}     JSON data
 //   actions  POST /action/{name}  User actions
 //
+//   each ext's routes: GET under /data/ext/{id}, POST under /action/ext/{id}
+//
 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Astrad } from "./astrad.ts";
+import type { Ext } from "./ext.ts";
 import { HttpMod } from "./http-mod.ts";
+import type { HttpRoute } from "./http-route.ts";
 import { staticRouteHandler } from "./static-handler.ts";
 
 // look up static resource dirs
@@ -24,7 +28,8 @@ const clientBrandDir = join(clientJsDir, "..", "brand");
 /** The root mod httpd serves: Astra's routes. */
 export class RootMod extends HttpMod {
   constructor(astrad: Astrad) {
-    const { dx } = astrad;
+    const { dx } = astrad.cx;
+    const { exts } = astrad;
     super([
       // static resources
       { method: "GET", path: "/static/brand/*", handler: staticRouteHandler(clientBrandDir) },
@@ -39,8 +44,22 @@ export class RootMod extends HttpMod {
 
       // actions
       // TODO FIXIT
+
+      // exts
+      ...exts.flatMap(extRoutes),
     ]);
   }
+}
+
+/** An ext's routes, at their full paths: GET under /data/ext/{id}, POST under /action/ext/{id}. */
+function extRoutes(ext: Ext): HttpRoute[] {
+  return ext.server.routes().map((route) => {
+    if (!route.path.startsWith("/")) {
+      throw new Error(`ext ${ext.id}: route path must start with "/": ${route.path}`);
+    }
+    const base = route.method === "GET" ? "data" : "action";
+    return { ...route, path: `/${base}/ext/${ext.id}${route.path}` };
+  });
 }
 
 // pages

@@ -1,0 +1,29 @@
+// Copyright (c) The Astra-OBI Authors
+// SPDX-License-Identifier: MIT
+
+//
+// ServerContext
+//
+
+import type { Config } from "./config.ts";
+import type { Dx } from "./dx.ts";
+import type { Env } from "./env.ts";
+import type { Log } from "./log.ts";
+import type { Secrets } from "./secrets.ts";
+
+export interface ServerContext {
+  /** Env for this context. */
+  readonly env: Env;
+
+  /** Config for this context. */
+  readonly config: Config;
+
+  /** Log instance for this context. */
+  readonly log: Log;
+
+  /** Secrets for this context. */
+  readonly secrets: Secrets;
+
+  /** Data layer for this context. */
+  readonly dx: Dx;
+}

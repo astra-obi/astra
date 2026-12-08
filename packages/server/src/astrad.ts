@@ -4,40 +4,23 @@
 //
 // Astrad server daemon:
 //
-//   start()  load the exts astra.json lists, then serve the root mod over HTTP
-//   stop()   close the httpd, finishing the requests in flight
+//   start()  load the exts astra.json lists, start them, then serve the root
+//            mod over HTTP
+//   stop()   close the httpd, finishing the requests in flight, then stop
+//            the exts in reverse order
 //
 // Process concerns (signals, exit codes) stay with the caller.
 //
 
-import type { Config } from "./config.ts";
-import type { Dx } from "./dx.ts";
-import type { Env } from "./env.ts";
 import type { Ext } from "./ext.ts";
 import { loadExt } from "./ext-load.ts";
 import { type Httpd, serve } from "./httpd.ts";
-import type { Log } from "./log.ts";
 import { RootMod } from "./root-mod.ts";
-
-export interface AstradOptions {
-  env: Env;
-  config: Config;
-  log: Log;
-  dx: Dx;
-}
+import type { ServerContext } from "./server-context.ts";
 
 export class Astrad {
-  /** Env for this daemon. */
-  readonly env: Env;
-
-  /** astra.json config for this daemon. */
-  readonly config: Config;
-
-  /** Log for this daemon. */
-  readonly log: Log;
-
-  /** Dx layouer for this daemon. */
-  readonly dx: Dx;
+  /** What this daemon runs with: env, config, log, secrets, dx. */
+  readonly cx: ServerContext;
 
   /** Exts for this daemon, loaded by start(), in astra.json order. */
   get exts(): readonly Ext[] {
@@ -49,38 +32,42 @@ export class Astrad {
   /** Httpd instance for this daemon. */
   #httpd: Httpd | undefined;
 
-  constructor(opts: AstradOptions) {
-    this.env = opts.env;
-    this.config = opts.config;
-    this.log = opts.log;
-    this.dx = opts.dx;
+  /** Ctor. */
+  constructor(cx: ServerContext) {
+    this.cx = cx;
   }
 
   /**
-   * Start: load the exts, then serve Astra over HTTP. Resolves once it is
-   * listening; throws if an ext will not load.
+   * Start: load the exts and start them, then serve Astra over HTTP. Resolves
+   * once it is listening; throws if an ext will not load or start.
    */
   async start(): Promise<void> {
     if (this.#httpd !== undefined) {
       throw new Error("astrad already started");
     }
-    const { host, port } = this.config;
-    this.log.props("env", { homeDir: this.env.homeDir, extDir: this.env.extDir });
+    const { env, config, log } = this.cx;
+    const { host, port } = config;
+    log.props("env", { homeDir: env.homeDir, extDir: env.extDir });
 
     // load exts
     const exts: Ext[] = [];
-    for (const id of this.config.exts) {
-      exts.push(await loadExt(this.env.extDir, id));
+    for (const id of config.exts) {
+      exts.push(await loadExt(env.extDir, id, this.cx));
     }
     this.#exts = exts;
-    this.log.props("exts", Object.fromEntries(exts.map((e) => [e.id, e.name])));
+    log.props("exts", Object.fromEntries(exts.map((e) => [e.id, e.name])));
+
+    // start exts, in order
+    for (const ext of exts) {
+      await ext.server.onStart();
+    }
 
     // start httpd
     this.#httpd = await serve({ host, port, mod: new RootMod(this) });
-    this.log.ok(`listening on http://${host}:${port}`);
+    log.ok(`listening on http://${host}:${port}`);
   }
 
-  /** Stop: close the httpd, once the requests in flight finish. */
+  /** Stop: close the httpd, once the requests in flight finish, then stop the exts. */
   async stop(): Promise<void> {
     const httpd = this.#httpd;
     if (httpd === undefined) {
@@ -88,5 +75,14 @@ export class Astrad {
     }
     this.#httpd = undefined;
     await httpd.close();
+
+    // stop exts, in reverse: one failing must not keep the others from stopping
+    for (const ext of this.#exts.toReversed()) {
+      try {
+        await ext.server.onStop();
+      } catch (err) {
+        this.cx.log.err(`ext ${ext.id}: onStop failed`, err);
+      }
+    }
   }
 }

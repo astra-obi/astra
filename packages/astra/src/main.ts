@@ -12,20 +12,22 @@ import { readConfig } from "@astra-obi/server/config";
 import type { Env } from "@astra-obi/server/env";
 import { Log } from "@astra-obi/server/log";
 import { loadSecrets } from "@astra-obi/server/secrets";
+import type { ServerContext } from "@astra-obi/server/server-context";
 
 const log = new Log("astra");
 
 try {
   // init env, astra.json, and secrets
   const env = initEnv(process.cwd());
-  const config = await readConfig(join(env.homeDir, "astra.json"));
+  const config  = await readConfig(join(env.homeDir, "astra.json"));
   const secrets = await loadSecrets(env.homeDir);
 
   // create dx
   const dx = new NovantDx({ secrets });
 
   // start astrad
-  const astrad = new Astrad({ env, config, log, dx });
+  const cx: ServerContext = { env, config, log, secrets, dx };
+  const astrad = new Astrad(cx);
   await astrad.start();
 
   // stop cleanly on a signal, then exit
