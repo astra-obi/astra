@@ -12,13 +12,9 @@
 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Dx } from "./dx.ts";
+import type { Astrad } from "./astrad.ts";
 import { HttpMod } from "./http-mod.ts";
 import { staticRouteHandler } from "./static-handler.ts";
-
-export interface RootModOptions {
-  dx: Dx;
-}
 
 // look up static resource dirs
 const clientJsDir    = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/astra-ui")));
@@ -27,8 +23,8 @@ const clientBrandDir = join(clientJsDir, "..", "brand");
 
 /** The root mod httpd serves: Astra's routes. */
 export class RootMod extends HttpMod {
-  constructor(opts: RootModOptions) {
-    const { dx } = opts;
+  constructor(astrad: Astrad) {
+    const { dx } = astrad;
     super([
       // static resources
       { method: "GET", path: "/static/brand/*", handler: staticRouteHandler(clientBrandDir) },
