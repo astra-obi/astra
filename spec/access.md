@@ -1,0 +1,103 @@
+# Access
+
+What a user can see and do in Astra, and how the server enforces it.
+
+Astra's users are Astra's own: they sign in to Astra, and are separate from
+Novant's users. Astra reaches Novant with one API key, from `.env`, whatever
+user is signed in.
+
+## Levels
+
+Access is one of three levels. Each level includes the ones below it:
+
+| Level     | Can                                                    |
+|-----------|--------------------------------------------------------|
+| `read`    | see pages and data                                     |
+| `edit`    | change Astra's own data: notes, work orders, ...       |
+| `control` | change the building: commands, overrides, schedules    |
+
+The level names follow Novant's, but they are Astra's: a user's level in Astra
+has nothing to do with any Novant account.
+
+## The dx's limit
+
+The dx's credentials (for Novant, its API key) cap what Astra can do through
+the dx, whatever a user's level. When Astra starts, the dx reports the level
+its credentials allow: `read`, `edit`, or `control` (Novant returns it for the
+key). The startup log shows it.
+
+A user's effective access to the building is the lower of their level and the
+dx's: with a read-only key, no user can control the building, even with
+`control`, and the UI does not offer them controls.
+
+This cap applies only to what goes through the dx. Astra's own data, such as
+notes, is limited by the user's level alone.
+
+## Grants
+
+A user's access is a level for each app, plus a default level for the rest:
+core data not in any app, and apps not listed. A user with no level for an
+app cannot see it.
+
+```
+default  read
+hello    edit
+```
+
+A user may be an **admin**. An admin has `control` on every app, and is the
+only one who can reach settings and user management. The dx's limit still
+applies: an admin cannot do more through the dx than its credentials allow.
+
+Access is granted per app, and no finer: not per space, zone, or equipment,
+nor per part of an app.
+
+## Routes
+
+Every route says what it needs, in its required `access` field:
+
+```ts
+{ method: "GET",  path: "/",       access: "public",  handler: indexPage }
+{ method: "GET",  path: "/status", access: "read",    handler: ... }
+{ method: "POST", path: "/sync",   access: "edit",    handler: ... }
+{ method: "POST", path: "/fan",    access: "control", handler: ... }
+```
+
+| Access    | Who may call the route                                      |
+|-----------|-------------------------------------------------------------|
+| `public`  | anyone, signed in or not                                    |
+| `read`    | an admin, or a user with at least `read` on the route's app |
+| `edit`    | an admin, or a user with at least `edit` on the route's app |
+| `control` | an admin, or a user with `control` on the route's app       |
+| `admin`   | an admin                                                    |
+
+`access` has no default: a route without one does not compile, so every route
+states its access on purpose.
+
+A route's app is where it is mounted, not something the route says: an ext's
+routes are checked against that ext's app, and core routes (such as
+`/data/proj`) against the user's default level. So an ext's route says only
+`access: "edit"`.
+
+A `GET` route never changes anything, whatever its access: anything that
+changes state is a `POST`.
+
+## Enforcement
+
+`HttpMod` checks a route's access before it calls the route's handler, so a
+handler runs only for a user allowed to call it:
+
+| Request                      | Response           |
+|------------------------------|--------------------|
+| not signed in, not `public`  | `401 Unauthorized` |
+| signed in, without access    | `403 Forbidden`    |
+
+A handler can check more itself, with the same function the routes use:
+
+```ts
+can(user, app, level): boolean
+```
+
+## In the UI
+
+The shell shows a tab only for the apps a user can read. Opening an app the
+user cannot read shows "No access".
