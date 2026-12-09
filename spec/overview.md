@@ -1,0 +1,114 @@
+# Overview
+
+The architecture of Astra: how the code is laid out, and what each part does.
+The specs in this folder are authoritative: when the code and a spec differ,
+one of them is a bug.
+
+## Repo layout
+
+```
+astra/
+  astra.json     public settings: host, port, the exts to load
+  .env           secrets (never committed)
+  core/          Astra itself
+    astra/       the entry point: main.ts
+    server/      the server: runs in Node
+    client/      the browser UI
+    shared/      types used by both server and client
+  dx/            data infrastructure layers
+    dx-novant/   the dx for Novant
+  exts/          exts, each in an ext-{id} folder
+    ext-hello/   an example ext
+```
+
+A sample astra.json:
+
+```json
+{
+  "host": "127.0.0.1",
+  "port": 8080,
+  "exts": ["hello"]
+}
+```
+
+`host` and `port` are where Astra listens; `exts` lists the exts to load, by
+id, in order. astra.json is public settings only: secrets go in `.env`.
+
+Each folder under `core/`, `dx/`, and `exts/` is an npm workspace package,
+named `@astra-obi/{folder}`. Code imports other packages by name
+(`@astra-obi/server/astrad`), never by path. Node runs the TypeScript directly;
+there is no build step yet.
+
+## Packages
+
+**astra** is the entry point. `main.ts` handles process concerns: it builds
+the `ServerContext`, creates the `Astrad` and starts it, stops it on a signal,
+and exits on a startup failure.
+
+**server** is everything that runs in Node:
+
+- `Env`: where things are on disk: `homeDir` (where astra.json is) and
+  `extDir` (`{homeDir}/exts`).
+- `Config`: what astra.json says.
+- `ServerContext` (`cx`): what the server runs with: version, env, config,
+  log, secrets, dx. Built once at startup and shared by reference.
+- `Astrad`: the Astra daemon. Owns the lifecycle: `start()` loads and starts
+  the exts, then serves HTTP; `stop()` closes HTTP, then stops the exts.
+- `httpd`, `HttpMod`, `HttpRoute`: the HTTP layer. A mod services requests,
+  by default by routing them to `{method, path, handler}` routes.
+- `RootMod`: Astra's routes (see URLs below).
+- `Ext`, `ExtServer`, `loadExt`: exts on the server (see Exts below).
+- `Dx`: the base class for a data infrastructure layer.
+- `Log`, `Secrets`: terminal output and secret lookup.
+
+**client** is the browser UI, with no framework:
+
+- `AstraUi.boot()`: reads the `ClientContext`, builds the shell, starts each
+  ext's client side, and shows the page for the URL.
+- `ClientContext` (`cx`): what the client runs with, written into the index
+  page by the server.
+- `Shell`: the frame around every page: header, app tabs, account menu,
+  content.
+- `Router`: shows the page for the URL, and follows links without a reload.
+- `ExtClient`, `App`, `Page`: exts in the browser (see Exts below).
+- `el()`: the DOM helper.
+
+**shared** holds the types both sides use, such as `Proj`.
+
+**dx-novant** reads a project's data from Novant, through `@novant/sdk`.
+
+## Exts
+
+An ext adds to Astra: routes on the server, an app in the browser, or both.
+An ext is a folder, `{extDir}/ext-{id}`, holding:
+
+- `ext.json`: the ext's identity (`id`, `name`, `version`) and its modules
+  (`server`, `client`).
+- a server module, which default-exports a subclass of `ExtServer`
+- a client module, which default-exports a subclass of `ExtClient`
+
+astra.json lists the exts to load, by id, in order. At startup `Astrad` loads
+each one into an `Ext` and constructs its `ExtServer`. In the browser, boot
+imports each client module and constructs its `ExtClient`; an `ExtClient`
+whose `app()` returns an `App` gets a tab in the shell.
+
+## URLs
+
+| URL                         | What                                                        |
+|-----------------------------|-------------------------------------------------------------|
+| `GET /`                     | the index page; the client goes to the first app            |
+| `GET /app/{id}/...`         | an app's pages (the index page; the client shows the page)  |
+| `GET /static/...`           | static files: client JS and CSS, brand, each ext's files    |
+| `GET /data/{name}`          | JSON data, such as `/data/proj`                             |
+| `POST /action/{name}`       | user actions                                                |
+| `GET /data/ext/{id}/...`    | an ext's data routes                                        |
+| `POST /action/ext/{id}/...` | an ext's action routes                                      |
+
+## Startup
+
+1. `main.ts` reads the env, astra.json, and the secrets, builds the dx and
+   the `ServerContext`, and creates the `Astrad`.
+2. `Astrad.start()` loads the exts astra.json lists, calls each one's
+   `onStart`, then serves HTTP.
+3. The index page carries an import map and the `ClientContext`. The client
+   reads them, starts each ext's client side, and shows the page.

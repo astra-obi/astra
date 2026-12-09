@@ -13,8 +13,5 @@ dist-test/
 # installed exts: in dev the repo root is the config dir
 /exts/
 
-# design notes and plans, kept locally
-/spec/
-
 # os / editor
 .DS_Store
