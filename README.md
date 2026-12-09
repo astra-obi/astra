@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="packages/client/brand/astra-logo-dark.png">
-    <img src="packages/client/brand/astra-logo-light.png" alt="Astra" width="240">
+    <source media="(prefers-color-scheme: dark)" srcset="core/client/brand/astra-logo-dark.png">
+    <img src="core/client/brand/astra-logo-light.png" alt="Astra" width="240">
   </picture>
 </p>
 

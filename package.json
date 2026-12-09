@@ -3,14 +3,14 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*",
-    "packages-dx/*",
-    "packages-exts/*"
+    "core/*",
+    "dx/*",
+    "exts/*"
   ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node packages/astra/src/main.ts"
+    "dev": "node core/astra/src/main.ts"
   }
 }

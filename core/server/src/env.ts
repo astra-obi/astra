@@ -9,9 +9,9 @@
 //   astra-obi/         homeDir: the git repo
 //     astra.json
 //     .env
-//     packages/        core packages: astra, server, client, shared
-//     packages-dx/     dx-novant
-//     packages-exts/   extDir
+//     core/            core packages: astra, server, client, shared
+//     dx/              dx-novant
+//     exts/            extDir
 //       ext-hello/
 //         ext.json
 //         src/

@@ -50,6 +50,6 @@ function initEnv(homeDir: string): Env {
   const home = resolve(homeDir);
   return {
     homeDir: home,
-    extDir: join(home, "packages-exts"),
+    extDir: join(home, "exts"),
   };
 }
