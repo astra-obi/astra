@@ -5,10 +5,16 @@
 // Data infrastructure layer
 //
 
-import type { Asset, Proj, Source, Space, Zone } from "@astra-obi/shared/proj";
+import type { Asset, Proj, Source, Space, TypeDefs, Zone } from "@astra-obi/shared/proj";
 
 /** A project's metadata: the part of Proj from /v1/project. */
 export type ProjMeta = Pick<Proj, "id" | "name" | "area" | "city" | "tz">;
+
+/** A project's assets, and the currency of their "currency" props. */
+export interface AssetList {
+  currency: string;
+  assets: Asset[];
+}
 
 /**
  * Base class for a dx. Each dx (dx-novant, ...) implements the reads from its
@@ -24,21 +30,41 @@ export abstract class Dx {
   /** Return the project's spaces. */
   abstract spaces(): Promise<Space[]>;
 
-  /** Return the project's assets. */
-  abstract assets(): Promise<Asset[]>;
+  /** Return the project's assets, with the currency of their props. */
+  abstract assets(): Promise<AssetList>;
 
   /** Return the project's sources. */
   abstract sources(): Promise<Source[]>;
 
+  /** Return the zone types (zones have no props). */
+  abstract typedefZones(): Promise<TypeDefs>;
+
+  /** Return the space types and props. */
+  abstract typedefSpaces(): Promise<TypeDefs>;
+
+  /** Return the asset types and props. */
+  abstract typedefAssets(): Promise<TypeDefs>;
+
   /** Return the project, as Astra models it, read from this dx. */
   async proj(): Promise<Proj> {
-    const [meta, zones, spaces, assets, sources] = await Promise.all([
+    const [meta, zones, spaces, assetList, sources, zoneDefs, spaceDefs, assetDefs] = await Promise.all([
       this.projMeta(),
       this.zones(),
       this.spaces(),
       this.assets(),
       this.sources(),
+      this.typedefZones(),
+      this.typedefSpaces(),
+      this.typedefAssets(),
     ]);
-    return { ...meta, zones, spaces, assets, sources };
+    return {
+      ...meta,
+      zones,
+      spaces,
+      assets: assetList.assets,
+      sources,
+      typedefs: { zones: zoneDefs, spaces: spaceDefs, assets: assetDefs },
+      currency: assetList.currency,
+    };
   }
 }

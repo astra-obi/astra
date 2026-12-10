@@ -5,10 +5,10 @@
 // Astra dx for Novant, on @novant/sdk
 //
 
-import { Dx, type ProjMeta } from "@astra-obi/server/dx";
+import { type AssetList, Dx, type ProjMeta } from "@astra-obi/server/dx";
 import type { Secrets } from "@astra-obi/server/secrets";
-import type { Asset, Source, Space, Zone } from "@astra-obi/shared/proj";
-import { NovantClient } from "@novant/sdk";
+import type { Props, Source, Space, TypeDefs, Zone } from "@astra-obi/shared/proj";
+import { NovantClient, type TypedefList } from "@novant/sdk";
 
 export interface NovantDxOptions {
   secrets: Secrets;
@@ -55,20 +55,25 @@ export class NovantDx extends Dx {
       parentZoneIds: s.parent_zone_ids ?? [],
       containsAssetIds: s.contains_asset_ids ?? [],
       fedByAssetIds: s.fed_by_asset_ids ?? [],
+      props: props(s.props),
     }));
   }
 
-  async assets(): Promise<Asset[]> {
+  async assets(): Promise<AssetList> {
     const res = await this.#client.assets();
-    return res.assets.map((a) => ({
-      id: a.id,
-      name: a.name,
-      type: a.type,
-      parentSpaceId: a.parent_space_id,
-      parentZoneIds: a.parent_zone_ids ?? [],
-      fedByAssetIds: a.fed_by_asset_ids ?? [],
-      sourceIds: a.source_ids ?? [],
-    }));
+    return {
+      currency: res.currency,
+      assets: res.assets.map((a) => ({
+        id: a.id,
+        name: a.name,
+        type: a.type,
+        parentSpaceId: a.parent_space_id,
+        parentZoneIds: a.parent_zone_ids ?? [],
+        fedByAssetIds: a.fed_by_asset_ids ?? [],
+        sourceIds: a.source_ids ?? [],
+        props: props(a.props),
+      })),
+    };
   }
 
   async sources(): Promise<Source[]> {
@@ -82,4 +87,39 @@ export class NovantDx extends Dx {
       parentAssetId: s.parent_asset_id,
     }));
   }
+
+  async typedefZones(): Promise<TypeDefs> {
+    return typedefs(await this.#client.typedefZones());
+  }
+
+  async typedefSpaces(): Promise<TypeDefs> {
+    return typedefs(await this.#client.typedefSpaces());
+  }
+
+  async typedefAssets(): Promise<TypeDefs> {
+    return typedefs(await this.#client.typedefAssets());
+  }
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Mapping
+//////////////////////////////////////////////////////////////////////////
+
+/** Return an entity's props, keeping only values JSON can carry as they are. */
+function props(raw: Record<string, unknown> | undefined): Props {
+  const out: Props = {};
+  for (const [k, v] of Object.entries(raw ?? {})) {
+    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+/** Return Novant's type and prop definitions as Astra's. */
+function typedefs(list: TypedefList): TypeDefs {
+  return {
+    types: list.types.map((t) => ({ id: t.id, name: t.name, desc: t.desc })),
+    props: list.props.map((p) => ({ id: p.id, name: p.name, type: p.type, desc: p.desc, values: p.values })),
+  };
 }
