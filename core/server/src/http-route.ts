@@ -5,6 +5,8 @@
 // HttpRoute
 //
 
+import type { RouteAccess } from "./access.ts";
+
 /**
  * HttpRoute manages how requests are serviced from clients.
  */
@@ -19,6 +21,20 @@ export interface HttpRoute {
    * left, given to the handler joined by "/" as `args["*"]`: "/static/*".
    */
   path: string;
+
+  /**
+   * Who may call this route (see spec/access.md): "public" for anyone, a
+   * level on the route's app, or "admin". Required: every route states its
+   * access on purpose.
+   */
+  access: RouteAccess;
+
+  /**
+   * The app this route belongs to, which its access is checked against: set
+   * where an ext's routes are mounted, never by the ext. Undefined for core
+   * routes, which are checked against the user's default level.
+   */
+  app?: string;
 
   /** Handler for this route. */
   handler: HttpRouteHandler;

@@ -5,19 +5,31 @@
 // Astra HTTP mod: services requests, by default through routes
 //
 
+import { allows, isRouteAccess, routeAccesses } from "./access.ts";
 import type { HttpRoute, HttpRouteArgs } from "./http-route.ts";
+import type { User } from "./user.ts";
+
+/** Return the user a request is signed in as, or undefined if none. */
+export type CurrentUser = (req: Request) => Promise<User | undefined>;
 
 /**
  * Base class for a mod: something that services HTTP requests. The contract is
  * `service`; by default it routes each request to the first of `routes` whose
  * path and method fit. A subclass gives its routes to the constructor, and can
  * override `service` to do more (or something else) around them.
+ *
+ * Before a route's handler runs, the mod checks the route's access against
+ * the user `currentUser` finds: 401 if not signed in, 403 if not allowed.
+ * Without `currentUser`, no one is signed in, so only public routes answer.
+ * A POST from another site's page is refused with 403, whatever its route.
  */
 export class HttpMod {
   readonly #routes: CompiledHttpRoute[];
+  readonly #currentUser: CurrentUser | undefined;
 
-  constructor(routes: HttpRoute[] = []) {
+  constructor(routes: HttpRoute[] = [], opts: { currentUser?: CurrentUser } = {}) {
     this.#routes = routes.map(compileRoute);
+    this.#currentUser = opts.currentUser;
   }
 
   /**
@@ -30,6 +42,9 @@ export class HttpMod {
     if (segs === undefined) {
       return text(400, "Bad request");
     }
+    if (req.method === "POST" && !isSameOrigin(req)) {
+      return text(403, "Forbidden");
+    }
     const method = req.method === "HEAD" ? "GET" : req.method;
     const allowed = new Set<string>();
     for (const route of this.#routes) {
@@ -38,7 +53,7 @@ export class HttpMod {
         continue;
       }
       if (route.method === method) {
-        return route.handler(req, args);
+        return (await this.#refuse(req, route)) ?? route.handler(req, args);
       }
       allowed.add(route.method);
     }
@@ -52,6 +67,18 @@ export class HttpMod {
     res.headers.set("allow", [...allowed].join(", "));
     return res;
   }
+
+  /** Return the response refusing `req` for `route`: 401 or 403; undefined if allowed. */
+  async #refuse(req: Request, route: HttpRoute): Promise<Response | undefined> {
+    if (route.access === "public") {
+      return undefined;
+    }
+    const user = await this.#currentUser?.(req);
+    if (user === undefined) {
+      return text(401, "Unauthorized");
+    }
+    return allows(user, route.app, route.access) ? undefined : text(403, "Forbidden");
+  }
 }
 
 /** A route ready to match against a request's path segments. */
@@ -62,6 +89,9 @@ interface CompiledHttpRoute extends HttpRoute {
 
 /** Compile `route` for matching; throws if its path is malformed. */
 function compileRoute(route: HttpRoute): CompiledHttpRoute {
+  if (!isRouteAccess(route.access)) {
+    throw new Error(`route ${route.path}: access must be one of ${routeAccesses.join(", ")}`);
+  }
   const pattern = splitPath(route.path);
   if (pattern === undefined) {
     throw new Error(`bad route path: ${route.path}`);
@@ -101,6 +131,22 @@ function splitPath(path: string): string[] | undefined {
     return path.split("/").filter((s) => s !== "").map(decodeURIComponent);
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Return whether `req` came from Astra's own pages: true if its Origin's host
+ * is the request's Host, or it has no Origin (a script, not a browser page).
+ */
+function isSameOrigin(req: Request): boolean {
+  const origin = req.headers.get("origin");
+  if (origin === null) {
+    return true;
+  }
+  try {
+    return new URL(origin).host === (req.headers.get("host") ?? new URL(req.url).host);
+  } catch {
+    return false;
   }
 }
 

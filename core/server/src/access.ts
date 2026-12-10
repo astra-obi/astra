@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 //
-// Access: the access levels a user can have on an app (see spec/access.md)
+// Access: the access levels a user can have on an app, what a route needs,
+// and whether a user has it (see spec/access.md)
 //
+
+import type { User } from "./user.ts";
 
 /** An access level. Each includes the ones before it. */
 export type AccessLevel = "read" | "edit" | "control";
@@ -14,4 +17,39 @@ export const accessLevels: readonly AccessLevel[] = ["read", "edit", "control"];
 /** Return whether `v` is an access level. */
 export function isAccessLevel(v: unknown): v is AccessLevel {
   return accessLevels.includes(v as AccessLevel);
+}
+
+/** What a route needs: anyone (public), a level on its app, or an admin. */
+export type RouteAccess = "public" | AccessLevel | "admin";
+
+/** The route accesses, from anyone to admins only. */
+export const routeAccesses: readonly RouteAccess[] = ["public", ...accessLevels, "admin"];
+
+/** Return whether `v` is a route access. */
+export function isRouteAccess(v: unknown): v is RouteAccess {
+  return routeAccesses.includes(v as RouteAccess);
+}
+
+/**
+ * Return whether `user` has at least `level` on `app`: their level for the
+ * app, or their default level if they have none for it (or `app` is
+ * undefined, for core data). An admin has every level on every app.
+ */
+export function can(user: User, app: string | undefined, level: AccessLevel): boolean {
+  if (user.admin) {
+    return true;
+  }
+  const has = (app === undefined ? undefined : user.grants[app]) ?? user.defaultLevel;
+  return has !== undefined && accessLevels.indexOf(has) >= accessLevels.indexOf(level);
+}
+
+/** Return whether `user` (undefined: not signed in) may call a route that needs `access` on `app`. */
+export function allows(user: User | undefined, app: string | undefined, access: RouteAccess): boolean {
+  if (access === "public") {
+    return true;
+  }
+  if (user === undefined) {
+    return false;
+  }
+  return access === "admin" ? user.admin : can(user, app, access);
 }

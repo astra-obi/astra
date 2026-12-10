@@ -40,8 +40,8 @@ export class Auth {
   /** Return the /auth routes. */
   routes(): HttpRoute[] {
     return [
-      { method: "POST", path: "/auth/sign-in",  handler: (req) => this.#signIn(req) },
-      { method: "POST", path: "/auth/sign-out", handler: (req) => this.#signOut(req) },
+      { method: "POST", path: "/auth/sign-in",  access: "public", handler: (req) => this.#signIn(req) },
+      { method: "POST", path: "/auth/sign-out", access: "public", handler: (req) => this.#signOut(req) },
     ];
   }
 

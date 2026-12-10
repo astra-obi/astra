@@ -16,6 +16,7 @@
 import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isRouteAccess, routeAccesses } from "./access.ts";
 import type { Astrad } from "./astrad.ts";
 import type { Auth } from "./auth.ts";
 import type { Ext } from "./ext.ts";
@@ -35,24 +36,26 @@ export class RootMod extends HttpMod {
     const html = indexHtml(astrad);
     super([
       // static resources
-      { method: "GET", path: "/static/brand/*", handler: staticRouteHandler(clientBrandDir) },
-      { method: "GET", path: "/static/css/*",   handler: staticRouteHandler(clientCssDir)   },
-      { method: "GET", path: "/static/js/*",    handler: staticRouteHandler(clientJsDir)    },
+      { method: "GET", path: "/static/brand/*", access: "public", handler: staticRouteHandler(clientBrandDir) },
+      { method: "GET", path: "/static/css/*",   access: "public", handler: staticRouteHandler(clientCssDir)   },
+      { method: "GET", path: "/static/js/*",    access: "public", handler: staticRouteHandler(clientJsDir)    },
       ...astrad.exts.map((ext) => ({
         method: "GET" as const,
         path: `/static/ext/${ext.id}/*`,
+        access: "public" as const,
         handler: staticRouteHandler(ext.dir),
       })),
 
       // pages
-      { method: "GET", path: "/", handler: () => htmlResponse(html) },
+      // the index page is public: the client shows sign-in to someone signed out
+      { method: "GET", path: "/", access: "public", handler: () => htmlResponse(html) },
       ...astrad.exts
         .filter((ext) => ext.client !== undefined)
         .flatMap((ext) => [`/app/${ext.id}`, `/app/${ext.id}/*`])
-        .map((path) => ({ method: "GET" as const, path, handler: () => htmlResponse(html) })),
+        .map((path) => ({ method: "GET" as const, path, access: "public" as const, handler: () => htmlResponse(html) })),
 
       // data
-      { method: "GET", path: "/data/proj", handler: async () => Response.json(await astrad.cx.dx.proj()) },
+      { method: "GET", path: "/data/proj", access: "read", handler: async () => Response.json(await astrad.cx.dx.proj()) },
 
       // actions
       // TODO FIXIT
@@ -62,18 +65,24 @@ export class RootMod extends HttpMod {
 
       // exts
       ...astrad.exts.flatMap(extRoutes),
-    ]);
+    ], { currentUser: (req) => auth.currentUser(req) });
   }
 }
 
-/** An ext's routes, at their full paths: GET under /data/ext/{id}, POST under /action/ext/{id}. */
+/**
+ * An ext's routes, at their full paths: GET under /data/ext/{id}, POST under
+ * /action/ext/{id}. Each belongs to the ext's app, for its access check.
+ */
 function extRoutes(ext: Ext): HttpRoute[] {
   return ext.server.routes().map((route) => {
     if (!route.path.startsWith("/")) {
       throw new Error(`ext ${ext.id}: route path must start with "/": ${route.path}`);
     }
+    if (!isRouteAccess(route.access)) {
+      throw new Error(`ext ${ext.id}: route ${route.path}: access must be one of ${routeAccesses.join(", ")}`);
+    }
     const base = route.method === "GET" ? "data" : "action";
-    return { ...route, path: `/${base}/ext/${ext.id}${route.path}` };
+    return { ...route, app: ext.id, path: `/${base}/ext/${ext.id}${route.path}` };
   });
 }
 
