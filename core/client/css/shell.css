@@ -24,8 +24,8 @@ body {
   gap: 16px;
   min-width: 0;
   font-size: 14px;
-  height: 48px;
-  padding: 0 16px;
+  height: 56px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--astra-color-border);
 }
 
@@ -50,7 +50,7 @@ body {
 .shell-logo-light,
 .shell-logo-dark {
   display: block;
-  height: 24px;
+  height: 28px;
 }
 
 /* the logo for the scheme in use: dark on the dark scheme, chosen or from the system */
@@ -127,8 +127,21 @@ body {
 }
 
 .shell-tabs a span {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
   padding: 6px 10px;
   border-radius: 6px;
+}
+
+/* the label again, bold and hidden: every tab is as wide as its bold
+   label, so making the current one bold moves nothing */
+.shell-tabs a span::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  font-weight: 700;
+  visibility: hidden;
 }
 
 .shell-tabs a:hover {
@@ -149,7 +162,8 @@ body {
 }
 
 .shell-tabs a[aria-current="page"] {
-  color: var(--astra-color-fg);
+  color: var(--astra-color-accent);
+  font-weight: 700;
 }
 
 .shell-tabs a[aria-current="page"]::after {
@@ -158,8 +172,8 @@ body {
   right: 12px;
   bottom: -1px;
   left: 12px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
   background: currentColor;
 }
 

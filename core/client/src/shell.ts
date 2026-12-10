@@ -72,7 +72,7 @@ export class Shell {
   /** Set the app tabs: one link per app, in order, in the current project. */
   setApps(apps: { id: string; label: string }[]): void {
     this.#tabs.replaceChildren(
-      ...apps.map((app) => el("a", { href: appUrl(app.id), "data-app": app.id }, el("span", {}, app.label))),
+      ...apps.map((app) => el("a", { href: appUrl(app.id), "data-app": app.id }, el("span", { "data-label": app.label }, app.label))),
     );
   }
 

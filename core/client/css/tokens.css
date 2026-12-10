@@ -16,6 +16,7 @@
   --astra-color-border: light-dark(#e2e4e8, #2a2f37);
   --astra-color-hover: light-dark(#f1f3f5, #1b1f26);
   --astra-color-selected: light-dark(#e6ecfb, #23304a);
+  --astra-color-accent: light-dark(#2563eb, #60a5fa);
   --astra-shadow: 0 8px 24px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 50%));
 }
 
