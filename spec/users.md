@@ -118,7 +118,7 @@ user. With none, it stops and prints how to add the first admin:
 
 ```
 astra: no users yet; add the first admin with:
-  astra user add {username} --admin
+  astra user add
 ```
 
 Since the last admin cannot be deleted, a running Astra always has an admin.
@@ -136,18 +136,25 @@ Any user can change their own name and password, from the account menu.
 admin, and for when no admin can sign in.
 
 ```
-astra user add {username} [--admin]    asks for the password twice
-astra user delete {username}           refuses the last admin
-astra user password {username}         sets a new password, ends their sessions
-astra user list                        username, name, admin
+astra user add                   asks for each detail, then confirms
+astra user delete {username}     refuses the last admin
+astra user password {username}   sets a new password, ends their sessions
+astra user list                  username, name, email, admin
 ```
 
+`add` asks for the username, name, email, whether they are an admin, and the
+password twice, checking each answer as it is given and asking again if it
+breaks a rule. It then shows the new user and asks to confirm. The first user
+is always an admin, so for them it does not ask.
+
 - It keeps the same rules as settings, through the same `UserStore`: the
-  username and password rules, and never deleting the last admin. The first
-  user must be an admin.
-- A user added without `--admin` has no grants until an admin sets them.
+  username, email, and password rules, and never deleting the last admin.
+- A user who is not an admin has no grants until an admin sets them.
+- It takes no options, only words, so it runs the same through npm from
+  source (`npm run astra user add`), where npm would keep any `--option` for
+  itself.
 - It asks for passwords, never taking them as arguments, so they are not left
-  in the shell's history or the process list.
+  in the shell's history or the process list. It needs a terminal to ask.
 - It works whether Astra is running or not. Astra reads sessions from the
   database on every request, so `password` and `delete` end the user's
   sessions at once.

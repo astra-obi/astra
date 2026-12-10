@@ -53,8 +53,8 @@ astra help             show usage (also: astra alone)
 
 `astra start` builds the `ServerContext`, creates the `Astrad` and starts it,
 stops it on a signal, and exits on a startup failure. From source, the npm
-scripts run it: `npm run dev` is `astra start`, and `npm run astra -- {args}`
-is any command.
+scripts run it: `npm run dev` is `astra start`, and `npm run astra {args}` is
+any command, such as `npm run astra user add`.
 
 **server** is everything that runs in Node:
 

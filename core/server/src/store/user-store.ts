@@ -17,6 +17,26 @@ import type { SqlDb, SqlRow } from "./sql-db.ts";
 //////////////////////////////////////////////////////////////////////////
 
 export class UserStore {
+  /** Throw invalid-username if `username` breaks the username rule. */
+  static checkUsername(username: string): void {
+    checkUsername(username);
+  }
+
+  /** Return `name` trimmed, or throw invalid-name if it breaks the name rule. */
+  static parseName(name: string): string {
+    return parseName(name);
+  }
+
+  /** Return `email` trimmed, or null if empty; throw invalid-email if it is not an address. */
+  static parseEmail(email: string): string | null {
+    return parseEmail(email);
+  }
+
+  /** Throw weak-password if `password` breaks the password rule. */
+  static checkPassword(password: string): void {
+    checkPassword(password);
+  }
+
   readonly #db: SqlDb;
 
   /** A hash to check against when a username is unknown, so it takes as long. */

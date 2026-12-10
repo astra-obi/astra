@@ -43,7 +43,7 @@ switch (cmd) {
     await start(env);
     break;
   case "user":
-    process.exitCode = await userCmd(args, log);
+    process.exitCode = await userCmd(args, env, log);
     break;
   case "help":
   case "--help":
