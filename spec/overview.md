@@ -19,6 +19,7 @@ astra/
     dx-novant/   the dx for Novant
   exts/          exts, each in an ext-{id} folder
     ext-hello/   an example ext
+  var/           written by Astra as it runs: the database (never committed)
 ```
 
 A sample astra.json:
@@ -47,13 +48,16 @@ and exits on a startup failure.
 
 **server** is everything that runs in Node:
 
-- `Env`: where things are on disk: `homeDir` (where astra.json is) and
-  `extDir` (`{homeDir}/exts`).
+- `Env`: where things are on disk: `homeDir` (where astra.json is),
+  `extDir` (`{homeDir}/exts`), and `varDir` (`{homeDir}/var`).
 - `Config`: what astra.json says.
 - `ServerContext` (`cx`): what the server runs with: version, env, config,
   log, secrets, dx. Built once at startup and shared by reference.
-- `Astrad`: the Astra daemon. Owns the lifecycle: `start()` loads and starts
-  the exts, then serves HTTP; `stop()` closes HTTP, then stops the exts.
+- `Astrad`: the Astra daemon. Owns the lifecycle: `start()` opens the
+  database, loads and starts the exts, then serves HTTP; `stop()` closes
+  HTTP, stops the exts, then closes the database.
+- `SqlDb`, the stores: Astra's database (see [db.md](db.md)). Private to the
+  server: `Astrad` holds it, and it is never on `cx`.
 - `httpd`, `HttpMod`, `HttpRoute`: the HTTP layer. A mod services requests,
   by default by routing them to `{method, path, handler}` routes.
 - `RootMod`: Astra's routes (see URLs below).
@@ -101,6 +105,7 @@ whose `app()` returns an `App` gets a tab in the shell.
 | `GET /static/...`           | static files: client JS and CSS, brand, each ext's files    |
 | `GET /data/{name}`          | JSON data, such as `/data/proj`                             |
 | `POST /action/{name}`       | user actions                                                |
+| `POST /auth/...`            | signing in and out (see users.md)                           |
 | `GET /data/ext/{id}/...`    | an ext's data routes                                        |
 | `POST /action/ext/{id}/...` | an ext's action routes                                      |
 
@@ -108,7 +113,7 @@ whose `app()` returns an `App` gets a tab in the shell.
 
 1. `main.ts` reads the env, astra.json, and the secrets, builds the dx and
    the `ServerContext`, and creates the `Astrad`.
-2. `Astrad.start()` loads the exts astra.json lists, calls each one's
-   `onStart`, then serves HTTP.
+2. `Astrad.start()` opens the database and migrates it, loads the exts
+   astra.json lists, calls each one's `onStart`, then serves HTTP.
 3. The index page carries an import map and the `ClientContext`. The client
    reads them, starts each ext's client side, and shows the page.

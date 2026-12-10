@@ -1,0 +1,149 @@
+# Users
+
+Who can sign in to Astra, how they sign in, and how they are managed. What
+each user may then do is in [access.md](access.md).
+
+Astra's users are Astra's own, kept in Astra's database. They are separate
+from Novant's users: a Novant account does not sign in to Astra.
+
+## A user
+
+| Field      | What                                                          |
+|------------|---------------------------------------------------------------|
+| `username` | what they sign in with: unique, and not case-sensitive        |
+| `name`     | the name Astra shows, such as in the account menu             |
+| `password` | a hash of their password, never the password                  |
+| `admin`    | whether they are an admin                                     |
+| `grants`   | their default level, and a level for each app (see access.md) |
+
+There is always at least one admin: Astra refuses to delete the last admin,
+or to take away their admin.
+
+## Usernames
+
+A username is 1 to 64 characters of ASCII letters, digits, and `.` `_` `-`
+`+`, with at most one `@`, not first or last. Astra stores it as entered, and
+compares it without regard to case: `Alice` and `alice` are the same user, and
+Astra shows `Alice` if that is how it was entered.
+
+```
+alice
+front-desk
+alice@acme.com
+```
+
+Every character a username may have is one an email address may have: a
+username is either an email address, or a valid start of one. So a site can
+use email addresses as usernames now, and Astra can ask for emails later
+without making any existing username invalid.
+
+Astra does not send email, and a username is not checked as an address. If
+Astra ever sends email, a user's address will be its own optional `email`
+field, separate from the username.
+
+## Passwords
+
+A password is at least 15 characters, or at least 8 characters including a
+number and a lowercase letter. A password that does not meet it is refused
+with:
+
+```
+Make sure it's at least 15 characters OR at least 8 characters including a
+number and a lowercase letter.
+```
+
+Astra stores a hash of each password, made with scrypt (from `node:crypto`)
+and a random salt per user, along with the scrypt settings used, so the
+settings can be raised later without breaking existing passwords. Astra
+compares hashes in constant time.
+
+There is no reset by email. A user changes their own password; an admin can
+set a new one for any user.
+
+## Signing in
+
+A user signs in with their username and password:
+
+| Route                 | Access   | Does                                       |
+|-----------------------|----------|--------------------------------------------|
+| `POST /auth/sign-in`  | `public` | checks the password, then starts a session |
+| `POST /auth/sign-out` | `public` | ends the session, if there is one          |
+
+Signing in and out live under `/auth/`, apart from `/data/` and `/action/`:
+they are Astra's own, never an ext's.
+
+A failed sign-in says only that the username or password is wrong, never
+which, and answers after a fixed delay, to slow guessing.
+
+## Sessions
+
+Signing in starts a session: a random 32-byte token, sent to the browser in a
+cookie and sent back with every request.
+
+| Cookie setting    | Why                                                |
+|-------------------|----------------------------------------------------|
+| `HttpOnly`        | page scripts cannot read the token                 |
+| `SameSite=Lax`    | other sites cannot send it with their requests     |
+| `Secure`          | sent only over HTTPS, if Astra is served by HTTPS  |
+| `Path=/`          | sent to every route                                |
+
+Astra stores a hash of the token, never the token, so a copy of the database
+does not let anyone sign in.
+
+A session ends when the user signs out, or after 14 days unused. Changing a
+user's password, or deleting the user, ends all of their sessions.
+
+As a second guard against other sites, Astra refuses a `POST` whose `Origin`
+header is not Astra's own.
+
+## The first admin
+
+Astra never has a default user or password, and does not start until it has a
+user. With none, it stops and prints how to add the first admin:
+
+```
+astra: no users yet; add the first admin with:
+  astra user add {username} --admin
+```
+
+Since the last admin cannot be deleted, a running Astra always has an admin.
+
+## Managing users
+
+Admins manage users in Astra's settings: add a user, set their grants and
+admin, set a new password, and delete them.
+
+Any user can change their own name and password, from the account menu.
+
+## The command line
+
+`astra user` manages users from the machine Astra runs on: for the first
+admin, and for when no admin can sign in.
+
+```
+astra user add {username} [--admin]    asks for the password twice
+astra user delete {username}           refuses the last admin
+astra user password {username}         sets a new password, ends their sessions
+astra user list                        username, name, admin
+```
+
+- It keeps the same rules as settings, through the same `UserStore`: the
+  username and password rules, and never deleting the last admin. The first
+  user must be an admin.
+- A user added without `--admin` has no grants until an admin sets them.
+- It asks for passwords, never taking them as arguments, so they are not left
+  in the shell's history or the process list.
+- It works whether Astra is running or not. Astra reads sessions from the
+  database on every request, so `password` and `delete` end the user's
+  sessions at once.
+
+The command line adds no power: whoever can run it can already read and write
+`var/` and `.env`. So those files are the boundary, and only the account Astra
+runs as may read them: Astra creates `var/` readable by that account alone.
+
+## In the browser
+
+The index page is `public`. Its `ClientContext` carries the signed-in user
+(username, name, admin, grants), or none, so the client can show the sign-in
+page, the account menu, and only the tabs the user can read. The client uses
+these only to shape the UI: the server checks every route itself.
