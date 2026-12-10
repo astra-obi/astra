@@ -7,7 +7,7 @@
 
 import type { User } from "../src/user.ts";
 
-/** Return a user, with `fields` over plain defaults: no admin, no levels. */
+/** Return a user, with `fields` over plain defaults: no admin, read by default, no grants. */
 export function user(fields: Partial<User> = {}): User {
   return {
     id: 1,
@@ -15,7 +15,7 @@ export function user(fields: Partial<User> = {}): User {
     name: "U",
     email: undefined,
     admin: false,
-    defaultLevel: undefined,
+    defaultLevel: "read",
     grants: {},
     created: new Date(0),
     ...fields,

@@ -59,7 +59,7 @@ describe("UserStore", () => {
     await refuses(users.add({ username: "bob", name: "bob", password: PW }), "first-must-be-admin");
     const alice = await users.add({ username: "Alice", name: "Alice", password: PW, admin: true });
     assert.equal(alice.admin, true);
-    assert.equal(alice.defaultLevel, undefined);
+    assert.equal(alice.defaultLevel, "read");
     assert.deepEqual(alice.grants, {});
     const bob = await users.add({ username: "bob", password: PW, name: " Bob Smith " });
     assert.equal(bob.admin, false);
@@ -120,10 +120,12 @@ describe("UserStore", () => {
     assert.equal(bob.name, "Bob");
     assert.equal(bob.defaultLevel, "read");
     assert.deepEqual(bob.grants, { hello: "edit" });
-    bob = await users.update("bob", { defaultLevel: null, grants: { acme: "control" } });
-    assert.equal(bob.defaultLevel, undefined);
-    assert.deepEqual(bob.grants, { acme: "control" });
+    bob = await users.update("bob", { defaultLevel: "edit", grants: { acme: "control", hello: "deny" } });
+    assert.equal(bob.defaultLevel, "edit");
+    assert.deepEqual(bob.grants, { acme: "control", hello: "deny" });
     await refuses(users.update("bob", { grants: { hello: "admin" as never } }), "invalid-grant");
+    await refuses(users.update("bob", { defaultLevel: "deny" as never }), "invalid-grant");
+    await refuses(users.update("bob", { defaultLevel: null as never }), "invalid-grant");
     await refuses(users.update("nobody", { name: "x" }), "not-found");
   });
 

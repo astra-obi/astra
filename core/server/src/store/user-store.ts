@@ -7,7 +7,7 @@
 // and the `astra user` command both go through it.
 //
 
-import { isAccessLevel, type AccessLevel } from "../access.ts";
+import { type AccessLevel, type AppGrant, isAccessLevel, isAppGrant } from "../access.ts";
 import type { User } from "../user.ts";
 import { hashPassword, verifyPassword } from "./password.ts";
 import type { SqlDb, SqlRow } from "./sql-db.ts";
@@ -59,10 +59,10 @@ export class UserStore {
 
   /** Return every user, sorted by username. */
   async list(): Promise<User[]> {
-    const grants = new Map<number, Record<string, AccessLevel>>();
+    const grants = new Map<number, Record<string, AppGrant>>();
     for (const g of this.#db.all("select user_id, app, level from user_grant order by app")) {
       const id = Number(g.user_id);
-      grants.set(id, { ...grants.get(id), [String(g.app)]: g.level as AccessLevel });
+      grants.set(id, { ...grants.get(id), [String(g.app)]: g.level as AppGrant });
     }
     return this.#db
       .all("select * from user order by username collate nocase")
@@ -117,18 +117,18 @@ export class UserStore {
       name?: string;
       email?: string | null;
       admin?: boolean;
-      defaultLevel?: AccessLevel | null;
-      grants?: Record<string, AccessLevel>;
+      defaultLevel?: AccessLevel;
+      grants?: Record<string, AppGrant>;
     },
   ): Promise<User> {
     const { admin, defaultLevel, grants } = changes;
     const name = changes.name === undefined ? undefined : parseName(changes.name);
     const email = changes.email === undefined ? undefined : parseEmail(changes.email);
-    if (defaultLevel !== undefined && defaultLevel !== null && !isAccessLevel(defaultLevel)) {
+    if (defaultLevel !== undefined && !isAccessLevel(defaultLevel)) {
       throw new UserError("invalid-grant", `Not a level: ${defaultLevel}.`);
     }
     for (const [app, level] of Object.entries(grants ?? {})) {
-      if (app === "" || !isAccessLevel(level)) {
+      if (app === "" || !isAppGrant(level)) {
         throw new UserError("invalid-grant", `Not a grant: ${app} ${level}.`);
       }
     }
@@ -173,7 +173,7 @@ export class UserStore {
     });
   }
 
-  /** Delete a user, with their grants and userSessions. The last admin cannot be deleted. */
+  /** Delete a user, with their grants and sessions. The last admin cannot be deleted. */
   async delete(username: string): Promise<void> {
     this.#db.transaction(() => {
       const row = this.#mustRow(username);
@@ -221,9 +221,9 @@ export class UserStore {
 
   /** Return a row as a User, with its grants. */
   #toUser(row: SqlRow): User {
-    const grants: Record<string, AccessLevel> = {};
+    const grants: Record<string, AppGrant> = {};
     for (const g of this.#db.all("select app, level from user_grant where user_id = ? order by app", row.id)) {
-      grants[String(g.app)] = g.level as AccessLevel;
+      grants[String(g.app)] = g.level as AppGrant;
     }
     return toUser(row, grants);
   }
@@ -234,14 +234,14 @@ export class UserStore {
 //////////////////////////////////////////////////////////////////////////
 
 /** Return a row and its grants as a User. */
-function toUser(row: SqlRow, grants: Record<string, AccessLevel>): User {
+function toUser(row: SqlRow, grants: Record<string, AppGrant>): User {
   return {
     id: Number(row.id),
     username: String(row.username),
     name: String(row.name),
     email: row.email === null ? undefined : String(row.email),
     admin: row.admin === 1,
-    defaultLevel: row.default_level === null ? undefined : (row.default_level as AccessLevel),
+    defaultLevel: row.default_level as AccessLevel,
     grants,
     created: new Date(Number(row.created)),
   };

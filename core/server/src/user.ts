@@ -5,7 +5,7 @@
 // User: an Astra user (see spec/users.md). UserStore keeps them.
 //
 
-import type { AccessLevel } from "./access.ts";
+import type { AccessLevel, AppGrant } from "./access.ts";
 
 /** A user. Never carries the password, or its hash. */
 export interface User {
@@ -24,11 +24,11 @@ export interface User {
   /** Whether they are an admin. */
   admin: boolean;
 
-  /** Their level on core data and apps not in `grants`; undefined: none. */
-  defaultLevel: AccessLevel | undefined;
+  /** Their level on core data, and on apps not in `grants`: always at least read. */
+  defaultLevel: AccessLevel;
 
-  /** Their level on each app, by app id. */
-  grants: Readonly<Record<string, AccessLevel>>;
+  /** Their grant on each app, by app id, over their default level: a level, or deny to refuse it. */
+  grants: Readonly<Record<string, AppGrant>>;
 
   /** When they were added. */
   created: Date;

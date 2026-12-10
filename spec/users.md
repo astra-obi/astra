@@ -15,7 +15,7 @@ from Novant's users: a Novant account does not sign in to Astra.
 | `email`    | their email address: optional, and unique when set            |
 | `password` | a hash of their password, never the password                  |
 | `admin`    | whether they are an admin                                     |
-| `grants`   | their default level, and a level for each app (see access.md) |
+| `grants`   | their default level, and grants on apps (see access.md)       |
 
 A user's name is one field, not a first and a last name: many names do not
 split that way, and shared accounts have neither. It is required, at most 100

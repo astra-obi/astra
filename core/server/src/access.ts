@@ -19,6 +19,17 @@ export function isAccessLevel(v: unknown): v is AccessLevel {
   return accessLevels.includes(v as AccessLevel);
 }
 
+/**
+ * A user's grant on one app, over their default level: a level, raising or
+ * lowering it, or deny, refusing them the app.
+ */
+export type AppGrant = AccessLevel | "deny";
+
+/** Return whether `v` is an app grant. */
+export function isAppGrant(v: unknown): v is AppGrant {
+  return v === "deny" || isAccessLevel(v);
+}
+
 /** What a route needs: anyone (public), a level on its app, or an admin. */
 export type RouteAccess = "public" | AccessLevel | "admin";
 
@@ -31,16 +42,17 @@ export function isRouteAccess(v: unknown): v is RouteAccess {
 }
 
 /**
- * Return whether `user` has at least `level` on `app`: their level for the
- * app, or their default level if they have none for it (or `app` is
- * undefined, for core data). An admin has every level on every app.
+ * Return whether `user` has at least `level` on `app`: their grant for the
+ * app if they have one, else their default level (as for core data, `app`
+ * undefined). A grant of deny has no level. An admin has every level on
+ * every app.
  */
 export function can(user: User, app: string | undefined, level: AccessLevel): boolean {
   if (user.admin) {
     return true;
   }
   const has = (app === undefined ? undefined : user.grants[app]) ?? user.defaultLevel;
-  return has !== undefined && accessLevels.indexOf(has) >= accessLevels.indexOf(level);
+  return has !== "deny" && accessLevels.indexOf(has) >= accessLevels.indexOf(level);
 }
 
 /** Return whether `user` (undefined: not signed in) may call a route that needs `access` on `app`. */

@@ -35,13 +35,20 @@ notes, is limited by the user's level alone.
 
 ## Grants
 
-A user's access is a level for each app, plus a default level for the rest:
-core data not in any app, and apps not listed. A user with no level for an
-app cannot see it.
+A user's access is a default level, plus a grant for any app that differs.
+
+The **default level** is required, and is at least `read`: it covers core data
+not in any app, and every app without a grant. So every user can see the
+building's core data, and every app, unless a grant says otherwise. A new user
+starts at `read`.
+
+A **grant** sets a user's level on one app, over their default: higher, lower,
+or `deny`, which refuses them the app: no tab, and its routes refuse them.
 
 ```
 default  read
-hello    edit
+hello    control    raised: can control the building through hello
+acme     deny       refused: no tab, no routes
 ```
 
 A user may be an **admin**. An admin has `control` on every app, and is the

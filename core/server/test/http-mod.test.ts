@@ -58,7 +58,9 @@ describe("HttpMod access", () => {
   test("an app's routes are checked against the user's level on that app", async () => {
     const operator = modAs(user({ grants: { hello: "control" } }));
     assert.equal(await status(operator, "POST", "/hello/fan"), 200);
-    assert.equal(await status(operator, "GET", "/core"), 403);
+    const hidden = modAs(user({ defaultLevel: "control", grants: { hello: "deny" } }));
+    assert.equal(await status(hidden, "GET", "/hello/x"), 403);
+    assert.equal(await status(hidden, "GET", "/core"), 200);
   });
 
   test("an admin may call anything", async () => {
