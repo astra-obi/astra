@@ -24,7 +24,10 @@ export class Shell {
   /** Content container element. */
   readonly content: HTMLElement;
 
-  /** Current project name element. */
+  /** Current project element: an icon and the name; hidden until the name is set. */
+  readonly #proj: HTMLElement;
+
+  /** Current project name element, inside `#proj`. */
   readonly #projName: HTMLElement;
 
   /** App tabs element. */
@@ -32,8 +35,10 @@ export class Shell {
 
   /** Build the shell for `user`, and mount it into `root`, replacing what it holds. */
   constructor(root: HTMLElement, user: UserInfo) {
-    // init proj_name container
-    this.#projName = el("span", { class: "shell-proj" });
+    // init proj container; hidden until the name loads
+    this.#projName = el("span", { class: "shell-proj-name" });
+    this.#proj = el("span", { class: "shell-proj", hidden: "" }, this.#projName);
+    this.#proj.insertAdjacentHTML("afterbegin", buildingIcon);
 
     // init app tabs
     this.#tabs = el("nav", { class: "shell-tabs", "aria-label": "Apps" });
@@ -44,7 +49,7 @@ export class Shell {
         el("img", { class: "shell-logo-light", src: "/static/brand/astra-logo-light.png", alt: "Astra" }),
         el("img", { class: "shell-logo-dark", src: "/static/brand/astra-logo-dark.png", alt: "Astra" }),
       ),
-      this.#projName,
+      this.#proj,
       this.#tabs,
       accountMenu(user),
     );
@@ -57,15 +62,17 @@ export class Shell {
     root.replaceChildren(this.header, this.content);
   }
 
-  /** Update project name. */
+  /** Show `name` as the current project's; its title holds it whole, for a name cut short. */
   setProjName(name: string): void {
     this.#projName.textContent = name;
+    this.#proj.title = name;
+    this.#proj.hidden = false;
   }
 
   /** Set the app tabs: one link per app, in order, in the current project. */
   setApps(apps: { id: string; label: string }[]): void {
     this.#tabs.replaceChildren(
-      ...apps.map((app) => el("a", { href: appUrl(app.id), "data-app": app.id }, app.label)),
+      ...apps.map((app) => el("a", { href: appUrl(app.id), "data-app": app.id }, el("span", {}, app.label))),
     );
   }
 
@@ -136,6 +143,13 @@ function accountMenu(user: UserInfo): HTMLElement {
 
   return el("div", { class: "shell-account" }, button, menu);
 }
+
+/** Tabler's "building" icon (MIT), until the client has an icon set. */
+const buildingIcon =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" ' +
+  'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M3 21l18 0"/><path d="M9 8l1 0"/><path d="M9 12l1 0"/><path d="M9 16l1 0"/><path d="M14 8l1 0"/>' +
+  '<path d="M14 12l1 0"/><path d="M14 16l1 0"/><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16"/></svg>';
 
 /** Tabler's "user" icon (MIT), until the client has an icon set. */
 const userIcon =
