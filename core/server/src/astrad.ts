@@ -12,12 +12,16 @@
 // Process concerns (signals, exit codes) stay with the caller.
 //
 
+import { Crond } from "./crond.ts";
 import type { Ext } from "./ext.ts";
 import { loadExt } from "./ext-load.ts";
 import { type Httpd, serve } from "./httpd.ts";
 import { RootMod } from "./root-mod.ts";
 import type { ServerContext } from "./server-context.ts";
 import { Store } from "./store/store.ts";
+
+/** How often expired sessions are deleted: hourly. A stale cookie is refused anyway. */
+const PRUNE_MS = 60 * 60 * 1000;
 
 export class Astrad {
   /** What this daemon runs with: env, config, log, secrets, dx. */
@@ -35,6 +39,9 @@ export class Astrad {
 
   /** Httpd instance for this daemon. */
   #httpd: Httpd | undefined;
+
+  /** Background jobs for this daemon. */
+  #crond: Crond | undefined;
 
   /** Ctor. */
   constructor(cx: ServerContext) {
@@ -87,6 +94,11 @@ export class Astrad {
       await ext.server.onStart();
     }
 
+    // setup cron jobs
+    const crond = new Crond(log);
+    crond.every("prune sessions", PRUNE_MS, () => store.userSessions.prune());
+    this.#crond = crond;
+
     // start httpd
     this.#httpd = await serve({ host, port, mod: new RootMod(this) });
     log.ok(`listening on http://${host}:${port}`);
@@ -100,6 +112,10 @@ export class Astrad {
     }
     this.#httpd = undefined;
     await httpd.close();
+
+    // stop cron jobs, before what they use stops
+    this.#crond?.stop();
+    this.#crond = undefined;
 
     // stop exts, in reverse: one failing must not keep the others from stopping
     for (const ext of this.#exts.toReversed()) {
