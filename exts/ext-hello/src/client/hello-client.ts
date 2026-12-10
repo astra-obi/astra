@@ -4,9 +4,8 @@
 //
 // Hello ext, client side: an app that browses the project, bare bones
 //
-//   /app/hello                 the project, with links to each list
-//   /app/hello/{kind}          a list: zones, spaces, assets (shown as
-//                              Equipment), or sources
+//   /app/hello                 the project, with a link to each list
+//   /app/hello/{kind}          a list: zones, spaces, assets, or sources
 //   /app/hello/{kind}/{id}     one entity, with links to the ones it names
 //
 // Its styles are in ext-hello.css, next to this file, named in ext.json's
@@ -24,7 +23,7 @@ import { fetchJson } from "@astra-obi/client/fetch-json";
 const kinds = {
   zones:   "Zones",
   spaces:  "Spaces",
-  assets:  "Equipment",
+  assets:  "Assets",
   sources: "Sources",
 } as const;
 
@@ -92,19 +91,20 @@ export default class HelloClient extends ExtClient {
 // Pages
 //////////////////////////////////////////////////////////////////////////
 
-/** Return the project page: its details, and a link to each list. */
+/** Return the project page: its details, and a link to each list with its count. */
 function projPage(proj: Proj): Node[] {
   return [
     el("h1", {}, proj.name),
     fields([
-      ["Id",        String(proj.id)],
+      ["Id",        el("span", { class: "id" }, String(proj.id))],
       ["City",      proj.city],
       ["Area",      proj.area?.toLocaleString() ?? "-"],
       ["Time zone", proj.tz],
+      ...Object.entries(kinds).map(([kind, label]): [string, Node] => [
+        label,
+        el("a", { href: `/app/hello/${kind}` }, `${proj[kind as Kind].length} ${label.toLowerCase()}`),
+      ]),
     ]),
-    el("ul", {}, ...Object.entries(kinds).map(([kind, label]) =>
-      el("li", {}, el("a", { href: `/app/hello/${kind}` }, label), ` (${proj[kind as Kind].length})`),
-    )),
   ];
 }
 
@@ -117,9 +117,13 @@ function listPage(proj: Proj, kind: Kind): Node[] {
     list.length === 0
       ? el("p", {}, "None")
       : el("table", { class: "list" },
-          el("thead", {}, el("tr", {}, el("th", {}, "Name"), el("th", {}, "Type"))),
+          el("thead", {}, el("tr", {}, el("th", {}, "Name"), el("th", {}, "Type"), el("th", {}, "Id"))),
           el("tbody", {}, ...list.map((e) =>
-            el("tr", {}, el("td", {}, entityLink(kind, e)), el("td", {}, e.type)),
+            el("tr", {},
+              el("td", {}, entityLink(kind, e)),
+              el("td", {}, typeBadge(e.type)),
+              el("td", {}, el("span", { class: "id" }, e.id)),
+            ),
           )),
         ),
   ];
@@ -135,8 +139,8 @@ function entityPage(proj: Proj, kind: Kind, id: string): Node[] {
 
   const ref = (k: Kind, ids: string | string[] | undefined) => refs(proj, k, ids);
   const rows: [string, Node | string][] = [
-    ["Id",   e.id],
-    ["Type", e.type],
+    ["Id",   el("span", { class: "id" }, e.id)],
+    ["Type", typeBadge(e.type)],
   ];
   switch (kind) {
     case "zones": {
@@ -153,7 +157,7 @@ function entityPage(proj: Proj, kind: Kind, id: string): Node[] {
       rows.push(
         ["Parent space", ref("spaces", s.parentSpaceId)],
         ["Zones",        ref("zones",  s.parentZoneIds)],
-        ["Equipment",    ref("assets", s.containsAssetIds)],
+        ["Assets",       ref("assets", s.containsAssetIds)],
         ["Fed by",       ref("assets", s.fedByAssetIds)],
       );
       break;
@@ -173,7 +177,7 @@ function entityPage(proj: Proj, kind: Kind, id: string): Node[] {
       rows.push(
         ["Address",   s.addr],
         ["Enabled",   s.enabled ? "yes" : "no"],
-        ["Equipment", ref("assets", s.parentAssetId)],
+        ["Asset",     ref("assets", s.parentAssetId)],
       );
       break;
     }
@@ -208,6 +212,11 @@ function fields(rows: [string, Node | string][]): HTMLTableElement {
   return el("table", { class: "fields" }, el("tbody", {}, ...rows.map(([label, value]) =>
     el("tr", {}, el("th", {}, label), el("td", {}, value)),
   )));
+}
+
+/** Return a type id, such as "mech.vav", as a badge. */
+function typeBadge(type: string): HTMLElement {
+  return el("span", { class: "type" }, type);
 }
 
 /** Return a link to an entity's page, named by its name. */

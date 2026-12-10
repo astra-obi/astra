@@ -7,65 +7,147 @@
  * <div class="ext-hello">, so these rules match only there. They cannot touch
  * the shell or another ext's pages, and short names like .list are safe.
  * Colors come from Astra's design tokens (core/client/css/tokens.css), so
- * light and dark both work.
+ * light and dark both work; the few hello adds are set on :scope below.
  */
 
 @scope (.ext-hello) {
 
+  /* hello's own colors: custom properties set here apply only inside hello */
+
+  :scope {
+    --hello-link: light-dark(#2558d9, #7fa6ff);
+    --hello-surface: light-dark(#f7f8fa, #161a21);
+    --hello-badge-bg: light-dark(#eef1f6, #222833);
+    --hello-radius: 8px;
+
+    max-width: 960px;
+  }
+
   h1 {
-    margin: 0 0 16px;
-    font-size: 24px;
+    margin: 0 0 24px;
+    font-size: 26px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  /* links: one color, visited or not; underline on hover */
+
+  a,
+  a:visited {
+    color: var(--hello-link);
+    text-decoration: none;
+  }
+
+  a:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   /* breadcrumb: Gather / Zones / Zone A */
 
+  /* in a well: a recessed box, so it stands apart from the page */
+  .breadcrumb {
+    margin: 0 0 20px;
+    padding: 10px 16px;
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--hello-radius);
+    background: var(--hello-surface);
+    box-shadow: inset 0 1px 2px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 40%));
+  }
+
   .breadcrumb ol {
     display: flex;
     flex-wrap: wrap;
-    margin: 0 0 8px;
+    margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 14px;
+    font-size: 13px;
     color: var(--astra-color-fg-muted);
   }
 
   .breadcrumb li + li::before {
     content: "/";
     padding: 0 8px;
+    opacity: 0.6;
   }
 
-  .breadcrumb a {
+  .breadcrumb a,
+  .breadcrumb a:visited {
     color: inherit;
+  }
+
+  .breadcrumb a:hover {
+    color: var(--astra-color-fg);
   }
 
   .breadcrumb [aria-current="page"] {
     color: var(--astra-color-fg);
   }
 
-  /* tables: .fields is label and value rows; .list is a list with a header */
+  /* tables: .fields is label and value rows; .list is a list with a header.
+     Both sit in a rounded border; rows are divided by a hairline. */
 
   table {
-    border-collapse: collapse;
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--hello-radius);
+    overflow: hidden;
+    font-size: 14px;
   }
 
   th,
   td {
-    padding: 8px 24px 8px 0;
+    padding: 10px 16px;
     text-align: left;
     vertical-align: top;
-    border-bottom: 1px solid var(--astra-color-border);
   }
 
-  th {
-    font-weight: 500;
+  tr + tr > *,
+  thead + tbody tr > * {
+    border-top: 1px solid var(--astra-color-border);
+  }
+
+  .list thead th {
+    background: var(--hello-surface);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
     color: var(--astra-color-fg-muted);
-  }
-
-  .list {
-    min-width: 400px;
   }
 
   .list tbody tr:hover {
     background: var(--astra-color-hover);
+  }
+
+  .list td:first-child {
+    font-weight: 500;
+  }
+
+  .fields th {
+    width: 160px;
+    font-weight: 500;
+    color: var(--astra-color-fg-muted);
+    background: var(--hello-surface);
+  }
+
+  /* small pieces: type ids as badges, entity ids in monospace */
+
+  .type {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--hello-badge-bg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    color: var(--astra-color-fg-muted);
+  }
+
+  .id {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    color: var(--astra-color-fg-muted);
   }
 }
