@@ -13,8 +13,8 @@
 //   each ext's routes: GET under /data/ext/{id}, POST under /action/ext/{id}
 //
 
-import { readdirSync } from "node:fs";
-import { dirname, join, normalize, relative } from "node:path";
+import { readdir, stat } from "node:fs/promises";
+import { dirname, join, normalize, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { can, isRouteAccess, routeAccesses } from "./access.ts";
 import type { Astrad } from "./astrad.ts";
@@ -37,7 +37,7 @@ export class RootMod extends HttpMod {
     // the exts they can read
     const index = async (req: Request) => {
       const user = await auth.currentUser(req);
-      return user === undefined ? redirect(signinUrl(pathOf(req))) : htmlResponse(indexHtml(astrad, user));
+      return user === undefined ? redirect(signinUrl(pathOf(req))) : htmlResponse(await indexHtml(astrad, user));
     };
 
     super([
@@ -154,27 +154,67 @@ function clientDir(ext: Ext): string {
  * Return the page that loads the client, with its import map and client
  * context, for `user`; and the stylesheets and modules of the exts `user`
  * can read, so the browser loads them all at once.
+ *
+ * Versioned URLs: everywhere in Astra a client file has one canonical URL,
+ * "/static/js/dom.ts". Only here, in the head this writes, does it get its
+ * version, from the file on disk at this request: "/static/js/dom.ts?v=...".
+ * A changed file is then a new URL, which no browser has cached, so it is
+ * always fetched. The head's tags carry it: stylesheets and module preloads
+ * by their href, and every module by the import map, which browsers apply
+ * to each import ("./router.ts", "@astra-obi/client/dom", or an ext's
+ * client module, imported by its canonical URL). Nothing outside the head
+ * needs a version: what else asks for a static file uses the canonical URL,
+ * and is checked by its ETag (see static-handler.ts).
  */
-function indexHtml(astrad: Astrad, user: User): string {
+async function indexHtml(astrad: Astrad, user: User): Promise<string> {
   const exts = readableExts(astrad, user);
+
+  // every client file the page may load: its canonical URL, and that with its version
+  const urls = new Map([
+    ...await versionedUrls(clientJsDir, "/static/js/"),
+    ...await versionedUrls(clientCssDir, "/static/css/"),
+    ...(await Promise.all(exts
+      .filter((ext) => ext.clientJs !== undefined)
+      .map((ext) => versionedUrls(clientDir(ext), `/static/ext/${ext.id}/`)))).flatMap((m) => [...m]),
+  ]);
+  const v: Versioned = (url) => urls.get(url) ?? url;
+
+  // the import map: the client package by name, then every module by its canonical URL
+  const modules = [...urls].filter(([url]) => /\.(ts|js)$/.test(url));
+  const imports = Object.fromEntries([
+    ...modules
+      .filter(([url]) => /^\/static\/js\/[^/]+\.ts$/.test(url))
+      .map(([url, versioned]) => [`@astra-obi/client/${url.slice("/static/js/".length, -3)}`, versioned]),
+    ...modules,
+  ]);
+
   const preloads = exts
     .flatMap((ext) => ext.clientJs === undefined ? [] : [clientUrl(ext, ext.clientJs)])
-    .map((url) => `\n  <link rel="modulepreload" href="${attr(url)}">`)
+    .map((url) => `\n  <link rel="modulepreload" href="${attr(v(url))}">`)
     .join("");
   const styles = exts
     .flatMap((ext) => ext.clientCss.map((file) => clientUrl(ext, file)))
-    .map((url) => `\n  <link rel="stylesheet" href="${attr(url)}">`)
+    .map((url) => `\n  <link rel="stylesheet" href="${attr(v(url))}">`)
     .join("");
-  return page("Astra", ["tokens.css", "shell.css"], `
-  <!-- boot: the import map, then the client context -->
-  <script type="importmap">${scriptJson({ imports: clientImports })}</script>
+  return page("Astra", coreCss, `
+  <!-- boot: the import map, the client context, then the client: imported, so the import map versions it too -->
+  <script type="importmap">${scriptJson({ imports })}</script>
   <script type="application/json" id="astra-client-context">${scriptJson(clientContext(astrad, user))}</script>
-  <script type="module" src="/static/js/astra-ui.ts"></script>${preloads}${styles}`);
+  <script type="module">import "/static/js/astra-ui.ts";</script>${preloads}${styles}`, "", v);
 }
 
-/** Return an HTML page titled `title`, with the stylesheets `css` and `head` in its head. */
-function page(title: string, css: string[], head: string, body = ""): string {
-  const links = css.map((f) => `\n  <link rel="stylesheet" href="/static/css/${f}">`).join("");
+/** Return `url` with its file's version, if it has one: "/static/js/dom.ts?v=...". */
+type Versioned = (url: string) => string;
+
+/** Astra's own stylesheets, by canonical URL, in order. */
+const coreCss = ["/static/css/tokens.css", "/static/css/shell.css"];
+
+/**
+ * Return an HTML page titled `title`, with the stylesheets at the URLs `css`,
+ * and `head`, in its head; `v` versions the stylesheet URLs.
+ */
+function page(title: string, css: string[], head: string, body = "", v: Versioned = (url) => url): string {
+  const links = css.map((url) => `\n  <link rel="stylesheet" href="${attr(v(url))}">`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -197,7 +237,7 @@ function page(title: string, css: string[], head: string, body = ""): string {
 
 /** Return the page for a page someone signed in cannot read. */
 function noAccessHtml(): string {
-  return page("No access - Astra", ["tokens.css", "shell.css"], "", `
+  return page("No access - Astra", coreCss, "", `
   <main class="shell-content">
     <p>You do not have access to this page.</p>
     <p><a href="/">Go to Astra</a></p>
@@ -206,14 +246,27 @@ function noAccessHtml(): string {
 }
 
 /**
- * The import map's entries for the client package, so an ext's client module
- * can import "@astra-obi/client/dom" and get /static/js/dom.ts.
+ * Return the versioned URL of each file under `dir`, served at `baseUrl`
+ * (ending in "/"), by its canonical URL: "/static/js/dom.ts" to
+ * "/static/js/dom.ts?v=1k2-mxhu4f". The version is the file's size and
+ * modification time, so it changes whenever the file does. Dotfiles are left
+ * out, as they are not served.
  */
-const clientImports: Record<string, string> = Object.fromEntries(
-  readdirSync(clientJsDir)
-    .filter((f) => f.endsWith(".ts"))
-    .map((f) => [`@astra-obi/client/${f.slice(0, -3)}`, `/static/js/${f}`]),
-);
+async function versionedUrls(dir: string, baseUrl: string): Promise<Map<string, string>> {
+  const urls = new Map<string, string>();
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  await Promise.all(entries.map(async (e) => {
+    const file = join(e.parentPath, e.name);
+    const path = relative(dir, file).split(sep);
+    if (!e.isFile() || path.some((s) => s.startsWith("."))) {
+      return;
+    }
+    const st = await stat(file);
+    const url = baseUrl + path.map(encodeURIComponent).join("/");
+    urls.set(url, `${url}?v=${st.size.toString(36)}-${Math.trunc(st.mtimeMs).toString(36)}`);
+  }));
+  return urls;
+}
 
 /** `value` as JSON safe inside a <script> tag: "<" escaped, so no "</script>" can end it. */
 function scriptJson(value: unknown): string {

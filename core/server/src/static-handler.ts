@@ -22,11 +22,10 @@ import type { HttpRouteHandler } from "./http-route.ts";
  *
  * TODO FIXIT: caching. Every file is sent with `cache-control: no-cache` and
  * an ETag, so the browser keeps a copy but checks it on every page load: an
- * unchanged file costs a round trip and a 304, never a stale copy. That is
- * right while files change under a running server, but slow on a far-away
- * connection, since each level of module imports waits for its own check.
- * When there is a build step, give each file a content hash in its URL and
- * serve it `immutable`, so the browser never checks at all.
+ * unchanged file costs a round trip and a 304. Freshness does not depend on
+ * this: the index page asks for client files by versioned URLs (root-mod.ts),
+ * so a changed file is a new URL. To skip the checks, serve a request whose
+ * ?v= is the file's current version as `immutable`.
  */
 export function staticRouteHandler(dir: string): HttpRouteHandler {
   const root = resolve(dir);
