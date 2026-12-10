@@ -10,8 +10,8 @@ dist-test/
 !.env.example
 *.key
 
-# installed exts: in dev the repo root is the config dir
-/exts/
+# var
+var/
 
 # os / editor
 .DS_Store
