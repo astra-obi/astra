@@ -4,13 +4,17 @@
 //
 // Astra root mod:
 //
-//   static   GET /static/{path}     Static assets; an ext's files under /static/ext/{id}
-//   auth     GET|POST /auth/{name}  Signing in and out (see auth.ts)
-//   pages    GET /{page}            HTML pages; each app's under /app/{id}
-//   data     GET /data/{name}       JSON data
-//   actions  POST /action/{name}    User actions
+//   static   GET /static/{path}            Static assets; an ext's files under /static/ext/{id}
+//   auth     GET|POST /auth/{name}         Signing in and out (see auth.ts)
+//   home     GET /                         Redirects to the project's pages
+//   pages    GET /proj/{proj}/...          HTML pages; each app's under /proj/{proj}/app/{id}
+//   data     GET /data/proj/{proj}         The project, as JSON
+//            GET /data/type-defs           The type defs, the same for every project
 //
-//   each ext's routes: GET under /data/ext/{id}, POST under /action/ext/{id}
+//   each ext's routes: GET under /data/proj/{proj}/ext/{id}, POST under
+//   /action/proj/{proj}/ext/{id}
+//
+// A {proj} that is not the dx's project is a 404.
 //
 
 import { readdir, stat } from "node:fs/promises";
@@ -21,7 +25,7 @@ import type { Astrad } from "./astrad.ts";
 import { type Auth, signinUrl } from "./auth.ts";
 import type { Ext } from "./ext.ts";
 import { HttpMod } from "./http-mod.ts";
-import type { HttpRoute } from "./http-route.ts";
+import type { HttpRoute, HttpRouteHandler } from "./http-route.ts";
 import { staticRouteHandler } from "./static-handler.ts";
 import type { User } from "./user.ts";
 
@@ -39,6 +43,12 @@ export class RootMod extends HttpMod {
       const user = await auth.currentUser(req);
       return user === undefined ? redirect(signinUrl(pathOf(req))) : htmlResponse(await indexHtml(astrad, user));
     };
+
+    // the home page: on to the project's pages, where the client shows the first app
+    const home = async () => redirect(`/proj/${(await astrad.cx.dx.projMeta()).id}`);
+
+    // `handler`, for the project in the URL only: any other is a 404
+    const inProj = projCheck(astrad);
 
     super([
       // public endpoints
@@ -65,27 +75,28 @@ export class RootMod extends HttpMod {
         })),
 
       // pages
-      { method: "GET", path: "/", access: "user", page: true, handler: index },
+      { method: "GET", path: "/",             access: "user", page: true, handler: home },
+      { method: "GET", path: "/proj/{proj}",  access: "user", page: true, handler: inProj(index) },
       ...astrad.exts
         .filter((ext) => ext.clientJs !== undefined)
-        .flatMap((ext) => [`/app/${ext.id}`, `/app/${ext.id}/*`].map((path) => ({
+        .flatMap((ext) => [`/proj/{proj}/app/${ext.id}`, `/proj/{proj}/app/${ext.id}/*`].map((path) => ({
           method: "GET" as const,
           path,
           access: "read" as const,
           app: ext.id,
           page: true,
-          handler: index,
+          handler: inProj(index),
         }))),
 
       // data
-      { method: "GET", path: "/data/proj",      access: "read", handler: async () => Response.json(await astrad.cx.dx.proj()) },
-      { method: "GET", path: "/data/type-defs", access: "read", handler: async () => Response.json(await astrad.cx.dx.typeDefs()) },
+      { method: "GET", path: "/data/proj/{proj}", access: "read", handler: inProj(async () => Response.json(await astrad.cx.dx.proj())) },
+      { method: "GET", path: "/data/type-defs",   access: "read", handler: async () => Response.json(await astrad.cx.dx.typeDefs()) },
 
       // actions
       // TODO FIXIT
 
       // exts
-      ...astrad.exts.flatMap(extRoutes),
+      ...astrad.exts.flatMap((ext) => extRoutes(ext).map((route) => ({ ...route, handler: inProj(route.handler) }))),
     ], {
       currentUser: (req) => auth.currentUser(req),
       // a page refused: signed out, go sign in and come back; else, say so
@@ -95,8 +106,9 @@ export class RootMod extends HttpMod {
 }
 
 /**
- * An ext's routes, at their full paths: GET under /data/ext/{id}, POST under
- * /action/ext/{id}. Each belongs to the ext's app, for its access check.
+ * An ext's routes, at their full paths: GET under /data/proj/{proj}/ext/{id},
+ * POST under /action/proj/{proj}/ext/{id}. Each belongs to the ext's app, for
+ * its access check.
  */
 function extRoutes(ext: Ext): HttpRoute[] {
   return ext.server.routes().map((route) => {
@@ -107,8 +119,22 @@ function extRoutes(ext: Ext): HttpRoute[] {
       throw new Error(`ext ${ext.id}: route ${route.path}: access must be one of ${routeAccesses.join(", ")}`);
     }
     const base = route.method === "GET" ? "data" : "action";
-    return { ...route, app: ext.id, path: `/${base}/ext/${ext.id}${route.path}` };
+    return { ...route, app: ext.id, path: `/${base}/proj/{proj}/ext/${ext.id}${route.path}` };
   });
+}
+
+/**
+ * Return a wrapper that runs a route's handler only for the dx's project:
+ * the route's {proj} must be its id, else the answer is a 404.
+ */
+function projCheck(astrad: Astrad): (handler: HttpRouteHandler) => HttpRouteHandler {
+  return (handler) => async (req, args) => {
+    const meta = await astrad.cx.dx.projMeta();
+    return args.proj === String(meta.id) ? handler(req, args) : new Response("Not found", {
+      status: 404,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
+  };
 }
 
 // pages

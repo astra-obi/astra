@@ -13,6 +13,7 @@ import { signout } from "./auth.ts";
 import type { UserInfo } from "./user-info.ts";
 import { type ColorScheme, getColorScheme, setColorScheme } from "./color-scheme.ts";
 import { el, placeUnder } from "./dom.ts";
+import { appUrl } from "./urls.ts";
 
 /** The app shell, mounted into a root element. Views render into `content`. */
 export class Shell {
@@ -61,10 +62,10 @@ export class Shell {
     this.#projName.textContent = name;
   }
 
-  /** Set the app tabs: one link per app, in order. */
+  /** Set the app tabs: one link per app, in order, in the current project. */
   setApps(apps: { id: string; label: string }[]): void {
     this.#tabs.replaceChildren(
-      ...apps.map((app) => el("a", { href: `/app/${app.id}`, "data-app": app.id }, app.label)),
+      ...apps.map((app) => el("a", { href: appUrl(app.id), "data-app": app.id }, app.label)),
     );
   }
 

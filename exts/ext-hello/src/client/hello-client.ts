@@ -4,10 +4,13 @@
 //
 // Hello ext, client side: an app that browses the project, bare bones
 //
-//   /app/hello                 the project, with a link to each list
-//   /app/hello/{kind}          a list: zones, spaces, assets, or sources
-//   /app/hello/{kind}/{id}     one entity, with links to the ones it names,
-//                              and its props (spaces and assets)
+//   (app home)       the project, with a link to each list
+//   {kind}           a list: zones, spaces, assets, or sources
+//   {kind}/{id}      one entity, with links to the ones it names, and its
+//                    props (spaces and assets)
+//
+// Each is under the app's URL, /proj/{proj}/app/hello; ExtClient.appUrl
+// builds the links.
 //
 // Its styles are in ext-hello.css, next to this file, named in ext.json's
 // client_css. Astra shows each page inside <div class="ext-hello">, and every
@@ -20,6 +23,7 @@ import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { el } from "@astra-obi/client/dom";
 import { type App, ExtClient, type Page } from "@astra-obi/client/ext-client";
 import { fetchJson } from "@astra-obi/client/fetch-json";
+import { projDataUrl } from "@astra-obi/client/urls";
 
 /** The lists, by their path segment. */
 const kinds = {
@@ -39,6 +43,9 @@ interface Data {
   typeDefs: TypeDefs;
 }
 
+/** Return the URL of hello's page at `path`. */
+type Url = (...path: string[]) => string;
+
 export default class HelloClient extends ExtClient {
   /** The data, loaded on first use; cleared on a failure so the next page tries again. */
   #data: Promise<Data> | undefined;
@@ -54,22 +61,24 @@ export default class HelloClient extends ExtClient {
   #page(path: string[]): Page | undefined {
     const [kind, id, ...rest] = path;
 
-    // /app/hello
+    const url: Url = (...p) => this.appUrl(...p);
+
+    // app home
     if (kind === undefined) {
-      return this.#loading("Hello", ({ proj }) => projPage(proj));
+      return this.#loading("Hello", ({ proj }) => projPage(url, proj));
     }
 
     if (!isKind(kind) || rest.length > 0) {
       return undefined;
     }
 
-    // /app/hello/{kind}
+    // {kind}
     if (id === undefined) {
-      return this.#loading(kinds[kind], (data) => listPage(data, kind));
+      return this.#loading(kinds[kind], (data) => listPage(url, data, kind));
     }
 
-    // /app/hello/{kind}/{id}
-    return this.#loading(id, (data) => entityPage(data, kind, id));
+    // {kind}/{id}
+    return this.#loading(id, (data) => entityPage(url, data, kind, id));
   }
 
   /** Return a page that shows "Loading..." until the data loads, then what `render` makes of it. */
@@ -88,7 +97,7 @@ export default class HelloClient extends ExtClient {
   /** Return the data, reading it from the server the first time. */
   #load(): Promise<Data> {
     if (this.#data === undefined) {
-      this.#data = Promise.all([fetchJson<Proj>("/data/proj"), fetchJson<TypeDefs>("/data/type-defs")])
+      this.#data = Promise.all([fetchJson<Proj>(projDataUrl()), fetchJson<TypeDefs>("/data/type-defs")])
         .then(([proj, typeDefs]) => ({ proj, typeDefs }));
       this.#data.catch(() => { this.#data = undefined; });
     }
@@ -101,7 +110,7 @@ export default class HelloClient extends ExtClient {
 //////////////////////////////////////////////////////////////////////////
 
 /** Return the project page: its details, and a link to each list with its count. */
-function projPage(proj: Proj): Node[] {
+function projPage(url: Url, proj: Proj): Node[] {
   return [
     el("h1", {}, proj.name),
     fields([
@@ -111,17 +120,17 @@ function projPage(proj: Proj): Node[] {
       ["Time zone", proj.tz],
       ...Object.entries(kinds).map(([kind, label]): [string, Node] => [
         label,
-        el("a", { href: `/app/hello/${kind}` }, `${proj[kind as Kind].length} ${label.toLowerCase()}`),
+        el("a", { href: url(kind) }, `${proj[kind as Kind].length} ${label.toLowerCase()}`),
       ]),
     ]),
   ];
 }
 
 /** Return a list page: every entity of `kind`, each linking to its page. */
-function listPage({ proj, typeDefs }: Data, kind: Kind): Node[] {
+function listPage(url: Url, { proj, typeDefs }: Data, kind: Kind): Node[] {
   const list: Entity[] = proj[kind];
   return [
-    breadcrumb(proj, kinds[kind]),
+    breadcrumb(url, proj, kinds[kind]),
     el("h1", {}, kinds[kind]),
     list.length === 0
       ? el("p", {}, "None")
@@ -129,7 +138,7 @@ function listPage({ proj, typeDefs }: Data, kind: Kind): Node[] {
           el("thead", {}, el("tr", {}, el("th", {}, "Name"), el("th", {}, "Type"), el("th", {}, "Id"))),
           el("tbody", {}, ...list.map((e) =>
             el("tr", {},
-              el("td", {}, entityLink(kind, e)),
+              el("td", {}, entityLink(url, kind, e)),
               el("td", {}, typeName(typeDefs, kind, e.type)),
               el("td", {}, el("span", { class: "id" }, e.id)),
             ),
@@ -139,14 +148,14 @@ function listPage({ proj, typeDefs }: Data, kind: Kind): Node[] {
 }
 
 /** Return an entity's page: its fields, linking to the entities it names; and its props, if it has any. */
-function entityPage({ proj, typeDefs }: Data, kind: Kind, id: string): Node[] {
+function entityPage(url: Url, { proj, typeDefs }: Data, kind: Kind, id: string): Node[] {
   const e = (proj[kind] as Entity[]).find((x) => x.id === id);
-  const crumbs = breadcrumb(proj, el("a", { href: `/app/hello/${kind}` }, kinds[kind]), e?.name ?? id);
+  const crumbs = breadcrumb(url, proj, el("a", { href: url(kind) }, kinds[kind]), e?.name ?? id);
   if (e === undefined) {
     return [crumbs, el("p", {}, `Not found: ${id}`)];
   }
 
-  const ref = (k: Kind, ids: string | string[] | undefined) => refs(proj, k, ids);
+  const ref = (k: Kind, ids: string | string[] | undefined) => refs(url, proj, k, ids);
   const rows: [string, Node | string][] = [
     ["Id",   el("span", { class: "id" }, e.id)],
     ["Type", typeName(typeDefs, kind, e.type)],
@@ -261,8 +270,8 @@ function isKind(s: string): s is Kind {
  * Return the breadcrumb for a page below the project's: the project, then
  * `crumbs` in order; the last is the page itself.
  */
-function breadcrumb(proj: Proj, ...crumbs: (Node | string)[]): HTMLElement {
-  const items = [el("a", { href: "/app/hello" }, proj.name), ...crumbs];
+function breadcrumb(url: Url, proj: Proj, ...crumbs: (Node | string)[]): HTMLElement {
+  const items = [el("a", { href: url() }, proj.name), ...crumbs];
   return el("nav", { class: "breadcrumb", "aria-label": "Breadcrumb" },
     el("ol", {}, ...items.map((item, i) =>
       i === items.length - 1 ? el("li", { "aria-current": "page" }, item) : el("li", {}, item),
@@ -295,12 +304,12 @@ function typeName(typeDefs: TypeDefs, kind: Kind, type: string): Node {
 }
 
 /** Return a link to an entity's page, named by its name. */
-function entityLink(kind: Kind, e: Entity): HTMLAnchorElement {
-  return el("a", { href: `/app/hello/${kind}/${encodeURIComponent(e.id)}` }, e.name);
+function entityLink(url: Url, kind: Kind, e: Entity): HTMLAnchorElement {
+  return el("a", { href: url(kind, e.id) }, e.name);
 }
 
 /** Return links to the entities of `kind` with these ids, comma-separated; "-" for none. */
-function refs(proj: Proj, kind: Kind, ids: string | string[] | undefined): Node | string {
+function refs(url: Url, proj: Proj, kind: Kind, ids: string | string[] | undefined): Node | string {
   const list = ids === undefined ? [] : typeof ids === "string" ? [ids] : ids;
   if (list.length === 0) {
     return "-";
@@ -308,7 +317,7 @@ function refs(proj: Proj, kind: Kind, ids: string | string[] | undefined): Node 
   const span = el("span");
   list.forEach((id, i) => {
     const e = (proj[kind] as Entity[]).find((x) => x.id === id);
-    span.append(i > 0 ? ", " : "", e === undefined ? id : entityLink(kind, e));
+    span.append(i > 0 ? ", " : "", e === undefined ? id : entityLink(url, kind, e));
   });
   return span;
 }

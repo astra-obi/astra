@@ -10,6 +10,7 @@
 //
 
 import type { ExtInfo } from "./ext-info.ts";
+import { appUrl, projActionUrl, projDataUrl } from "./urls.ts";
 
 /** Base class for the client side of an ext. */
 export class ExtClient {
@@ -29,16 +30,40 @@ export class ExtClient {
   app(): App | undefined {
     return undefined;
   }
+
+  /**
+   * Return the URL of this ext's app page at `path`, in the current project:
+   * appUrl("zones", "z.1") for the page App.page gets ["zones", "z.1"].
+   */
+  appUrl(...path: string[]): string {
+    return appUrl(this.ext.id, ...path);
+  }
+
+  /**
+   * Return the URL of this ext's GET route at `path`, in the current
+   * project: dataUrl("/status") for the ExtServer route "/status".
+   */
+  dataUrl(path: string): string {
+    return projDataUrl("ext", this.ext.id) + path;
+  }
+
+  /**
+   * Return the URL of this ext's POST route at `path`, in the current
+   * project: actionUrl("/ack") for the ExtServer route "/ack".
+   */
+  actionUrl(path: string): string {
+    return projActionUrl("ext", this.ext.id) + path;
+  }
 }
 
-/** An ext's app: its pages, under /app/{id}, and a tab in the shell. */
+/** An ext's app: its pages, under /proj/{id}/app/{ext id}, and a tab in the shell. */
 export interface App {
   /** The app's name, on its tab in the shell. */
   readonly label: string;
 
   /**
-   * The page at `path`: the URL after /app/{id}, split on "/" ([] for the
-   * app's home page). Undefined if the app has no such page.
+   * The page at `path`: the URL after /proj/{id}/app/{ext id}, split on
+   * "/" ([] for the app's home page). Undefined if the app has no such page.
    */
   page(path: string[]): Page | undefined;
 }

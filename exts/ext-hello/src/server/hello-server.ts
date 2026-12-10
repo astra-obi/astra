@@ -11,7 +11,7 @@ import type { HttpRoute } from "@astra-obi/server/http-route";
 export default class HelloServer extends ExtServer {
   routes(): HttpRoute[] {
     return [
-      // GET /data/ext/hello/status
+      // GET /data/proj/{proj}/ext/hello/status
       {
         method: "GET",
         path: "/status",

@@ -181,7 +181,7 @@ runs as may read them: Astra creates `var/` readable by that account alone.
 
 ## In the browser
 
-The server decides who sees what. A page (`/`, `/app/...`) asked for by
+The server decides who sees what. A page (`/`, `/proj/...`) asked for by
 someone not signed in redirects to `/auth/signin?next={page}`: the sign-in
 page. Once signed in, they go on to `next`.
 

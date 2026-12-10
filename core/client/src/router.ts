@@ -4,11 +4,13 @@
 //
 // Router: shows the page for the URL, in the shell's content
 //
-//   /                  the first app (the URL becomes /app/{id})
-//   /app/{id}/{path}   app {id}'s page at {path}
+//   /proj/{proj}                   the first app (the URL becomes its page)
+//   /proj/{proj}/app/{id}/{path}   app {id}'s page at {path}
 //
-// Links to / and /app/... are followed in the page, without a reload; Back
-// and Forward work through the browser's history.
+// The server redirects / to /proj/{proj}. Links within the current project
+// are followed in the page, without a reload; Back and Forward work through
+// the browser's history. A link to another project loads the page anew, so
+// nothing from one project is left in the next.
 //
 // Each app's page is shown inside <div class="ext-{id}">, so an ext's CSS
 // can put its rules inside @scope (.ext-{id}) and style only its own pages.
@@ -17,6 +19,7 @@
 import { el } from "./dom.ts";
 import type { App } from "./ext-client.ts";
 import type { Shell } from "./shell.ts";
+import { appUrl, projIdOf } from "./urls.ts";
 
 export class Router {
   /** The shell the pages show in. */
@@ -42,31 +45,36 @@ export class Router {
   /** Show the page for the current URL. */
   show(): void {
     const segs = splitPath(location.pathname);
+    if (segs === undefined || segs[0] !== "proj" || segs.length < 2) {
+      this.#showMessage("Not found", "Not found");
+      return;
+    }
 
-    // "/": the first app
-    if (segs !== undefined && segs.length === 0) {
+    // "/proj/{proj}": the first app
+    if (segs.length === 2) {
       const first = this.#apps.keys().next();
       if (first.done) {
         this.#showMessage("Astra", "No apps");
         return;
       }
-      history.replaceState(null, "", `/app/${first.value}`);
+      history.replaceState(null, "", appUrl(first.value));
       this.show();
       return;
     }
 
-    // "/app/{id}/{path}"
-    const app = segs?.[0] === "app" ? this.#apps.get(segs[1]) : undefined;
-    if (segs === undefined || app === undefined) {
+    // "/proj/{proj}/app/{id}/{path}"
+    const id = segs[3];
+    const app = segs[2] === "app" ? this.#apps.get(id) : undefined;
+    if (app === undefined) {
       this.#showMessage("Not found", "Not found");
       return;
     }
-    this.#shell.setCurrentApp(segs[1]);
+    this.#shell.setCurrentApp(id);
     let page: ReturnType<App["page"]>;
     try {
-      page = app.page(segs.slice(2));
+      page = app.page(segs.slice(4));
     } catch (err) {
-      console.error(`astra: app ${segs[1]}: page failed`, err);
+      console.error(`astra: app ${id}: page failed`, err);
       this.#showMessage("Error", "This page failed to load");
       return;
     }
@@ -75,7 +83,7 @@ export class Router {
       return;
     }
     document.title = `${page.title} - Astra`;
-    this.#shell.content.replaceChildren(el("div", { class: `ext-${segs[1]}` }, ...page.body));
+    this.#shell.content.replaceChildren(el("div", { class: `ext-${id}` }, ...page.body));
   }
 
   /** Show a plain message in place of a page. */
@@ -84,7 +92,7 @@ export class Router {
     this.#shell.content.replaceChildren(msg);
   }
 
-  /** Follow a plain left click on a link to / or /app/... in the page. */
+  /** Follow a plain left click on a link within the current project in the page. */
   #onClick = (e: MouseEvent): void => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
       return;
@@ -94,7 +102,8 @@ export class Router {
       return;
     }
     const url = new URL(a.href);
-    if (url.origin !== location.origin || (url.pathname !== "/" && !url.pathname.startsWith("/app/"))) {
+    const proj = projIdOf(url.pathname);
+    if (url.origin !== location.origin || proj === undefined || proj !== projIdOf(location.pathname)) {
       return;
     }
     e.preventDefault();

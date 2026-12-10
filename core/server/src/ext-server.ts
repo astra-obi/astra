@@ -31,8 +31,10 @@ export class ExtServer {
 
   /**
    * The ext's routes, with paths relative to the ext: a GET route is served
-   * under /data/ext/{id}, a POST route under /action/ext/{id}. So GET
-   * "/status" answers /data/ext/{id}/status. Override to add routes.
+   * under /data/proj/{proj}/ext/{id}, a POST route under
+   * /action/proj/{proj}/ext/{id}. So GET "/status" answers
+   * /data/proj/{proj}/ext/{id}/status; the client's ExtClient.dataUrl
+   * ("/status") builds that URL. Override to add routes.
    */
   routes(): HttpRoute[] {
     return [];

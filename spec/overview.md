@@ -132,17 +132,24 @@ whose `app()` returns an `App` gets a tab in the shell.
 
 ## URLs
 
-| URL                         | What                                                       |
-|-----------------------------|------------------------------------------------------------|
-| `GET /`                     | the index page; the client goes to the first app           |
-| `GET /app/{id}/...`         | an app's pages (the index page; the client shows the page) |
-| `GET /static/...`           | static files: client JS and CSS, brand, each ext's client  |
-| `GET /data/{name}`          | JSON data, such as `/data/proj`                            |
-| `POST /action/{name}`       | user actions                                               |
-| `GET /auth/signin`          | the sign-in page; pages redirect to it when signed out     |
-| `POST /auth/...`            | signing in and out (see users.md)                          |
-| `GET /data/ext/{id}/...`    | an ext's data routes                                       |
-| `POST /action/ext/{id}/...` | an ext's action routes                                     |
+| URL                                     | What                                                       |
+|-----------------------------------------|------------------------------------------------------------|
+| `GET /`                                 | redirects to the project's pages, `/proj/{proj}`           |
+| `GET /proj/{proj}`                      | the index page; the client goes to the first app           |
+| `GET /proj/{proj}/app/{id}/...`         | an app's pages (the index page; the client shows the page) |
+| `GET /static/...`                       | static files: client JS and CSS, brand, each ext's client  |
+| `GET /data/proj/{proj}`                 | the project, as JSON                                       |
+| `GET /data/type-defs`                   | the type defs, the same for every project                  |
+| `GET /auth/signin`                      | the sign-in page; pages redirect to it when signed out     |
+| `POST /auth/...`                        | signing in and out (see users.md)                          |
+| `GET /data/proj/{proj}/ext/{id}/...`    | an ext's data routes                                       |
+| `POST /action/proj/{proj}/ext/{id}/...` | an ext's action routes                                     |
+
+Every URL for a project's pages or data carries its id, `{proj}`, so the
+root stays Astra's own: today an instance serves one project, and a `{proj}`
+that is not its id is a 404. Exts never handle the id: `ExtClient`'s
+`appUrl`, `dataUrl`, and `actionUrl` build their URLs in the current
+project, the one in the page's URL.
 
 ## Startup
 

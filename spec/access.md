@@ -83,7 +83,7 @@ states its access on purpose.
 
 A route's app is where it is mounted, not something the route says: an ext's
 routes are checked against that ext's app, and core routes (such as
-`/data/proj`) against the user's default level. So an ext's route says only
+`/data/proj/{proj}`) against the user's default level. So an ext's route says only
 `access: "edit"`.
 
 A `GET` route never changes anything, whatever its access: anything that

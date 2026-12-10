@@ -12,6 +12,7 @@ import type { ExtInfo } from "./ext-info.ts";
 import { fetchJson } from "./fetch-json.ts";
 import { Router } from "./router.ts";
 import { Shell } from "./shell.ts";
+import { projDataUrl } from "./urls.ts";
 
 export const AstraUi = {
   /** Boot Astra user interface. */
@@ -88,9 +89,9 @@ function logBoot(cx: ClientContext, clients: readonly ExtClient[]): void {
   console.groupEnd();
 }
 
-/** Read the proj from the server. */
+/** Read the current proj from the server. */
 function loadProj(): Promise<Proj> {
-  return fetchJson<Proj>("/data/proj");
+  return fetchJson<Proj>(projDataUrl());
 }
 
 await AstraUi.boot(document.body);
