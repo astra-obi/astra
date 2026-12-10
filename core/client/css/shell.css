@@ -25,6 +25,23 @@ body {
   border-bottom: 1px solid var(--astra-color-border);
 }
 
+/* the brand link fills the header's height, and a little each side, so the
+   whole corner is clickable, not just the logo's pixels */
+.shell-brand {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  margin: 0 -8px;
+  padding: 0 8px;
+}
+
+/* clicks go to the link, never the image: Safari's Live Text lays
+   selectable text over the logo's lettering, which would take the click */
+.shell-brand img {
+  pointer-events: none;
+  user-select: none;
+}
+
 .shell-logo-light,
 .shell-logo-dark {
   display: block;

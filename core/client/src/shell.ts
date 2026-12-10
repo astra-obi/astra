@@ -4,7 +4,8 @@
 //
 // Shell: the frame around every view
 //
-//   header   brand, the project's name, a tab per app, and the account menu
+//   header   brand (a link to /), the project's name, a tab per app, and the
+//            account menu
 //   content  the current view
 //
 
@@ -38,8 +39,10 @@ export class Shell {
 
     // init header
     this.header = el("header", { class: "shell-header" },
-      el("img", { class: "shell-logo-light", src: "/static/brand/astra-logo-light.png", alt: "Astra" }),
-      el("img", { class: "shell-logo-dark", src: "/static/brand/astra-logo-dark.png", alt: "Astra" }),
+      el("a", { class: "shell-brand", href: "/" },
+        el("img", { class: "shell-logo-light", src: "/static/brand/astra-logo-light.png", alt: "Astra" }),
+        el("img", { class: "shell-logo-dark", src: "/static/brand/astra-logo-dark.png", alt: "Astra" }),
+      ),
       this.#projName,
       this.#tabs,
       accountMenu(user),

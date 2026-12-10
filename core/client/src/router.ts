@@ -7,8 +7,8 @@
 //   /                  the first app (the URL becomes /app/{id})
 //   /app/{id}/{path}   app {id}'s page at {path}
 //
-// Links to /app/... are followed in the page, without a reload; Back and
-// Forward work through the browser's history.
+// Links to / and /app/... are followed in the page, without a reload; Back
+// and Forward work through the browser's history.
 //
 // Each app's page is shown inside <div class="ext-{id}">, so an ext's CSS
 // can put its rules inside @scope (.ext-{id}) and style only its own pages.
@@ -84,7 +84,7 @@ export class Router {
     this.#shell.content.replaceChildren(msg);
   }
 
-  /** Follow a plain left click on a link to /app/... in the page. */
+  /** Follow a plain left click on a link to / or /app/... in the page. */
   #onClick = (e: MouseEvent): void => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
       return;
@@ -94,7 +94,7 @@ export class Router {
       return;
     }
     const url = new URL(a.href);
-    if (url.origin !== location.origin || !url.pathname.startsWith("/app/")) {
+    if (url.origin !== location.origin || (url.pathname !== "/" && !url.pathname.startsWith("/app/"))) {
       return;
     }
     e.preventDefault();
