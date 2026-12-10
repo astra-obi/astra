@@ -19,13 +19,46 @@ You need Node 24 or later and a Novant API key. From a clone of this repo:
 npm install
 cp .env.example .env      # then set NOVANT_API_KEY in .env
 npm run astra user add    # add the first admin
-npm run dev
+npm run astra start
 ```
 
 Then open http://127.0.0.1:8080.
 
-`astra.json` sets the host, the port, and which exts to load. Secrets go in
-`.env`, never in `astra.json`.
+`astra.json` sets where Astra listens and which exts to load. Adjust it
+as needed:
+
+```json
+{
+  "host": "127.0.0.1",
+  "port": 8080,
+  "exts": ["hello"]
+}
+```
+
+Set `host` to `0.0.0.0` to reach Astra from other machines. Secrets go
+in `.env`, never in `astra.json`.
+
+## Commands
+
+```sh
+# run the server
+npm run astra start
+
+# user management
+npm run astra user list                 # list users
+npm run astra user add                  # add a user
+npm run astra user delete {username}    # delete a user
+npm run astra user password {username}  # set a new password
+
+# show all commands
+npm run astra help                      
+```
+
+## Develop
+
+```sh
+npm test
+```
 
 ## License
 
