@@ -151,6 +151,27 @@ that is not its id is a 404. Exts never handle the id: `ExtClient`'s
 `appUrl`, `dataUrl`, and `actionUrl` build their URLs in the current
 project, the one in the page's URL.
 
+## Error pages
+
+Astra has two error pages, and every failure shows one of them, so no ext
+invents its own:
+
+| Page      | Shown when                                                                |
+|-----------|---------------------------------------------------------------------------|
+| Not found | no such app or page; an app's `page()` returns undefined; a fetch is 404  |
+| Error     | a fetch fails with another status (5xx); a page throws in the browser     |
+
+The client shows them for pages it routes (`error-page.ts`). An app's
+`page()` may return a Promise: the router shows "Loading..." until it
+settles, then the page, or the error page for its rejection. `fetchJson`
+throws an `HttpError` carrying the status, so the Error page can say whether
+the server or the browser failed; its Details show the error's message.
+
+The server renders the same pages for a full page load: a browser asking for
+a page (a GET accepting `text/html`) gets the Not found page for a 404, and
+the Error page for a failure, with no details, which stay in the log. A
+fetch gets the bare status. The hello ext's Samples show each one.
+
 ## Startup
 
 1. `astra start` reads the env, astra.json, and the secrets, builds the dx

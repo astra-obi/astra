@@ -36,11 +36,19 @@ afterEach(async () => {
   await rm(extDir, { recursive: true, force: true });
 });
 
-/** Return a RootMod serving ext "demo", for project 7, with every request from `u`. */
-async function modAs(u: User): Promise<RootMod> {
+/**
+ * Return a RootMod serving ext "demo", for project 7, with every request
+ * from `u`; with `failing`, the dx fails every read.
+ */
+async function modAs(u: User, failing = false): Promise<RootMod> {
   const meta = { id: 7, name: "Test", city: "Richmond", tz: "America/New_York" };
   const dx = {
-    projMeta: async () => meta,
+    projMeta: async () => {
+      if (failing) {
+        throw new Error("dx down");
+      }
+      return meta;
+    },
     proj: async () => ({ ...meta, currency: "USD", zones: [], spaces: [], assets: [], sources: [] }),
   };
   const cx = { version: "0.0.0", dx } as unknown as ServerContext;
@@ -50,10 +58,14 @@ async function modAs(u: User): Promise<RootMod> {
   return new RootMod(astrad, auth);
 }
 
-/** Return the response `mod` answers GET `path` with. */
-function get(mod: RootMod, path: string): Promise<Response> {
-  return mod.service(new Request(`http://astra.test${path}`));
+/** Return the response `mod` answers GET `path` with; `accept` sets the Accept header. */
+function get(mod: RootMod, path: string, accept?: string): Promise<Response> {
+  const headers = accept === undefined ? undefined : { accept };
+  return mod.service(new Request(`http://astra.test${path}`, { headers }));
 }
+
+/** A browser's Accept header when it opens a page. */
+const PAGE = "text/html,application/xhtml+xml,*/*;q=0.8";
 
 describe("RootMod ext client files", () => {
   test("the index page links each stylesheet of an ext the user can read", async () => {
@@ -132,5 +144,39 @@ describe("RootMod project URLs", () => {
     for (const path of ["/app/demo", "/data/proj"]) {
       assert.equal((await get(mod, path)).status, 404, path);
     }
+  });
+});
+
+describe("RootMod error pages", () => {
+  test("a browser opening a URL with no route gets the Not found page", async () => {
+    const res = await get(await modAs(user()), "/nope", PAGE);
+    assert.equal(res.status, 404);
+    assert.match(res.headers.get("content-type") ?? "", /^text\/html/);
+    assert.match(await res.text(), /<h1>Page not found<\/h1>/);
+  });
+
+  test("a browser opening another project gets the Not found page", async () => {
+    const res = await get(await modAs(user()), "/proj/8/app/demo", PAGE);
+    assert.equal(res.status, 404);
+    assert.match(await res.text(), /<h1>Page not found<\/h1>/);
+  });
+
+  test("a fetch with no route gets a bare 404", async () => {
+    const res = await get(await modAs(user()), "/data/proj/8", "application/json");
+    assert.equal(res.status, 404);
+    assert.match(res.headers.get("content-type") ?? "", /^text\/plain/);
+  });
+
+  test("a browser opening a page the server fails gets the Error page, with no details", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const res = await get(await modAs(user(), true), "/", PAGE);
+    assert.equal(res.status, 500);
+    const html = await res.text();
+    assert.match(html, /<h1>Something went wrong<\/h1>/);
+    assert.doesNotMatch(html, /dx down/);
+  });
+
+  test("a fetch the server fails still throws, for httpd to answer 500", async () => {
+    await assert.rejects(get(await modAs(user(), true), "/data/proj/7", "application/json"), /dx down/);
   });
 });

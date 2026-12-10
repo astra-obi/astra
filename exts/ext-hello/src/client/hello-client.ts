@@ -4,10 +4,14 @@
 //
 // Hello ext, client side: an app that browses the project, bare bones
 //
-//   (app home)       the project, with a link to each list
-//   {kind}           a list: zones, spaces, assets, or sources
-//   {kind}/{id}      one entity, with links to the ones it names, and its
-//                    props (spaces and assets)
+//   (app home)               the project, with a link to each list, and
+//                            to the samples
+//   {kind}                   a list: zones, spaces, assets, or sources
+//   {kind}/{id}              one entity, with links to the ones it names,
+//                            and its props (spaces and assets)
+//   samples/not-found        no such page: Astra's Not found page
+//   samples/server-error     a fetch the server fails: Astra's Error page
+//   samples/client-error     a page that throws: Astra's Error page
 //
 // Each is under the app's URL, /proj/{proj}/app/hello; ExtClient.appUrl
 // builds the links.
@@ -57,41 +61,59 @@ export default class HelloClient extends ExtClient {
     };
   }
 
-  /** Return the page at `path`, or undefined if there is none. */
-  #page(path: string[]): Page | undefined {
-    const [kind, id, ...rest] = path;
-
+  /**
+   * Return the page at `path`, once the data has loaded; or undefined if
+   * there is none. Astra shows "Loading..." meanwhile, and its Error page if
+   * this rejects.
+   */
+  async #page(path: string[]): Promise<Page | undefined> {
+    const [first, id, ...rest] = path;
     const url: Url = (...p) => this.appUrl(...p);
 
-    // app home
-    if (kind === undefined) {
-      return this.#loading("Hello", ({ proj }) => projPage(url, proj));
+    // samples/{name}
+    if (first === "samples" && rest.length === 0) {
+      return this.#sample(id);
     }
 
-    if (!isKind(kind) || rest.length > 0) {
+    if (rest.length > 0 || (first !== undefined && !isKind(first))) {
       return undefined;
+    }
+    const data = await this.#load();
+
+    // app home
+    if (first === undefined) {
+      return { title: "Hello", body: projPage(url, data.proj) };
     }
 
     // {kind}
     if (id === undefined) {
-      return this.#loading(kinds[kind], (data) => listPage(url, data, kind));
+      return { title: kinds[first], body: listPage(url, data, first) };
     }
 
     // {kind}/{id}
-    return this.#loading(id, (data) => entityPage(url, data, kind, id));
+    const e = (data.proj[first] as Entity[]).find((x) => x.id === id);
+    return e === undefined ? undefined : { title: e.name, body: entityPage(url, data, first, e) };
   }
 
-  /** Return a page that shows "Loading..." until the data loads, then what `render` makes of it. */
-  #loading(title: string, render: (data: Data) => Node[]): Page {
-    const body = el("div", {}, "Loading...");
-    this.#load().then(
-      (data) => body.replaceChildren(...render(data)),
-      (err) => {
-        console.error("hello: could not load the project", err);
-        body.replaceChildren("Could not load the project.");
-      },
-    );
-    return { title, body: [body] };
+  /** Return sample page `name`, which shows one of Astra's error pages; undefined if there is no such sample. */
+  async #sample(name: string | undefined): Promise<Page | undefined> {
+    switch (name) {
+      // no such page: return undefined
+      case "not-found":
+        return undefined;
+
+      // the server fails: its 500 rejects fetchJson with an HttpError
+      case "server-error":
+        await fetchJson(this.dataUrl("/fail"));
+        return undefined;
+
+      // the page fails in the browser
+      case "client-error":
+        throw new Error("hello: a sample client error");
+
+      default:
+        return undefined;
+    }
   }
 
   /** Return the data, reading it from the server the first time. */
@@ -109,8 +131,14 @@ export default class HelloClient extends ExtClient {
 // Pages
 //////////////////////////////////////////////////////////////////////////
 
-/** Return the project page: its details, and a link to each list with its count. */
+/** Return the project page: its details, a link to each list with its count, and the samples. */
 function projPage(url: Url, proj: Proj): Node[] {
+  const samples: [string, string, string][] = [
+    ["Not found",              url("samples", "not-found"),    "a page that is not there"],
+    ["Not found, from server", "/hello-sample-not-found",       "a full page load of a URL with no route"],
+    ["Server error",           url("samples", "server-error"), "a fetch the server fails with a 500"],
+    ["Client error",           url("samples", "client-error"), "a page that throws in the browser"],
+  ];
   return [
     el("h1", {}, proj.name),
     fields([
@@ -123,6 +151,9 @@ function projPage(url: Url, proj: Proj): Node[] {
         el("a", { href: url(kind) }, `${proj[kind as Kind].length} ${label.toLowerCase()}`),
       ]),
     ]),
+    el("h2", {}, "Samples"),
+    el("p", { class: "none" }, "How Astra shows a page that is not found, or fails."),
+    fields(samples.map(([label, href, what]): [string, Node] => [label, el("a", { href }, what)])),
   ];
 }
 
@@ -147,13 +178,9 @@ function listPage(url: Url, { proj, typeDefs }: Data, kind: Kind): Node[] {
   ];
 }
 
-/** Return an entity's page: its fields, linking to the entities it names; and its props, if it has any. */
-function entityPage(url: Url, { proj, typeDefs }: Data, kind: Kind, id: string): Node[] {
-  const e = (proj[kind] as Entity[]).find((x) => x.id === id);
-  const crumbs = breadcrumb(url, proj, el("a", { href: url(kind) }, kinds[kind]), e?.name ?? id);
-  if (e === undefined) {
-    return [crumbs, el("p", {}, `Not found: ${id}`)];
-  }
+/** Return entity `e`'s page: its fields, linking to the entities it names; and its props, if it has any. */
+function entityPage(url: Url, { proj, typeDefs }: Data, kind: Kind, e: Entity): Node[] {
+  const crumbs = breadcrumb(url, proj, el("a", { href: url(kind) }, kinds[kind]), e.name);
 
   const ref = (k: Kind, ids: string | string[] | undefined) => refs(url, proj, k, ids);
   const rows: [string, Node | string][] = [

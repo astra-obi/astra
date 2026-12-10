@@ -62,10 +62,14 @@ export interface App {
   readonly label: string;
 
   /**
-   * The page at `path`: the URL after /proj/{id}/app/{ext id}, split on
-   * "/" ([] for the app's home page). Undefined if the app has no such page.
+   * Return the page at `path`: the URL after /proj/{id}/app/{ext id}, split
+   * on "/" ([] for the app's home page); or undefined if there is no such
+   * page, and Astra shows its Not found page. May return a Promise, for a
+   * page that loads data first: Astra shows "Loading..." until it settles.
+   * Throw, or reject, if the page fails: Astra shows its Error page, or Not
+   * found for an HttpError 404 (see fetch-json.ts).
    */
-  page(path: string[]): Page | undefined;
+  page(path: string[]): Page | undefined | Promise<Page | undefined>;
 }
 
 /** A page of an app. */

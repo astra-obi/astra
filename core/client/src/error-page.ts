@@ -1,0 +1,66 @@
+// Copyright (c) The Astra-OBI Authors
+// SPDX-License-Identifier: MIT
+
+//
+// Error pages: what the router shows when a page is not found or fails
+//
+//   Not found   no such app or page, or a fetch answered 404
+//   Error       a fetch answered with another error status (5xx), or the
+//               page threw in the browser
+//
+// The server renders the same markup for a full page load (root-mod.ts), so
+// both look alike; shell.css styles them.
+//
+
+import { el } from "./dom.ts";
+import type { Page } from "./ext-client.ts";
+import { HttpError } from "./fetch-json.ts";
+
+/** Return the page saying there is no page here. */
+export function notFoundPage(): Page {
+  return messagePage("404", "Page not found",
+    "There is no page at this address. The link may be wrong, or the page may have moved.");
+}
+
+/**
+ * Return the page for `err`, which a page threw or rejected with: the Not
+ * found page for an HttpError 404, else the Error page, saying whether the
+ * server or the browser failed, with the error's message under Details.
+ */
+export function errorPage(err: unknown): Page {
+  if (err instanceof HttpError && err.status === 404) {
+    return notFoundPage();
+  }
+  const server = err instanceof HttpError;
+  const page = messagePage(
+    server ? String(err.status) : "Error",
+    "Something went wrong",
+    server
+      ? "The server could not finish this request. Try again, and if it keeps happening, tell your admin."
+      : "This page hit an error in your browser. Try reloading, and if it keeps happening, tell your admin.",
+  );
+  const message = err instanceof Error ? err.message : String(err);
+  page.body[0].appendChild(el("details", {},
+    el("summary", {}, "Details"),
+    el("pre", {}, message),
+  ));
+  return page;
+}
+
+/** Return the page shown while a page loads. */
+export function loadingPage(): Page {
+  return { title: "Loading", body: [el("p", { class: "astra-loading" }, "Loading...")] };
+}
+
+/** Return a message page: a big `code`, a heading, a line of text, and a link home. */
+function messagePage(code: string, title: string, text: string): Page & { body: [HTMLElement] } {
+  return {
+    title,
+    body: [el("div", { class: "astra-error" },
+      el("p", { class: "astra-error-code" }, code),
+      el("h1", {}, title),
+      el("p", {}, text),
+      el("a", { class: "astra-error-action", href: "/" }, "Go home"),
+    )],
+  };
+}

@@ -15,9 +15,14 @@
 // Each app's page is shown inside <div class="ext-{id}">, so an ext's CSS
 // can put its rules inside @scope (.ext-{id}) and style only its own pages.
 //
+// A page that is not found, or fails, shows Astra's Not found or Error page
+// (error-page.ts) instead; a page that loads shows "Loading..." until it is
+// ready.
+//
 
 import { el } from "./dom.ts";
-import type { App } from "./ext-client.ts";
+import { errorPage, loadingPage, notFoundPage } from "./error-page.ts";
+import type { App, Page } from "./ext-client.ts";
 import type { Shell } from "./shell.ts";
 import { appUrl, projIdOf } from "./urls.ts";
 
@@ -28,25 +33,29 @@ export class Router {
   /** The apps, by ext id, in astra.json order. */
   readonly #apps: ReadonlyMap<string, App>;
 
+  /** Count of pages asked for: a page that loads shows only if none was asked for since. */
+  #shown = 0;
+
   /** Ctor; starts following links and history. */
   constructor(shell: Shell, apps: ReadonlyMap<string, App>) {
     this.#shell = shell;
     this.#apps = apps;
     document.addEventListener("click", this.#onClick);
-    window.addEventListener("popstate", () => this.show());
+    window.addEventListener("popstate", () => void this.show());
   }
 
   /** Go to `path`, adding it to the history, and show its page. */
   navigate(path: string): void {
     history.pushState(null, "", path);
-    this.show();
+    void this.show();
   }
 
   /** Show the page for the current URL. */
-  show(): void {
+  async show(): Promise<void> {
+    const shown = ++this.#shown;
     const segs = splitPath(location.pathname);
     if (segs === undefined || segs[0] !== "proj" || segs.length < 2) {
-      this.#showMessage("Not found", "Not found");
+      this.#render(notFoundPage());
       return;
     }
 
@@ -54,42 +63,48 @@ export class Router {
     if (segs.length === 2) {
       const first = this.#apps.keys().next();
       if (first.done) {
-        this.#showMessage("Astra", "No apps");
+        this.#render({ title: "Astra", body: ["No apps"] });
         return;
       }
       history.replaceState(null, "", appUrl(first.value));
-      this.show();
-      return;
+      return this.show();
     }
 
     // "/proj/{proj}/app/{id}/{path}"
     const id = segs[3];
     const app = segs[2] === "app" ? this.#apps.get(id) : undefined;
     if (app === undefined) {
-      this.#showMessage("Not found", "Not found");
+      this.#render(notFoundPage());
       return;
     }
     this.#shell.setCurrentApp(id);
-    let page: ReturnType<App["page"]>;
+    let page: Page | undefined;
     try {
-      page = app.page(segs.slice(4));
+      const result = app.page(segs.slice(4));
+      if (result instanceof Promise) {
+        this.#render(loadingPage());
+        page = await result;
+      } else {
+        page = result;
+      }
     } catch (err) {
-      console.error(`astra: app ${id}: page failed`, err);
-      this.#showMessage("Error", "This page failed to load");
+      if (shown === this.#shown) {
+        console.error(`astra: app ${id}: page failed`, err);
+        this.#render(errorPage(err));
+      }
       return;
     }
-    if (page === undefined) {
-      this.#showMessage("Not found", "Not found");
+    if (shown !== this.#shown) {
       return;
     }
-    document.title = `${page.title} - Astra`;
-    this.#shell.content.replaceChildren(el("div", { class: `ext-${id}` }, ...page.body));
+    this.#render(page ?? notFoundPage(), page === undefined ? undefined : id);
   }
 
-  /** Show a plain message in place of a page. */
-  #showMessage(title: string, msg: string): void {
-    document.title = `${title} - Astra`;
-    this.#shell.content.replaceChildren(msg);
+  /** Show `page` in the shell's content, inside app `app`'s div if given. */
+  #render(page: Page, app?: string): void {
+    document.title = `${page.title} - Astra`;
+    const body = app === undefined ? page.body : [el("div", { class: `ext-${app}` }, ...page.body)];
+    this.#shell.content.replaceChildren(...body);
   }
 
   /** Follow a plain left click on a link within the current project in the page. */

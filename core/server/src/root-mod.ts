@@ -16,6 +16,10 @@
 //
 // A {proj} that is not the dx's project is a 404.
 //
+// A browser asking for a page (GET, accepting text/html) gets an HTML page
+// for a 404 or a failure (500): the same Not found and Error pages the client
+// shows (error-page.ts). Anything else gets the bare status.
+//
 
 import { readdir, stat } from "node:fs/promises";
 import { dirname, join, normalize, relative, sep } from "node:path";
@@ -103,6 +107,29 @@ export class RootMod extends HttpMod {
       refusedPage: (req, status) => status === 401 ? redirect(signinUrl(pathOf(req))) : htmlResponse(noAccessHtml(), 403),
     });
   }
+
+  /**
+   * Service `req` by Astra's routes; for a browser asking for a page, a 404
+   * is the Not found page, and a failure the Error page.
+   */
+  override async service(req: Request): Promise<Response> {
+    if (!wantsPage(req)) {
+      return super.service(req);
+    }
+    let res: Response;
+    try {
+      res = await super.service(req);
+    } catch (err) {
+      console.error(err);
+      return htmlResponse(errorHtml(), 500);
+    }
+    return res.status === 404 ? htmlResponse(notFoundHtml(), 404) : res;
+  }
+}
+
+/** Return whether `req` is a browser asking for a page: a GET (or HEAD) accepting HTML. */
+function wantsPage(req: Request): boolean {
+  return (req.method === "GET" || req.method === "HEAD") && (req.headers.get("accept") ?? "").includes("text/html");
 }
 
 /**
@@ -264,10 +291,34 @@ function page(title: string, css: string[], head: string, body = "", v: Versione
 
 /** Return the page for a page someone signed in cannot read. */
 function noAccessHtml(): string {
-  return page("No access - Astra", coreCss, "", `
+  return messageHtml("403", "No access", "You do not have access to this page. Ask your admin if you need it.");
+}
+
+/** Return the Not found page: the same as the client's (error-page.ts). */
+function notFoundHtml(): string {
+  return messageHtml("404", "Page not found",
+    "There is no page at this address. The link may be wrong, or the page may have moved.");
+}
+
+/**
+ * Return the Error page for a page the server failed: the same as the
+ * client's (error-page.ts), but with no details, which stay in the log.
+ */
+function errorHtml(): string {
+  return messageHtml("500", "Something went wrong",
+    "The server could not finish this request. Try again, and if it keeps happening, tell your admin.");
+}
+
+/** Return a message page: a big `code`, a heading, a line of text, and a link home. */
+function messageHtml(code: string, title: string, text: string): string {
+  return page(`${title} - Astra`, coreCss, "", `
   <main class="shell-content">
-    <p>You do not have access to this page.</p>
-    <p><a href="/">Go to Astra</a></p>
+    <div class="astra-error">
+      <p class="astra-error-code">${code}</p>
+      <h1>${title}</h1>
+      <p>${text}</p>
+      <a class="astra-error-action" href="/">Go home</a>
+    </div>
   </main>
 `);
 }
