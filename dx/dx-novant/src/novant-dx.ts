@@ -7,7 +7,8 @@
 
 import { type AssetList, Dx, type ProjMeta } from "@astra-obi/server/dx";
 import type { Secrets } from "@astra-obi/server/secrets";
-import type { Props, Source, Space, TypeDefs, Zone } from "@astra-obi/shared/proj";
+import type { Props, Source, Space, Zone } from "@astra-obi/shared/proj";
+import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { NovantClient, type TypedefList } from "@novant/sdk";
 
 export interface NovantDxOptions {
@@ -88,16 +89,19 @@ export class NovantDx extends Dx {
     }));
   }
 
-  async typedefZones(): Promise<TypeDefs> {
-    return typedefs(await this.#client.typedefZones());
-  }
-
-  async typedefSpaces(): Promise<TypeDefs> {
-    return typedefs(await this.#client.typedefSpaces());
-  }
-
-  async typedefAssets(): Promise<TypeDefs> {
-    return typedefs(await this.#client.typedefAssets());
+  async typeDefs(): Promise<TypeDefs> {
+    const [zones, spaces, assets] = await Promise.all([
+      this.#client.typedefZones(),
+      this.#client.typedefSpaces(),
+      this.#client.typedefAssets(),
+    ]);
+    return {
+      zoneTypes:  types(zones),
+      spaceTypes: types(spaces),
+      spaceProps: propDefs(spaces),
+      assetTypes: types(assets),
+      assetProps: propDefs(assets),
+    };
   }
 }
 
@@ -116,10 +120,12 @@ function props(raw: Record<string, unknown> | undefined): Props {
   return out;
 }
 
-/** Return Novant's type and prop definitions as Astra's. */
-function typedefs(list: TypedefList): TypeDefs {
-  return {
-    types: list.types.map((t) => ({ id: t.id, name: t.name, desc: t.desc })),
-    props: list.props.map((p) => ({ id: p.id, name: p.name, type: p.type, desc: p.desc, values: p.values })),
-  };
+/** Return the types of one of Novant's typedef lists. */
+function types(list: TypedefList): TypeDef[] {
+  return list.types.map((t) => ({ id: t.id, name: t.name, desc: t.desc }));
+}
+
+/** Return the prop defs of one of Novant's typedef lists. */
+function propDefs(list: TypedefList): PropDef[] {
+  return list.props.map((p) => ({ id: p.id, name: p.name, type: p.type, desc: p.desc, values: p.values }));
 }
