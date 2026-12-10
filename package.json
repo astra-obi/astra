@@ -11,6 +11,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node core/astra/src/main.ts"
+    "dev": "node core/astra/src/main.ts start",
+    "astra": "node core/astra/src/main.ts"
   }
 }

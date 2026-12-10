@@ -63,7 +63,7 @@ export class Astrad {
     // open database
     const dbFile = join(env.varDir, "astra.db");
     this.#db = SqlDb.open(dbFile, migrations);
-    log.props("db", { file: dbFile, version: this.#db.version });
+    log.props("db", { file: dbFile, version: String(this.#db.version) });
 
     // load exts
     const exts: Ext[] = [];
