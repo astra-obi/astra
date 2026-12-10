@@ -10,6 +10,7 @@
 import { join } from "node:path";
 import type { Env } from "../env.ts";
 import { migrations } from "./migrations.ts";
+import { UserSessionStore } from "./user-session-store.ts";
 import { SqlDb } from "./sql-db.ts";
 import { UserStore } from "./user-store.ts";
 
@@ -19,6 +20,9 @@ export class Store {
 
   /** Astra's users. */
   readonly users: UserStore;
+
+  /** Users' signed-in sessions. */
+  readonly userSessions: UserSessionStore;
 
   readonly #db: SqlDb;
 
@@ -33,6 +37,7 @@ export class Store {
     this.file = file;
     this.#db = db;
     this.users = new UserStore(db);
+    this.userSessions = new UserSessionStore(db);
   }
 
   /** Return the schema version: the number of migration steps applied. */

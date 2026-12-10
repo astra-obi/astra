@@ -161,7 +161,7 @@ export class UserStore {
     return this.#mustGet(username);
   }
 
-  /** Set a user's password. */
+  /** Set a user's password, and end all of their userSessions. */
   async setPassword(username: string, password: string): Promise<void> {
     checkPassword(password);
     this.#mustRow(username);
@@ -169,10 +169,11 @@ export class UserStore {
     this.#db.transaction(() => {
       const id = Number(this.#mustRow(username).id);
       this.#db.run("update user set password = ? where id = ?", hash, id);
+      this.#db.run("delete from user_session where user_id = ?", id);
     });
   }
 
-  /** Delete a user, and their grants. The last admin cannot be deleted. */
+  /** Delete a user, with their grants and userSessions. The last admin cannot be deleted. */
   async delete(username: string): Promise<void> {
     this.#db.transaction(() => {
       const row = this.#mustRow(username);

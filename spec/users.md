@@ -131,6 +131,15 @@ admin, set a new password, and delete them.
 
 Any user can change their own name and password, from the account menu.
 
+## Kiosks
+
+Astra always requires signing in: nothing but the sign-in page is shown to
+someone who is not signed in. A kiosk, such as a lobby or control room
+display, is an ordinary user with `read` on the apps it shows: an admin adds
+it (`lobby`), and someone signs in on the display once. A display that stays on
+keeps using its session, so it stays signed in. Deleting the user, or setting
+its password, signs the display out.
+
 ## The command line
 
 `astra user` manages users from the machine Astra runs on: for the first

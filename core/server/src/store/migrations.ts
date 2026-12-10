@@ -29,4 +29,16 @@ export const migrations: readonly SqlMigration[] = [
       primary key (user_id, app)
     )`,
   ],
+
+  // 2: user sessions
+  [
+    `create table user_session (
+      id        integer primary key,
+      token     text    not null unique,
+      user_id   integer not null references user (id) on delete cascade,
+      created   integer not null,
+      last_used integer not null
+    )`,
+    "create index user_session_user on user_session (user_id)",
+  ],
 ];

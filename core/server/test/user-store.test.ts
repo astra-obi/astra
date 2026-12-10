@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import type { Env } from "../src/env.ts";
+import { migrations } from "../src/store/migrations.ts";
 import { hashPassword, verifyPassword } from "../src/store/password.ts";
 import { Store } from "../src/store/store.ts";
 import { UserError } from "../src/store/user-store.ts";
@@ -35,7 +36,7 @@ async function refuses(p: Promise<unknown>, code: UserError["code"]): Promise<vo
 describe("Store", () => {
   test("creates var/ readable only by this account, at the latest version", () => {
     assert.equal(statSync(join(home, "var")).mode & 0o777, 0o700);
-    assert.equal(store.version, 1);
+    assert.equal(store.version, migrations.length);
   });
 });
 
