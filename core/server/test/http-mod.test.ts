@@ -93,3 +93,29 @@ describe("HttpMod origin", () => {
     assert.equal(await status(mod, "GET", "/open", { origin: "http://evil.test", host: "astra.test" }), 200);
   });
 });
+
+describe("HttpMod pages", () => {
+  const pages: HttpRoute[] = [
+    { method: "GET", path: "/app/hello", access: "read", app: "hello", page: true, handler: ok },
+    { method: "GET", path: "/data/x",    access: "read", app: "hello",             handler: ok },
+  ];
+  const refusedPage = (_req: Request, status: 401 | 403) => new Response(`page ${status}`, { status: status === 401 ? 302 : 403 });
+
+  /** Return the status and body `u` gets for `path`. */
+  async function get(u: User | undefined, path: string) {
+    const mod = new HttpMod(pages, { currentUser: async () => u, refusedPage });
+    const res = await mod.service(new Request(`http://astra.test${path}`));
+    return `${res.status} ${await res.text()}`;
+  }
+
+  test("a page refused goes to refusedPage: signed out as 401, no access as 403", async () => {
+    assert.equal(await get(undefined, "/app/hello"), "302 page 401");
+    assert.equal(await get(user({ grants: { hello: "deny" } }), "/app/hello"), "403 page 403");
+    assert.equal(await get(user(), "/app/hello"), "200 ok");
+  });
+
+  test("a route that is not a page still answers a bare 401 or 403", async () => {
+    assert.equal(await get(undefined, "/data/x"), "401 Unauthorized");
+    assert.equal(await get(user({ grants: { hello: "deny" } }), "/data/x"), "403 Forbidden");
+  });
+});

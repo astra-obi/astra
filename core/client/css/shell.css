@@ -117,10 +117,49 @@ body {
   box-shadow: var(--astra-shadow);
 }
 
+.shell-menu-user {
+  padding: 4px 4px 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--astra-color-border);
+}
+
+.shell-menu-name {
+  font-weight: 600;
+}
+
+.shell-menu-username {
+  color: var(--astra-color-fg-muted);
+  font-size: 12px;
+}
+
 .shell-menu-label {
   padding: 4px 4px 8px;
   color: var(--astra-color-fg-muted);
   font-size: 12px;
+}
+
+.shell-menu-divider {
+  margin: 8px 0 4px;
+  border: 0;
+  border-top: 1px solid var(--astra-color-border);
+}
+
+.shell-menu-item {
+  display: block;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shell-menu-item:hover {
+  background: var(--astra-color-hover);
 }
 
 .shell-segmented {

@@ -3,6 +3,6 @@
   "name": "Hello",
   "version": "0.0.0",
   "astra": "*",
-  "client": "src/hello-client.ts",
-  "server": "src/hello-server.ts"
+  "client": "src/client/hello-client.ts",
+  "server": "src/server/hello-server.ts"
 }

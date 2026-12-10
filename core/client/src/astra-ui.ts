@@ -6,8 +6,10 @@
 //
 
 import type { Proj } from "@astra-obi/shared/proj";
-import { type ClientContext, type ExtInfo, readClientContext } from "./client-context.ts";
+import { type ClientContext, readClientContext } from "./client-context.ts";
 import { type App, ExtClient } from "./ext-client.ts";
+import type { ExtInfo } from "./ext-info.ts";
+import { fetchJson } from "./fetch-json.ts";
 import { Router } from "./router.ts";
 import { Shell } from "./shell.ts";
 
@@ -19,7 +21,7 @@ export const AstraUi = {
     const cx = readClientContext();
 
     // init shell; the proj name fills in once it loads in the background
-    const shell = new Shell(root);
+    const shell = new Shell(root, cx.user);
     loadProj().then(
       (proj) => shell.setProjName(proj.name),
       (err) => console.error("astra: could not load the project", err),
@@ -87,12 +89,8 @@ function logBoot(cx: ClientContext, clients: readonly ExtClient[]): void {
 }
 
 /** Read the proj from the server. */
-async function loadProj(): Promise<Proj> {
-  const res = await fetch("/data/proj");
-  if (!res.ok) {
-    throw new Error(`${res.status} ${res.statusText}`);
-  }
-  return res.json();
+function loadProj(): Promise<Proj> {
+  return fetchJson<Proj>("/data/proj");
 }
 
 await AstraUi.boot(document.body);

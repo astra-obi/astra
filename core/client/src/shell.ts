@@ -8,6 +8,8 @@
 //   content  the current view
 //
 
+import { signout } from "./auth.ts";
+import type { UserInfo } from "./user-info.ts";
 import { type ColorScheme, getColorScheme, setColorScheme } from "./color-scheme.ts";
 import { el, placeUnder } from "./dom.ts";
 
@@ -26,8 +28,8 @@ export class Shell {
   /** App tabs element. */
   readonly #tabs: HTMLElement;
 
-  /** Build the shell and mount it into `root`, replacing what it holds. */
-  constructor(root: HTMLElement) {
+  /** Build the shell for `user`, and mount it into `root`, replacing what it holds. */
+  constructor(root: HTMLElement, user: UserInfo) {
     // init proj_name container
     this.#projName = el("span", { class: "shell-proj" });
 
@@ -40,7 +42,7 @@ export class Shell {
       el("img", { class: "shell-logo-dark", src: "/static/brand/astra-logo-dark.png", alt: "Astra" }),
       this.#projName,
       this.#tabs,
-      accountMenu(),
+      accountMenu(user),
     );
 
     // init content
@@ -82,14 +84,14 @@ const schemes: { value: ColorScheme; label: string; title: string }[] = [
   { value: "dark", label: "Dark", title: "Always dark" },
 ];
 
-/** The account menu: a button in the header opening a dropdown with Appearance. */
-function accountMenu(): HTMLElement {
+/** The account menu: a button in the header opening a dropdown with the user, Appearance, and Sign out. */
+function accountMenu(user: UserInfo): HTMLElement {
   const button = el("button", {
     type: "button",
     class: "shell-account-button",
     popovertarget: "shell-account-menu",
-    "aria-label": "Account",
-    title: "Account",
+    "aria-label": `Account: ${user.name}`,
+    title: user.name,
   });
   button.innerHTML = userIcon;
 
@@ -109,9 +111,22 @@ function accountMenu(): HTMLElement {
   };
   showScheme(getColorScheme());
 
+  // Sign out: end the session, then start over at sign-in
+  const signoutButton = el("button", { type: "button", class: "shell-menu-item" }, "Sign out");
+  signoutButton.addEventListener("click", () => {
+    signoutButton.disabled = true;
+    signout();
+  });
+
   const menu = el("div", { id: "shell-account-menu", popover: "", class: "shell-menu" },
+    el("div", { class: "shell-menu-user" },
+      el("div", { class: "shell-menu-name" }, user.name),
+      el("div", { class: "shell-menu-username" }, user.username),
+    ),
     el("div", { class: "shell-menu-label" }, "Appearance"),
     el("div", { class: "shell-segmented", role: "group", "aria-label": "Appearance" }, ...choices),
+    el("hr", { class: "shell-menu-divider" }),
+    signoutButton,
   );
   placeUnder(menu, button, "right");
 

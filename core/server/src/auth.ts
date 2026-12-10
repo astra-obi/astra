@@ -4,13 +4,15 @@
 //
 // Auth: signing in and out, and who a request is from (see spec/users.md).
 //
-//   POST /auth/sign-in    { username, password }: start a session, set the cookie
-//   POST /auth/sign-out   end the session, if any, and clear the cookie
+//   GET  /auth/signin    the sign-in page (auth-signin.ts); signed in, go on to `next`
+//   POST /auth/signin    the page's form: start a session, set the cookie, go on to `next`
+//   POST /auth/signout   end the session, if any, and clear the cookie
 //
 // The cookie holds the session's token; the store keeps only its hash.
 //
 
 import type { HttpRoute } from "./http-route.ts";
+import { signinPage } from "./auth-signin.ts";
 import type { Store } from "./store/store.ts";
 import type { User } from "./user.ts";
 
@@ -40,8 +42,9 @@ export class Auth {
   /** Return the /auth routes. */
   routes(): HttpRoute[] {
     return [
-      { method: "POST", path: "/auth/sign-in",  access: "public", handler: (req) => this.#signIn(req) },
-      { method: "POST", path: "/auth/sign-out", access: "public", handler: (req) => this.#signOut(req) },
+      { method: "GET",  path: "/auth/signin",  access: "public", handler: (req) => this.#signinPage(req) },
+      { method: "POST", path: "/auth/signin",  access: "public", handler: (req) => this.#signin(req) },
+      { method: "POST", path: "/auth/signout", access: "public", handler: (req) => this.#signout(req) },
     ];
   }
 
@@ -55,20 +58,37 @@ export class Auth {
     return username === undefined ? undefined : this.#store.users.get(username);
   }
 
-  /** Sign in: check the username and password, then start a session and set its cookie. */
-  async #signIn(req: Request): Promise<Response> {
+  /** Show the sign-in page; someone already signed in goes on to `next`. */
+  async #signinPage(req: Request): Promise<Response> {
+    const next = safeNext(new URL(req.url).searchParams.get("next"));
+    if ((await this.currentUser(req)) !== undefined) {
+      return redirect(next);
+    }
+    return page(200, signinPage({ next }));
+  }
+
+  /**
+   * Sign in, from the sign-in page's form: check the username and password,
+   * then start a session, set its cookie, and go on to `next`. A failure shows
+   * the page again, with why.
+   */
+  async #signin(req: Request): Promise<Response> {
     const arrived = Date.now();
-    const body = await readJson(req);
-    const { username, password } = (body ?? {}) as Record<string, unknown>;
-    if (typeof username !== "string" || typeof password !== "string") {
-      return Response.json({ error: "Expected a username and password." }, { status: 400 });
+    const form = await readForm(req);
+    const username = form?.get("username");
+    const password = form?.get("password");
+    const nextField = form?.get("next");
+    const next = safeNext(typeof nextField === "string" ? nextField : null);
+    if (typeof username !== "string" || typeof password !== "string" || username === "" || password === "") {
+      const error = "Enter your username and password.";
+      return page(400, signinPage({ next, username: typeof username === "string" ? username : "", error }));
     }
 
     const user = await this.#store.users.authenticate(username, password);
     if (user === undefined) {
       // answer every failure at the same time after it arrived, to slow guessing
       await sleep(arrived + this.#delayMs - Date.now());
-      return Response.json({ error: "Wrong username or password." }, { status: 401 });
+      return page(401, signinPage({ next, username, error: "Wrong username or password." }));
     }
 
     // a session this browser already had is replaced, not left behind
@@ -77,14 +97,13 @@ export class Auth {
       await this.#store.userSessions.end(old);
     }
     const token = await this.#store.userSessions.start(user.username);
-    return new Response(null, {
-      status: 204,
-      headers: { "set-cookie": sessionCookie(token, COOKIE_MAX_AGE_S) },
-    });
+    const res = redirect(next);
+    res.headers.set("set-cookie", sessionCookie(token, COOKIE_MAX_AGE_S));
+    return res;
   }
 
   /** Sign out: end the session, if there is one, and clear its cookie. */
-  async #signOut(req: Request): Promise<Response> {
+  async #signout(req: Request): Promise<Response> {
     const token = sessionToken(req);
     if (token !== undefined) {
       await this.#store.userSessions.end(token);
@@ -94,6 +113,25 @@ export class Auth {
       headers: { "set-cookie": sessionCookie("", 0) },
     });
   }
+}
+
+/**
+ * Return `next`, where to go after signing in, if it is a path on this site;
+ * otherwise "/". Only a path that starts with a single "/" is kept, so the
+ * sign-in page can never send someone to another site ("//evil.test",
+ * "https://evil.test"), nor back to itself.
+ */
+export function safeNext(next: string | null | undefined): string {
+  if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) {
+    return "/";
+  }
+  return next.startsWith("/auth/") ? "/" : next;
+}
+
+/** Return the sign-in page's URL, coming back to `next` once signed in. */
+export function signinUrl(next: string): string {
+  const path = safeNext(next);
+  return path === "/" ? "/auth/signin" : `/auth/signin?next=${encodeURIComponent(path)}`;
 }
 
 /** Return the session token in `req`'s cookie, or undefined if none. */
@@ -113,13 +151,26 @@ function sessionCookie(token: string, maxAge: number): string {
   return `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
 }
 
-/** Return `req`'s body parsed as JSON, or undefined if it is not JSON. */
-async function readJson(req: Request): Promise<unknown> {
+/** Return `req`'s body as form fields, or undefined if it is not a form. */
+async function readForm(req: Request): Promise<FormData | undefined> {
   try {
-    return await req.json();
+    return await req.formData();
   } catch {
     return undefined;
   }
+}
+
+/** Return `html` as a page with `status`, never cached. */
+function page(status: number, html: string): Response {
+  return new Response(html, {
+    status,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+/** Return a redirect to `location`, a path on this site, as a GET (303). */
+function redirect(location: string): Response {
+  return new Response(null, { status: 303, headers: { location, "cache-control": "no-store" } });
 }
 
 /** Wait `ms` milliseconds; no wait if `ms` is not above 0. */

@@ -30,11 +30,14 @@ export function isAppGrant(v: unknown): v is AppGrant {
   return v === "deny" || isAccessLevel(v);
 }
 
-/** What a route needs: anyone (public), a level on its app, or an admin. */
-export type RouteAccess = "public" | AccessLevel | "admin";
+/**
+ * What a route needs: anyone (public), anyone signed in (user), a level on its
+ * app, or an admin.
+ */
+export type RouteAccess = "public" | "user" | AccessLevel | "admin";
 
 /** The route accesses, from anyone to admins only. */
-export const routeAccesses: readonly RouteAccess[] = ["public", ...accessLevels, "admin"];
+export const routeAccesses: readonly RouteAccess[] = ["public", "user", ...accessLevels, "admin"];
 
 /** Return whether `v` is a route access. */
 export function isRouteAccess(v: unknown): v is RouteAccess {
@@ -62,6 +65,9 @@ export function allows(user: User | undefined, app: string | undefined, access: 
   }
   if (user === undefined) {
     return false;
+  }
+  if (access === "user") {
+    return true;
   }
   return access === "admin" ? user.admin : can(user, app, access);
 }

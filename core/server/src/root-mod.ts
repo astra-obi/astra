@@ -14,15 +14,16 @@
 //
 
 import { readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isRouteAccess, routeAccesses } from "./access.ts";
+import { can, isRouteAccess, routeAccesses } from "./access.ts";
 import type { Astrad } from "./astrad.ts";
-import type { Auth } from "./auth.ts";
+import { type Auth, signinUrl } from "./auth.ts";
 import type { Ext } from "./ext.ts";
 import { HttpMod } from "./http-mod.ts";
 import type { HttpRoute } from "./http-route.ts";
 import { staticRouteHandler } from "./static-handler.ts";
+import type { User } from "./user.ts";
 
 // look up static resource dirs
 const clientJsDir    = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/astra-ui")));
@@ -32,27 +33,49 @@ const clientBrandDir = join(clientJsDir, "..", "brand");
 /** The root mod httpd serves: Astra's routes. */
 export class RootMod extends HttpMod {
   constructor(astrad: Astrad, auth: Auth) {
-    // the index page is built once: the exts do not change while Astra runs
-    const html = indexHtml(astrad);
-    super([
-      // static resources
-      { method: "GET", path: "/static/brand/*", access: "public", handler: staticRouteHandler(clientBrandDir) },
-      { method: "GET", path: "/static/css/*",   access: "public", handler: staticRouteHandler(clientCssDir)   },
-      { method: "GET", path: "/static/js/*",    access: "public", handler: staticRouteHandler(clientJsDir)    },
-      ...astrad.exts.map((ext) => ({
-        method: "GET" as const,
-        path: `/static/ext/${ext.id}/*`,
-        access: "public" as const,
-        handler: staticRouteHandler(ext.dir),
-      })),
+    // the index page, built for each request's user: who is signed in, and
+    // the exts they can read
+    const index = async (req: Request) => {
+      const user = await auth.currentUser(req);
+      return user === undefined ? redirect(signinUrl(pathOf(req))) : htmlResponse(indexHtml(astrad, user));
+    };
 
-      // pages
-      // the index page is public: the client shows sign-in to someone signed out
-      { method: "GET", path: "/", access: "public", handler: () => htmlResponse(html) },
+    super([
+      // public endpoints
+      { method: "GET", path: "/static/brand/*", access: "public", handler: staticRouteHandler(clientBrandDir) },
+      ...auth.routes(),
+
+      //
+      // NOTE: all remaining routes require a valid user sesssion
+      //
+
+      // static resources
+      { method: "GET", path: "/static/css/*", access: "user", handler: staticRouteHandler(clientCssDir) },
+      { method: "GET", path: "/static/js/*",  access: "user", handler: staticRouteHandler(clientJsDir)  },
+
+      // ext resources (client-side only)
       ...astrad.exts
         .filter((ext) => ext.client !== undefined)
-        .flatMap((ext) => [`/app/${ext.id}`, `/app/${ext.id}/*`])
-        .map((path) => ({ method: "GET" as const, path, access: "public" as const, handler: () => htmlResponse(html) })),
+        .map((ext) => ({
+          method: "GET" as const,
+          path: `/static/ext/${ext.id}/*`,
+          access: "read" as const,
+          app: ext.id,
+          handler: staticRouteHandler(clientDir(ext)),
+        })),
+
+      // pages
+      { method: "GET", path: "/", access: "user", page: true, handler: index },
+      ...astrad.exts
+        .filter((ext) => ext.client !== undefined)
+        .flatMap((ext) => [`/app/${ext.id}`, `/app/${ext.id}/*`].map((path) => ({
+          method: "GET" as const,
+          path,
+          access: "read" as const,
+          app: ext.id,
+          page: true,
+          handler: index,
+        }))),
 
       // data
       { method: "GET", path: "/data/proj", access: "read", handler: async () => Response.json(await astrad.cx.dx.proj()) },
@@ -60,12 +83,13 @@ export class RootMod extends HttpMod {
       // actions
       // TODO FIXIT
 
-      // auth
-      ...auth.routes(),
-
       // exts
       ...astrad.exts.flatMap(extRoutes),
-    ], { currentUser: (req) => auth.currentUser(req) });
+    ], {
+      currentUser: (req) => auth.currentUser(req),
+      // a page refused: signed out, go sign in and come back; else, say so
+      refusedPage: (req, status) => status === 401 ? redirect(signinUrl(pathOf(req))) : htmlResponse(noAccessHtml(), 403),
+    });
   }
 }
 
@@ -88,14 +112,22 @@ function extRoutes(ext: Ext): HttpRoute[] {
 
 // pages
 
+/** Return the exts `user` can read, in astra.json order. */
+function readableExts(astrad: Astrad, user: User): readonly Ext[] {
+  return astrad.exts.filter((ext) => can(user, ext.id, "read"));
+}
+
 /**
  * The client context, as JSON for the client's ClientContext: only what the
- * client may see. Never the ServerContext itself: it holds the secrets.
+ * client may see. Never the ServerContext itself: it holds the secrets. The
+ * exts are only those `user` can read, so the client loads no others, and
+ * needs no access rules of its own.
  */
-function clientContext(astrad: Astrad) {
+function clientContext(astrad: Astrad, user: User) {
   return {
     version: astrad.cx.version,
-    exts: astrad.exts.map((ext) => ({
+    user: { username: user.username, name: user.name, admin: user.admin },
+    exts: readableExts(astrad, user).map((ext) => ({
       id: ext.id,
       name: ext.name,
       version: ext.version,
@@ -106,22 +138,37 @@ function clientContext(astrad: Astrad) {
 
 /** URL of an ext's client module, if it has a client side. */
 function clientUrl(ext: Ext): string | undefined {
-  return ext.client === undefined ? undefined : `/static/ext/${ext.id}/${ext.client}`;
+  return ext.client === undefined ? undefined : `/static/ext/${ext.id}/${basename(ext.client)}`;
 }
 
-/** The page that loads the client, with its import map and client context. */
-function indexHtml(astrad: Astrad): string {
-  const preloads = astrad.exts
+/** Return the folder holding an ext's client module: the only part of the ext served to browsers. */
+function clientDir(ext: Ext): string {
+  return join(ext.dir, dirname(ext.client ?? "."));
+}
+
+/** Return the page that loads the client, with its import map and client context, for `user`. */
+function indexHtml(astrad: Astrad, user: User): string {
+  const preloads = readableExts(astrad, user)
     .map(clientUrl)
     .filter((url) => url !== undefined)
     .map((url) => `\n  <link rel="modulepreload" href="${attr(url)}">`)
     .join("");
+  return page("Astra", ["tokens.css", "shell.css"], `
+  <!-- boot: the import map, then the client context -->
+  <script type="importmap">${scriptJson({ imports: clientImports })}</script>
+  <script type="application/json" id="astra-client-context">${scriptJson(clientContext(astrad, user))}</script>
+  <script type="module" src="/static/js/astra-ui.ts"></script>${preloads}`);
+}
+
+/** Return an HTML page titled `title`, with the stylesheets `css` and `head` in its head. */
+function page(title: string, css: string[], head: string, body = ""): string {
+  const links = css.map((f) => `\n  <link rel="stylesheet" href="/static/css/${f}">`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Astra</title>
+  <title>${title}</title>
   <link rel="icon" type="image/png" href="/static/brand/astra-icon.png">
   <script>
     // apply the saved color scheme before the first paint, so it never flashes
@@ -129,17 +176,21 @@ function indexHtml(astrad: Astrad): string {
       const s = localStorage.getItem("astra.color-scheme");
       if (s === "light" || s === "dark") document.documentElement.dataset.colorScheme = s;
     } catch {}
-  </script>
-  <link rel="stylesheet" href="/static/css/tokens.css">
-  <link rel="stylesheet" href="/static/css/shell.css">
-  <!-- boot: the import map, then the client context -->
-  <script type="importmap">${scriptJson({ imports: clientImports })}</script>
-  <script type="application/json" id="astra-client-context">${scriptJson(clientContext(astrad))}</script>
-  <script type="module" src="/static/js/astra-ui.ts"></script>${preloads}
+  </script>${links}${head}
 </head>
-<body></body>
+<body>${body}</body>
 </html>
 `;
+}
+
+/** Return the page for a page someone signed in cannot read. */
+function noAccessHtml(): string {
+  return page("No access - Astra", ["tokens.css", "shell.css"], "", `
+  <main class="shell-content">
+    <p>You do not have access to this page.</p>
+    <p><a href="/">Go to Astra</a></p>
+  </main>
+`);
 }
 
 /**
@@ -162,8 +213,21 @@ function attr(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 }
 
-function htmlResponse(html: string): Response {
+/** Return a redirect to `location`, on this site. */
+function redirect(location: string): Response {
+  return new Response(null, { status: 302, headers: { location, "cache-control": "no-store" } });
+}
+
+/** Return the path and query `req` asked for. */
+function pathOf(req: Request): string {
+  const url = new URL(req.url);
+  return url.pathname + url.search;
+}
+
+/** Return `html` as a response, never cached: it differs by who is signed in. */
+function htmlResponse(html: string, status = 200): Response {
   return new Response(html, {
-    headers: { "content-type": "text/html; charset=utf-8" },
+    status,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
   });
 }

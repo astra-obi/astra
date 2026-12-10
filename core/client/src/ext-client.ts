@@ -9,7 +9,7 @@
 // the browser, before any of the ext's code runs.
 //
 
-import type { ExtInfo } from "./client-context.ts";
+import type { ExtInfo } from "./ext-info.ts";
 
 /** Base class for the client side of an ext. */
 export class ExtClient {

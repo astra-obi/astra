@@ -72,6 +72,7 @@ Every route says what it needs, in its required `access` field:
 | Access    | Who may call the route                                      |
 |-----------|-------------------------------------------------------------|
 | `public`  | anyone, signed in or not                                    |
+| `user`    | anyone signed in, whatever their levels                     |
 | `read`    | an admin, or a user with at least `read` on the route's app |
 | `edit`    | an admin, or a user with at least `edit` on the route's app |
 | `control` | an admin, or a user with `control` on the route's app       |

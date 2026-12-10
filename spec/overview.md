@@ -80,12 +80,19 @@ any command, such as `npm run astra user add`.
 - `AstraUi.boot()`: reads the `ClientContext`, builds the shell, starts each
   ext's client side, and shows the page for the URL.
 - `ClientContext` (`cx`): what the client runs with, written into the index
-  page by the server.
+  page by the server: the signed-in user (`UserInfo`) and the exts they can
+  read (`ExtInfo`).
 - `Shell`: the frame around every page: header, app tabs, account menu,
   content.
 - `Router`: shows the page for the URL, and follows links without a reload.
 - `ExtClient`, `App`, `Page`: exts in the browser (see Exts below).
 - `el()`: the DOM helper.
+
+A client type named `XxxInfo` is the client's view of the server's `Xxx`:
+`UserInfo` of `User`, `ExtInfo` of `Ext`. It holds only what the server sends
+in the `ClientContext`, a subset of the server type: `UserInfo` has no id,
+email, or grants. Its fields are all `readonly`, and it is used only in the
+client.
 
 **shared** holds the types both sides use, such as `Proj`.
 
@@ -99,7 +106,11 @@ An ext is a folder, `{extDir}/ext-{id}`, holding:
 - `ext.json`: the ext's identity (`id`, `name`, `version`) and its modules
   (`server`, `client`).
 - a server module, which default-exports a subclass of `ExtServer`
-- a client module, which default-exports a subclass of `ExtClient`
+- a client module, which default-exports a subclass of `ExtClient`, in a
+  folder of its own, such as `src/client/`: that folder is the only part of
+  the ext served to browsers, and only to users who can read the ext. Astra
+  refuses an ext whose client module is at the top of its folder, or whose
+  server module is in the client's folder.
 
 astra.json lists the exts to load, by id, in order. At startup `Astrad` loads
 each one into an `Ext` and constructs its `ExtServer`. In the browser, boot
@@ -108,16 +119,17 @@ whose `app()` returns an `App` gets a tab in the shell.
 
 ## URLs
 
-| URL                         | What                                                        |
-|-----------------------------|-------------------------------------------------------------|
-| `GET /`                     | the index page; the client goes to the first app            |
-| `GET /app/{id}/...`         | an app's pages (the index page; the client shows the page)  |
-| `GET /static/...`           | static files: client JS and CSS, brand, each ext's files    |
-| `GET /data/{name}`          | JSON data, such as `/data/proj`                             |
-| `POST /action/{name}`       | user actions                                                |
-| `POST /auth/...`            | signing in and out (see users.md)                           |
-| `GET /data/ext/{id}/...`    | an ext's data routes                                        |
-| `POST /action/ext/{id}/...` | an ext's action routes                                      |
+| URL                         | What                                                       |
+|-----------------------------|------------------------------------------------------------|
+| `GET /`                     | the index page; the client goes to the first app           |
+| `GET /app/{id}/...`         | an app's pages (the index page; the client shows the page) |
+| `GET /static/...`           | static files: client JS and CSS, brand, each ext's client  |
+| `GET /data/{name}`          | JSON data, such as `/data/proj`                            |
+| `POST /action/{name}`       | user actions                                               |
+| `GET /auth/signin`          | the sign-in page; pages redirect to it when signed out     |
+| `POST /auth/...`            | signing in and out (see users.md)                          |
+| `GET /data/ext/{id}/...`    | an ext's data routes                                       |
+| `POST /action/ext/{id}/...` | an ext's action routes                                     |
 
 ## Startup
 

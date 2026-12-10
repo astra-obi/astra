@@ -12,6 +12,9 @@ import type { User } from "./user.ts";
 /** Return the user a request is signed in as, or undefined if none. */
 export type CurrentUser = (req: Request) => Promise<User | undefined>;
 
+/** Return the response refusing a page: `status` 401 (signed out) or 403 (no access). */
+export type RefusedPage = (req: Request, status: 401 | 403) => Response | Promise<Response>;
+
 /**
  * Base class for a mod: something that services HTTP requests. The contract is
  * `service`; by default it routes each request to the first of `routes` whose
@@ -21,15 +24,18 @@ export type CurrentUser = (req: Request) => Promise<User | undefined>;
  * Before a route's handler runs, the mod checks the route's access against
  * the user `currentUser` finds: 401 if not signed in, 403 if not allowed.
  * Without `currentUser`, no one is signed in, so only public routes answer.
+ * A page route refused is answered by `refusedPage`, if given.
  * A POST from another site's page is refused with 403, whatever its route.
  */
 export class HttpMod {
   readonly #routes: CompiledHttpRoute[];
   readonly #currentUser: CurrentUser | undefined;
+  readonly #refusedPage: RefusedPage | undefined;
 
-  constructor(routes: HttpRoute[] = [], opts: { currentUser?: CurrentUser } = {}) {
+  constructor(routes: HttpRoute[] = [], opts: { currentUser?: CurrentUser; refusedPage?: RefusedPage } = {}) {
     this.#routes = routes.map(compileRoute);
     this.#currentUser = opts.currentUser;
+    this.#refusedPage = opts.refusedPage;
   }
 
   /**
@@ -74,10 +80,14 @@ export class HttpMod {
       return undefined;
     }
     const user = await this.#currentUser?.(req);
-    if (user === undefined) {
-      return text(401, "Unauthorized");
+    const status = user === undefined ? 401 : allows(user, route.app, route.access) ? undefined : 403;
+    if (status === undefined) {
+      return undefined;
     }
-    return allows(user, route.app, route.access) ? undefined : text(403, "Forbidden");
+    if (route.page && this.#refusedPage !== undefined) {
+      return this.#refusedPage(req, status);
+    }
+    return text(status, status === 401 ? "Unauthorized" : "Forbidden");
   }
 }
 

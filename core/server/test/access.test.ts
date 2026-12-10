@@ -52,6 +52,11 @@ describe("allows", () => {
     assert.equal(allows(undefined, undefined, "read"), false);
   });
 
+  test("user needs anyone signed in, whatever their levels", () => {
+    assert.equal(allows(undefined, undefined, "user"), false);
+    assert.equal(allows(user(), undefined, "user"), true);
+  });
+
   test("admin needs an admin", () => {
     assert.equal(allows(user({ defaultLevel: "control" }), undefined, "admin"), false);
     assert.equal(allows(user({ admin: true }), undefined, "admin"), true);

@@ -36,6 +36,13 @@ export interface HttpRoute {
    */
   app?: string;
 
+  /**
+   * Whether this route is an HTML page, opened by a browser. A page refused
+   * is answered for a person: signed out, a redirect to sign in; without
+   * access, a page saying so. Other routes answer a bare 401 or 403.
+   */
+  page?: boolean;
+
   /** Handler for this route. */
   handler: HttpRouteHandler;
 }

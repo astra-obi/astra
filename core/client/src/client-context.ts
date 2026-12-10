@@ -5,27 +5,17 @@
 // ClientContext
 //
 
-/** Client side Ext metadata. */
-export interface ExtInfo {
-
-  /** Ext id. */
-  readonly id: string;
-
-  /** Ext display name. */
-  readonly name: string;
-
-  /** Ext version. */
-  readonly version: string;
-
-  /** URL of Ext client side module, or `null` for none. */
-  readonly client?: string;
-}
+import type { ExtInfo } from "./ext-info.ts";
+import type { UserInfo } from "./user-info.ts";
 
 export interface ClientContext {
-  /** Astra's version. */
+  /** Astra version. */
   readonly version: string;
 
-  /** The enabled exts, in astra.json order. */
+  /** The signed-in user: the server serves the app only to someone signed in. */
+  readonly user: UserInfo;
+
+  /** The exts the user can read, in astra.json order. */
   readonly exts: readonly ExtInfo[];
 }
 

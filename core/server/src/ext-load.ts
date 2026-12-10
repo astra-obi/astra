@@ -6,7 +6,7 @@
 //
 
 import { readFile } from "node:fs/promises";
-import { isAbsolute, join, normalize } from "node:path";
+import { dirname, isAbsolute, join, normalize, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Ext } from "./ext.ts";
 import { ExtServer } from "./ext-server.ts";
@@ -72,6 +72,18 @@ export async function loadExt(extDir: string, id: string, cx: ServerContext): Pr
   }
   if (server !== undefined && (typeof server !== "string" || !isInside(server))) {
     throw bad(`server must be a path inside the ext's folder: ${JSON.stringify(server)}`);
+  }
+
+  // the client module's folder is served to browsers, so it is a folder of
+  // its own (never the ext's folder itself), and holds no server code
+  if (client !== undefined) {
+    const clientDir = dirname(normalize(client));
+    if (clientDir === ".") {
+      throw bad(`client must be in a folder of its own, such as "src/client/": ${JSON.stringify(client)}`);
+    }
+    if (server !== undefined && isInside(relative(clientDir, normalize(server)))) {
+      throw bad(`server must not be in the client's folder, which is served to browsers: ${JSON.stringify(server)}`);
+    }
   }
 
   // load its ExtServer class

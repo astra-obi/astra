@@ -8,14 +8,14 @@ from Novant's users: a Novant account does not sign in to Astra.
 
 ## A user
 
-| Field      | What                                                          |
-|------------|---------------------------------------------------------------|
-| `username` | what they sign in with: unique, and not case-sensitive        |
-| `name`     | the name Astra shows, such as in the account menu: required   |
-| `email`    | their email address: optional, and unique when set            |
-| `password` | a hash of their password, never the password                  |
-| `admin`    | whether they are an admin                                     |
-| `grants`   | their default level, and grants on apps (see access.md)       |
+| Field      | What                                                        |
+|------------|-------------------------------------------------------------|
+| `username` | what they sign in with: unique, and not case-sensitive      |
+| `name`     | the name Astra shows, such as in the account menu: required |
+| `email`    | their email address: optional, and unique when set          |
+| `password` | a hash of their password, never the password                |
+| `admin`    | whether they are an admin                                   |
+| `grants`   | their default level, and grants on apps (see access.md)     |
 
 A user's name is one field, not a first and a last name: many names do not
 split that way, and shared accounts have neither. It is required, at most 100
@@ -79,10 +79,11 @@ set a new one for any user.
 
 A user signs in with their username and password:
 
-| Route                 | Access   | Does                                       |
-|-----------------------|----------|--------------------------------------------|
-| `POST /auth/sign-in`  | `public` | checks the password, then starts a session |
-| `POST /auth/sign-out` | `public` | ends the session, if there is one          |
+| Route                | Access   | Does                                           |
+|----------------------|----------|------------------------------------------------|
+| `GET /auth/signin`   | `public` | the sign-in page; signed in, goes on to `next` |
+| `POST /auth/signin`  | `public` | the page's form: checks it, starts a session   |
+| `POST /auth/signout` | `public` | ends the session, if there is one              |
 
 Signing in and out live under `/auth/`, apart from `/data/` and `/action/`:
 they are Astra's own, never an ext's.
@@ -90,17 +91,22 @@ they are Astra's own, never an ext's.
 A failed sign-in says only that the username or password is wrong, never
 which, and answers after a fixed delay, to slow guessing.
 
+`next` is where to go once signed in: the page someone asked for before being
+sent to sign in. Astra keeps it only if it is a path on this site, starting
+with a single `/`; anything else (`//evil.test`, `https://evil.test`) goes to
+`/`, so the sign-in page can never send anyone to another site.
+
 ## Sessions
 
 Signing in starts a session: a random 32-byte token, sent to the browser in a
 cookie and sent back with every request.
 
-| Cookie setting    | Why                                                |
-|-------------------|----------------------------------------------------|
-| `HttpOnly`        | page scripts cannot read the token                 |
-| `SameSite=Lax`    | other sites cannot send it with their requests     |
-| `Secure`          | sent only over HTTPS, if Astra is served by HTTPS  |
-| `Path=/`          | sent to every route                                |
+| Cookie setting | Why                                               |
+|----------------|---------------------------------------------------|
+| `HttpOnly`     | page scripts cannot read the token                |
+| `SameSite=Lax` | other sites cannot send it with their requests    |
+| `Secure`       | sent only over HTTPS, if Astra is served by HTTPS |
+| `Path=/`       | sent to every route                               |
 
 Astra stores a hash of the token, never the token, so a copy of the database
 does not let anyone sign in.
@@ -175,7 +181,24 @@ runs as may read them: Astra creates `var/` readable by that account alone.
 
 ## In the browser
 
-The index page is `public`. Its `ClientContext` carries the signed-in user
-(username, name, admin, grants), or none, so the client can show the sign-in
-page, the account menu, and only the tabs the user can read. The client uses
-these only to shape the UI: the server checks every route itself.
+The server decides who sees what. A page (`/`, `/app/...`) asked for by
+someone not signed in redirects to `/auth/signin?next={page}`: the sign-in
+page. Once signed in, they go on to `next`.
+
+The sign-in page is the one page someone not signed in can see, and it shows
+them none of Astra's code. It is self-contained: one HTML page, with its own
+styles and a few lines of script written into it, sharing nothing with the
+app. It posts a plain form, so it works even without its script, and its
+colors follow the system's light or dark setting. Besides the page, someone
+not signed in can fetch only the brand images (`/static/brand/`): the app's
+code and styles (`/static/js/`, `/static/css/`) need `user` access.
+
+For someone signed in, the index page is built for each request. Its
+`ClientContext` carries the user (username, name, admin), and only the exts
+that user can read. So the client loads no code for apps the user cannot use,
+and has no access rules of its own: it shows a tab for each app it was given.
+Pages are never cached, since they differ by user.
+
+The server checks every route itself, whatever the client shows. When a
+request answers 401, the session has ended: the client goes to sign in, and
+comes back to the page it was on.

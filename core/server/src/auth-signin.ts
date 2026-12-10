@@ -1,0 +1,91 @@
+// Copyright (c) The Astra-OBI Authors
+// SPDX-License-Identifier: MIT
+
+//
+// The sign-in page, GET /auth/signin: the one page someone not signed in can
+// see. Self-contained on purpose: its styles and script are written here, in
+// the page, and it loads nothing of the app's code; only the logo and icon.
+// It posts a plain form, so it works without its script, which only keeps the
+// button from being pressed twice. Its colors follow the system's light or
+// dark setting.
+//
+
+/** Return the sign-in page; `username` and `error` are shown again after a failure. */
+export function signinPage(opts: { next: string; username?: string; error?: string }): string {
+  const { next, username = "", error = "" } = opts;
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - Astra</title>
+  <link rel="icon" type="image/png" href="/static/brand/astra-icon.png">
+  <style>${css}</style>
+</head>
+<body>
+  <main>
+    <form method="post" action="/auth/signin">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="/static/brand/astra-logo-dark.png">
+        <img src="/static/brand/astra-logo-light.png" alt="Astra">
+      </picture>
+      <input type="hidden" name="next" value="${escape(next)}">
+      <label for="username">Username</label>
+      <input id="username" name="username" value="${escape(username)}" autocomplete="username"
+        autocapitalize="none" spellcheck="false" required${username === "" ? " autofocus" : ""}>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password"
+        required${username === "" ? "" : " autofocus"}>
+      <p class="error" role="alert">${escape(error)}</p>
+      <button type="submit">Sign in</button>
+    </form>
+  </main>
+  <script>
+    // keep the button from being pressed twice while signing in
+    document.querySelector("form").addEventListener("submit", (e) => {
+      e.target.querySelector("button").disabled = true;
+    });
+  </script>
+</body>
+</html>
+`;
+}
+
+/** The page's styles: its own, not the app's. */
+const css = `
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#ffffff, #0f1115);
+    --fg: light-dark(#111318, #e6e8eb);
+    --muted: light-dark(#5b616b, #9aa1ab);
+    --border: light-dark(#e2e4e8, #2a2f37);
+    --focus: light-dark(#e6ecfb, #23304a);
+    --error: light-dark(#b42318, #f97066);
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; }
+  main { display: grid; place-items: center; min-height: 100vh; padding: 24px; box-sizing: border-box; }
+  form {
+    display: flex; flex-direction: column; width: 100%; max-width: 320px; padding: 32px;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--bg);
+    box-shadow: 0 8px 24px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 50%));
+  }
+  picture { align-self: center; margin-bottom: 24px; }
+  picture img { display: block; height: 32px; }
+  label { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
+  input {
+    margin-bottom: 16px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--bg); color: inherit; font: inherit;
+  }
+  input:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .error { min-height: 1.4em; margin: 0 0 12px; color: var(--error); font-size: 13px; }
+  button {
+    padding: 9px; border: 0; border-radius: 6px; background: var(--fg); color: var(--bg);
+    font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button:disabled { opacity: 0.6; cursor: default; }
+`;
+
+/** Return `s` escaped for HTML text and double-quoted attribute values. */
+function escape(s: string): string {
+  return s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
