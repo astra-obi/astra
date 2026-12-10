@@ -13,9 +13,11 @@ and built to extend.
 
 ## Run it
 
-You need Node 24 or later and a Novant API key. From a clone of this repo:
+You need Node 24 or later and a Novant API key:
 
 ```sh
+git clone https://github.com/astra-obi/astra.git
+cd astra
 npm install
 cp .env.example .env      # then set NOVANT_API_KEY in .env
 npm run astra user add    # add the first admin
