@@ -26,7 +26,7 @@ To back up a site, stop Astra and copy `var/`.
 │     stores      │   UserStore, SessionStore, ...: typed methods, the only SQL
 └────────┬────────┘
 ┌────────┴────────┐
-│    Database     │   opens the database, runs migrations and transactions
+│      SqlDb      │   opens the database, runs migrations and transactions
 └────────┬────────┘
 ┌────────┴────────┐
 │   node:sqlite   │   SQLite, built into Node
@@ -35,18 +35,18 @@ To back up a site, stop Astra and copy `var/`.
 
 - **Stores** are the only code that contains SQL. Each one is a class with
   typed, async methods (`users.get(id)`), and the rest of Astra uses them,
-  never `Database` or SQL directly.
-- **`Database`** opens the database, applies its settings, runs the
+  never `SqlDb` or SQL directly.
+- **`SqlDb`** opens the database, applies its settings, runs the
   migrations, and runs transactions.
 
-So moving to another database would mean rewriting `Database` and the
+So moving to another database would mean rewriting `SqlDb` and the
 stores, and nothing that calls them.
 
 Exts have no access to the database.
 
 ## Settings
 
-`Database` opens the database with:
+`SqlDb` opens the database with:
 
 | Setting               | Why                                              |
 |-----------------------|--------------------------------------------------|
@@ -68,7 +68,7 @@ const migrations = [
 ];
 ```
 
-At startup `Database` compares the database's version (SQLite's
+At startup `SqlDb` compares the database's version (SQLite's
 `user_version`) with the number of steps, and applies each step it has not
 yet applied, in order. Each step runs in its own transaction, and sets
 `user_version` to its number when it commits, so a step that fails leaves the
