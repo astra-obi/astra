@@ -103,14 +103,27 @@ client.
 An ext adds to Astra: routes on the server, an app in the browser, or both.
 An ext is a folder, `{extDir}/ext-{id}`, holding:
 
-- `ext.json`: the ext's identity (`id`, `name`, `version`) and its modules
-  (`server`, `client`).
+- `ext.json`: the ext's identity (`id`, `name`, `version`) and its files.
+  Unprefixed fields are the ext's own; `client_` fields are its client side,
+  `server_` fields its server side:
+
+  | Field        | What                                                    |
+  |--------------|---------------------------------------------------------|
+  | `client_js`  | its client module                                       |
+  | `client_css` | its stylesheets, a list, in the client module's folder  |
+  | `server_js`  | its server module                                       |
+
 - a server module, which default-exports a subclass of `ExtServer`
 - a client module, which default-exports a subclass of `ExtClient`, in a
   folder of its own, such as `src/client/`: that folder is the only part of
-  the ext served to browsers, and only to users who can read the ext. Astra
-  refuses an ext whose client module is at the top of its folder, or whose
-  server module is in the client's folder.
+  the ext served to browsers, and only to users who can read the ext. The
+  module may import other files from that folder. Astra refuses an ext whose
+  client module is at the top of its folder, whose server module is in the
+  client's folder, or whose client files are missing.
+- stylesheets, if any, in the client's folder. The index page links them in
+  its head, so they load with the page. Astra shows each app's page inside
+  `<div class="ext-{id}">`, so an ext puts its rules inside
+  `@scope (.ext-{id})` to style only its own pages.
 
 astra.json lists the exts to load, by id, in order. At startup `Astrad` loads
 each one into an `Ext` and constructs its `ExtServer`. In the browser, boot

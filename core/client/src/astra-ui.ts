@@ -57,14 +57,14 @@ export const AstraUi = {
 async function loadExts(exts: readonly ExtInfo[]): Promise<ExtClient[]> {
   const clients: ExtClient[] = [];
   for (const ext of exts) {
-    if (ext.client === undefined) {
+    if (ext.clientJs === undefined) {
       continue;
     }
     try {
-      const mod = await import(ext.client);
+      const mod = await import(ext.clientJs);
       const cls: unknown = mod.default;
       if (typeof cls !== "function" || !(cls === ExtClient || cls.prototype instanceof ExtClient)) {
-        throw new Error(`${ext.client} must default-export a class that extends ExtClient`);
+        throw new Error(`${ext.clientJs} must default-export a class that extends ExtClient`);
       }
       const client = new (cls as typeof ExtClient)(ext);
       await client.onStart();
@@ -82,7 +82,7 @@ function logBoot(cx: ClientContext, clients: readonly ExtClient[]): void {
   const width = Math.max(0, ...cx.exts.map((e) => e.id.length));
   console.group(`Astra ${cx.version}: ${cx.exts.length} exts`);
   for (const ext of cx.exts) {
-    const client = ext.client === undefined ? "no client" : started.has(ext.id) ? "client started" : "client failed";
+    const client = ext.clientJs === undefined ? "no client" : started.has(ext.id) ? "client started" : "client failed";
     console.info(`${ext.id.padEnd(width)}  ${ext.version}  ${client}`);
   }
   console.groupEnd();

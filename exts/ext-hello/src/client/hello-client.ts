@@ -9,9 +9,10 @@
 //                              Equipment), or sources
 //   /app/hello/{kind}/{id}     one entity, with links to the ones it names
 //
-// Its styles are in ext-hello.css, next to this file. Every page sits inside
-// an element with class "ext-hello", and every rule in the CSS is inside
-// @scope (.ext-hello), so they style hello's pages and nothing else.
+// Its styles are in ext-hello.css, next to this file, named in ext.json's
+// client_css. Astra shows each page inside <div class="ext-hello">, and every
+// rule in the CSS is inside @scope (.ext-hello), so they style hello's pages
+// and nothing else.
 //
 
 import type { Asset, Proj, Source, Space, Zone } from "@astra-obi/shared/proj";
@@ -34,11 +35,6 @@ type Entity = Zone | Space | Asset | Source;
 export default class HelloClient extends ExtClient {
   /** The proj, loaded on first use; cleared on a failure so the next page tries again. */
   #proj: Promise<Proj> | undefined;
-
-  /** Load the ext's stylesheet before any of its pages show. */
-  async onStart(): Promise<void> {
-    await loadCss(new URL("ext-hello.css", import.meta.url).href);
-  }
 
   app(): App {
     return {
@@ -71,7 +67,7 @@ export default class HelloClient extends ExtClient {
 
   /** Return a page that shows "Loading..." until the proj loads, then what `render` makes of it. */
   #loading(title: string, render: (proj: Proj) => Node[]): Page {
-    const body = el("div", { class: "ext-hello" }, "Loading...");
+    const body = el("div", {}, "Loading...");
     this.#loadProj().then(
       (proj) => body.replaceChildren(...render(proj)),
       (err) => {
@@ -212,22 +208,6 @@ function fields(rows: [string, Node | string][]): HTMLTableElement {
   return el("table", { class: "fields" }, el("tbody", {}, ...rows.map(([label, value]) =>
     el("tr", {}, el("th", {}, label), el("td", {}, value)),
   )));
-}
-
-/**
- * Add a stylesheet to the page, and return once it has loaded, or failed:
- * the pages still work without it.
- */
-function loadCss(href: string): Promise<void> {
-  return new Promise((resolve) => {
-    const link = el("link", { rel: "stylesheet", href });
-    link.addEventListener("load", () => resolve());
-    link.addEventListener("error", () => {
-      console.error(`hello: could not load ${href}`);
-      resolve();
-    });
-    document.head.append(link);
-  });
 }
 
 /** Return a link to an entity's page, named by its name. */

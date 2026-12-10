@@ -2,9 +2,10 @@
 /* SPDX-License-Identifier: MIT */
 
 /*
- * Hello ext styles. Every rule is inside @scope (.ext-hello): it matches only
- * inside the element hello puts each page in, so these rules cannot touch the
- * shell or another ext's pages, and short names like .list are safe to use.
+ * Hello ext styles, named in ext.json's client_css. Every rule is inside
+ * @scope (.ext-hello): Astra shows each of hello's pages inside
+ * <div class="ext-hello">, so these rules match only there. They cannot touch
+ * the shell or another ext's pages, and short names like .list are safe.
  * Colors come from Astra's design tokens (core/client/css/tokens.css), so
  * light and dark both work.
  */

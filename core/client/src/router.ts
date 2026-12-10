@@ -10,7 +10,11 @@
 // Links to /app/... are followed in the page, without a reload; Back and
 // Forward work through the browser's history.
 //
+// Each app's page is shown inside <div class="ext-{id}">, so an ext's CSS
+// can put its rules inside @scope (.ext-{id}) and style only its own pages.
+//
 
+import { el } from "./dom.ts";
 import type { App } from "./ext-client.ts";
 import type { Shell } from "./shell.ts";
 
@@ -71,7 +75,7 @@ export class Router {
       return;
     }
     document.title = `${page.title} - Astra`;
-    this.#shell.content.replaceChildren(...page.body);
+    this.#shell.content.replaceChildren(el("div", { class: `ext-${segs[1]}` }, ...page.body));
   }
 
   /** Show a plain message in place of a page. */

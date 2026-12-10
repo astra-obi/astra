@@ -20,8 +20,11 @@ export class Ext {
   /** The ext's folder: where its ext.json is. */
   readonly dir: string;
 
-  /** The ext's client module, relative to `dir`, or `null` for none. */
-  readonly client: string | undefined;
+  /** The ext's client module, relative to `dir`; undefined for none. */
+  readonly clientJs: string | undefined;
+
+  /** The ext's stylesheets, relative to `dir`, in order; empty for none. */
+  readonly clientCss: readonly string[];
 
   /** The ext's server side: its ExtServer subclass, or a plain ExtServer. */
   readonly server: ExtServer;
@@ -32,14 +35,16 @@ export class Ext {
     name: string,
     version: string,
     dir: string,
-    client: string | undefined,
+    clientJs: string | undefined,
+    clientCss: readonly string[],
     makeServer: (ext: Ext) => ExtServer,
   ) {
     this.id = id;
     this.name = name;
     this.version = version;
     this.dir = dir;
-    this.client = client;
+    this.clientJs = clientJs;
+    this.clientCss = clientCss;
     this.server = makeServer(this);
   }
 }

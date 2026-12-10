@@ -5,21 +5,24 @@
 // Ext loading API
 //
 
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Ext } from "./ext.ts";
 import { ExtServer } from "./ext-server.ts";
 import type { ServerContext } from "./server-context.ts";
 
-/** The fields ext.json may have; astra is not used yet. */
-const KNOWN = ["id", "name", "version", "astra", "client", "server"];
+/**
+ * The fields ext.json may have; astra is not used yet. Unprefixed fields are
+ * the ext's own; client_ fields are its client side, server_ its server side.
+ */
+const KNOWN = ["id", "name", "version", "astra", "client_js", "client_css", "server_js"];
 
 /**
  * Load ext `id` from {extDir}/ext-{id}/ext.json, and construct its server
- * side: the class its "server" module default-exports, or a plain ExtServer
- * if it names none. Throws, naming the file, if there is no such ext or it is
- * not valid.
+ * side: the class its "server_js" module default-exports, or a plain
+ * ExtServer if it names none. Throw, naming the file, if there is no such ext
+ * or it is not valid.
  */
 export async function loadExt(extDir: string, id: string, cx: ServerContext): Promise<Ext> {
   // check id first: it becomes part of a path
@@ -60,45 +63,67 @@ export async function loadExt(extDir: string, id: string, cx: ServerContext): Pr
   if (fields.id !== id) {
     throw bad(`id must be "${id}", to match its folder: ${JSON.stringify(fields.id)}`);
   }
-  const { name, version, client, server } = fields;
+  const { name, version, client_js: clientJs, client_css: clientCss = [], server_js: serverJs } = fields;
   if (typeof name !== "string" || name === "") {
     throw bad("name must be a non-empty string");
   }
   if (typeof version !== "string" || version === "") {
     throw bad(`version must be a non-empty string, such as "1.0.0"`);
   }
-  if (client !== undefined && (typeof client !== "string" || !isInside(client))) {
-    throw bad(`client must be a path inside the ext's folder: ${JSON.stringify(client)}`);
+  if (clientJs !== undefined && (typeof clientJs !== "string" || !isInside(clientJs))) {
+    throw bad(`client_js must be a path inside the ext's folder: ${JSON.stringify(clientJs)}`);
   }
-  if (server !== undefined && (typeof server !== "string" || !isInside(server))) {
-    throw bad(`server must be a path inside the ext's folder: ${JSON.stringify(server)}`);
+  if (!Array.isArray(clientCss) || !clientCss.every((f) => typeof f === "string" && isInside(f))) {
+    throw bad(`client_css must be a list of paths inside the ext's folder: ${JSON.stringify(clientCss)}`);
+  }
+  if (serverJs !== undefined && (typeof serverJs !== "string" || !isInside(serverJs))) {
+    throw bad(`server_js must be a path inside the ext's folder: ${JSON.stringify(serverJs)}`);
   }
 
   // the client module's folder is served to browsers, so it is a folder of
-  // its own (never the ext's folder itself), and holds no server code
-  if (client !== undefined) {
-    const clientDir = dirname(normalize(client));
+  // its own (never the ext's folder itself), holds the ext's stylesheets,
+  // and holds no server code
+  if (clientJs === undefined && clientCss.length > 0) {
+    throw bad("client_css needs a client_js: stylesheets are served from the client's folder");
+  }
+  if (clientJs !== undefined) {
+    const clientDir = dirname(normalize(clientJs));
     if (clientDir === ".") {
-      throw bad(`client must be in a folder of its own, such as "src/client/": ${JSON.stringify(client)}`);
+      throw bad(`client_js must be in a folder of its own, such as "src/client/": ${JSON.stringify(clientJs)}`);
     }
-    if (server !== undefined && isInside(relative(clientDir, normalize(server)))) {
-      throw bad(`server must not be in the client's folder, which is served to browsers: ${JSON.stringify(server)}`);
+    for (const css of clientCss) {
+      if (!isInside(relative(clientDir, normalize(css)))) {
+        throw bad(`client_css must be in the client's folder, ${clientDir}/: ${JSON.stringify(css)}`);
+      }
+    }
+    if (serverJs !== undefined && isInside(relative(clientDir, normalize(serverJs)))) {
+      throw bad(`server_js must not be in the client's folder, which is served to browsers: ${JSON.stringify(serverJs)}`);
+    }
+  }
+
+  // the client's files must be there: browsers ask for them later, where a
+  // missing one would fail quietly
+  for (const f of [...(clientJs === undefined ? [] : [clientJs]), ...clientCss]) {
+    try {
+      await access(join(dir, f));
+    } catch {
+      throw bad(`no such file: ${f}`);
     }
   }
 
   // load its ExtServer class
   let ServerClass: typeof ExtServer = ExtServer;
-  if (server !== undefined) {
-    const mod = await import(pathToFileURL(join(dir, server)).href);
+  if (serverJs !== undefined) {
+    const mod = await import(pathToFileURL(join(dir, serverJs)).href);
     const cls: unknown = mod.default;
     if (typeof cls !== "function" || !(cls === ExtServer || cls.prototype instanceof ExtServer)) {
-      throw bad(`${server} must default-export a class that extends ExtServer`);
+      throw bad(`${serverJs} must default-export a class that extends ExtServer`);
     }
     ServerClass = cls as typeof ExtServer;
   }
 
   // construct it
-  return new Ext(id, name, version, dir, client, (ext) => new ServerClass(ext, cx));
+  return new Ext(id, name, version, dir, clientJs, clientCss, (ext) => new ServerClass(ext, cx));
 }
 
 /** Whether `s` is a valid ext id: lowercase letters, digits, and dashes. */

@@ -4,9 +4,10 @@
 //
 // ExtServer: the server side of an Ext
 //
-// If an ext's ext.json names a "server" module, that module default-exports
-// a subclass of ExtServer, overriding what it needs; otherwise Astra uses a
-// plain ExtServer. Astra constructs it before any of the ext's code runs.
+// If an ext's ext.json names a "server_js" module, that module
+// default-exports a subclass of ExtServer, overriding what it needs; otherwise
+// Astra uses a plain ExtServer. Astra constructs it before any of the ext's
+// code runs.
 //
 
 import type { Ext } from "./ext.ts";

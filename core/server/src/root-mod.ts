@@ -14,7 +14,7 @@
 //
 
 import { readdirSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { can, isRouteAccess, routeAccesses } from "./access.ts";
 import type { Astrad } from "./astrad.ts";
@@ -55,7 +55,7 @@ export class RootMod extends HttpMod {
 
       // ext resources (client-side only)
       ...astrad.exts
-        .filter((ext) => ext.client !== undefined)
+        .filter((ext) => ext.clientJs !== undefined)
         .map((ext) => ({
           method: "GET" as const,
           path: `/static/ext/${ext.id}/*`,
@@ -67,7 +67,7 @@ export class RootMod extends HttpMod {
       // pages
       { method: "GET", path: "/", access: "user", page: true, handler: index },
       ...astrad.exts
-        .filter((ext) => ext.client !== undefined)
+        .filter((ext) => ext.clientJs !== undefined)
         .flatMap((ext) => [`/app/${ext.id}`, `/app/${ext.id}/*`].map((path) => ({
           method: "GET" as const,
           path,
@@ -131,33 +131,45 @@ function clientContext(astrad: Astrad, user: User) {
       id: ext.id,
       name: ext.name,
       version: ext.version,
-      client: clientUrl(ext),
+      clientJs: ext.clientJs === undefined ? undefined : clientUrl(ext, ext.clientJs),
     })),
   };
 }
 
-/** URL of an ext's client module, if it has a client side. */
-function clientUrl(ext: Ext): string | undefined {
-  return ext.client === undefined ? undefined : `/static/ext/${ext.id}/${basename(ext.client)}`;
+/**
+ * Return the URL of one of an ext's client files: `file` is relative to the
+ * ext's folder, and inside its client folder (loadExt checks).
+ */
+function clientUrl(ext: Ext, file: string): string {
+  const path = relative(dirname(normalize(ext.clientJs ?? ".")), normalize(file));
+  return `/static/ext/${ext.id}/${path.split(/[\\/]/).map(encodeURIComponent).join("/")}`;
 }
 
 /** Return the folder holding an ext's client module: the only part of the ext served to browsers. */
 function clientDir(ext: Ext): string {
-  return join(ext.dir, dirname(ext.client ?? "."));
+  return join(ext.dir, dirname(ext.clientJs ?? "."));
 }
 
-/** Return the page that loads the client, with its import map and client context, for `user`. */
+/**
+ * Return the page that loads the client, with its import map and client
+ * context, for `user`; and the stylesheets and modules of the exts `user`
+ * can read, so the browser loads them all at once.
+ */
 function indexHtml(astrad: Astrad, user: User): string {
-  const preloads = readableExts(astrad, user)
-    .map(clientUrl)
-    .filter((url) => url !== undefined)
+  const exts = readableExts(astrad, user);
+  const preloads = exts
+    .flatMap((ext) => ext.clientJs === undefined ? [] : [clientUrl(ext, ext.clientJs)])
     .map((url) => `\n  <link rel="modulepreload" href="${attr(url)}">`)
+    .join("");
+  const styles = exts
+    .flatMap((ext) => ext.clientCss.map((file) => clientUrl(ext, file)))
+    .map((url) => `\n  <link rel="stylesheet" href="${attr(url)}">`)
     .join("");
   return page("Astra", ["tokens.css", "shell.css"], `
   <!-- boot: the import map, then the client context -->
   <script type="importmap">${scriptJson({ imports: clientImports })}</script>
   <script type="application/json" id="astra-client-context">${scriptJson(clientContext(astrad, user))}</script>
-  <script type="module" src="/static/js/astra-ui.ts"></script>${preloads}`);
+  <script type="module" src="/static/js/astra-ui.ts"></script>${preloads}${styles}`);
 }
 
 /** Return an HTML page titled `title`, with the stylesheets `css` and `head` in its head. */

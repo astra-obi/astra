@@ -17,6 +17,6 @@ export interface ExtInfo {
   /** Ext version. */
   readonly version: string;
 
-  /** URL of Ext client side module, or `null` for none. */
-  readonly client?: string;
+  /** URL of the ext's client module; undefined for none. */
+  readonly clientJs?: string;
 }
