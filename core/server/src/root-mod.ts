@@ -78,7 +78,8 @@ export class RootMod extends HttpMod {
         }))),
 
       // data
-      { method: "GET", path: "/data/proj", access: "read", handler: async () => Response.json(await astrad.cx.dx.proj()) },
+      { method: "GET", path: "/data/proj",      access: "read", handler: async () => Response.json(await astrad.cx.dx.proj()) },
+      { method: "GET", path: "/data/type-defs", access: "read", handler: async () => Response.json(await astrad.cx.dx.typeDefs()) },
 
       // actions
       // TODO FIXIT

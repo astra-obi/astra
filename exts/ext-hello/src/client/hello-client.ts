@@ -6,7 +6,8 @@
 //
 //   /app/hello                 the project, with a link to each list
 //   /app/hello/{kind}          a list: zones, spaces, assets, or sources
-//   /app/hello/{kind}/{id}     one entity, with links to the ones it names
+//   /app/hello/{kind}/{id}     one entity, with links to the ones it names,
+//                              and its props (spaces and assets)
 //
 // Its styles are in ext-hello.css, next to this file, named in ext.json's
 // client_css. Astra shows each page inside <div class="ext-hello">, and every
@@ -14,7 +15,8 @@
 // and nothing else.
 //
 
-import type { Asset, Proj, Source, Space, Zone } from "@astra-obi/shared/proj";
+import type { Asset, Props, Proj, Source, Space, Zone } from "@astra-obi/shared/proj";
+import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { el } from "@astra-obi/client/dom";
 import { type App, ExtClient, type Page } from "@astra-obi/client/ext-client";
 import { fetchJson } from "@astra-obi/client/fetch-json";
@@ -31,9 +33,15 @@ type Kind = keyof typeof kinds;
 
 type Entity = Zone | Space | Asset | Source;
 
+/** What hello's pages show: the project, and the type defs to read it by. */
+interface Data {
+  proj: Proj;
+  typeDefs: TypeDefs;
+}
+
 export default class HelloClient extends ExtClient {
-  /** The proj, loaded on first use; cleared on a failure so the next page tries again. */
-  #proj: Promise<Proj> | undefined;
+  /** The data, loaded on first use; cleared on a failure so the next page tries again. */
+  #data: Promise<Data> | undefined;
 
   app(): App {
     return {
@@ -48,7 +56,7 @@ export default class HelloClient extends ExtClient {
 
     // /app/hello
     if (kind === undefined) {
-      return this.#loading("Hello", projPage);
+      return this.#loading("Hello", ({ proj }) => projPage(proj));
     }
 
     if (!isKind(kind) || rest.length > 0) {
@@ -57,18 +65,18 @@ export default class HelloClient extends ExtClient {
 
     // /app/hello/{kind}
     if (id === undefined) {
-      return this.#loading(kinds[kind], (proj) => listPage(proj, kind));
+      return this.#loading(kinds[kind], (data) => listPage(data, kind));
     }
 
     // /app/hello/{kind}/{id}
-    return this.#loading(id, (proj) => entityPage(proj, kind, id));
+    return this.#loading(id, (data) => entityPage(data, kind, id));
   }
 
-  /** Return a page that shows "Loading..." until the proj loads, then what `render` makes of it. */
-  #loading(title: string, render: (proj: Proj) => Node[]): Page {
+  /** Return a page that shows "Loading..." until the data loads, then what `render` makes of it. */
+  #loading(title: string, render: (data: Data) => Node[]): Page {
     const body = el("div", {}, "Loading...");
-    this.#loadProj().then(
-      (proj) => body.replaceChildren(...render(proj)),
+    this.#load().then(
+      (data) => body.replaceChildren(...render(data)),
       (err) => {
         console.error("hello: could not load the project", err);
         body.replaceChildren("Could not load the project.");
@@ -77,13 +85,14 @@ export default class HelloClient extends ExtClient {
     return { title, body: [body] };
   }
 
-  /** Return the proj, reading it from the server the first time. */
-  #loadProj(): Promise<Proj> {
-    if (this.#proj === undefined) {
-      this.#proj = fetchJson<Proj>("/data/proj");
-      this.#proj.catch(() => { this.#proj = undefined; });
+  /** Return the data, reading it from the server the first time. */
+  #load(): Promise<Data> {
+    if (this.#data === undefined) {
+      this.#data = Promise.all([fetchJson<Proj>("/data/proj"), fetchJson<TypeDefs>("/data/type-defs")])
+        .then(([proj, typeDefs]) => ({ proj, typeDefs }));
+      this.#data.catch(() => { this.#data = undefined; });
     }
-    return this.#proj;
+    return this.#data;
   }
 }
 
@@ -109,7 +118,7 @@ function projPage(proj: Proj): Node[] {
 }
 
 /** Return a list page: every entity of `kind`, each linking to its page. */
-function listPage(proj: Proj, kind: Kind): Node[] {
+function listPage({ proj, typeDefs }: Data, kind: Kind): Node[] {
   const list: Entity[] = proj[kind];
   return [
     breadcrumb(proj, kinds[kind]),
@@ -121,7 +130,7 @@ function listPage(proj: Proj, kind: Kind): Node[] {
           el("tbody", {}, ...list.map((e) =>
             el("tr", {},
               el("td", {}, entityLink(kind, e)),
-              el("td", {}, typeBadge(e.type)),
+              el("td", {}, typeName(typeDefs, kind, e.type)),
               el("td", {}, el("span", { class: "id" }, e.id)),
             ),
           )),
@@ -129,8 +138,8 @@ function listPage(proj: Proj, kind: Kind): Node[] {
   ];
 }
 
-/** Return an entity's page: its fields, linking to the entities it names. */
-function entityPage(proj: Proj, kind: Kind, id: string): Node[] {
+/** Return an entity's page: its fields, linking to the entities it names; and its props, if it has any. */
+function entityPage({ proj, typeDefs }: Data, kind: Kind, id: string): Node[] {
   const e = (proj[kind] as Entity[]).find((x) => x.id === id);
   const crumbs = breadcrumb(proj, el("a", { href: `/app/hello/${kind}` }, kinds[kind]), e?.name ?? id);
   if (e === undefined) {
@@ -140,7 +149,7 @@ function entityPage(proj: Proj, kind: Kind, id: string): Node[] {
   const ref = (k: Kind, ids: string | string[] | undefined) => refs(proj, k, ids);
   const rows: [string, Node | string][] = [
     ["Id",   el("span", { class: "id" }, e.id)],
-    ["Type", typeBadge(e.type)],
+    ["Type", typeName(typeDefs, kind, e.type)],
   ];
   switch (kind) {
     case "zones": {
@@ -182,7 +191,61 @@ function entityPage(proj: Proj, kind: Kind, id: string): Node[] {
       break;
     }
   }
-  return [crumbs, el("h1", {}, e.name), fields(rows)];
+  const page: Node[] = [crumbs, el("h1", {}, e.name), fields(rows)];
+  if (kind === "spaces" || kind === "assets") {
+    const defs = kind === "spaces" ? typeDefs.spaceProps : typeDefs.assetProps;
+    page.push(el("h2", {}, "Properties"), propsTable(proj, defs, (e as Space | Asset).props));
+  }
+  return page;
+}
+
+/**
+ * Return a table of the props set, in the order their PropDefs are in, each
+ * shown as its type says; then any without a PropDef, by id, as they are.
+ */
+function propsTable(proj: Proj, defs: PropDef[], props: Props): Node {
+  const known = defs.filter((d) => Object.hasOwn(props, d.id));
+  const unknown = Object.keys(props).filter((k) => !defs.some((d) => d.id === k));
+  if (known.length + unknown.length === 0) {
+    return el("p", { class: "none" }, "None set");
+  }
+  return fields([
+    ...known.map((d): [string, string] => [d.name, propValue(proj, d.type, props[d.id])]),
+    ...unknown.map((k): [string, string] => [k, String(props[k])]),
+  ]);
+}
+
+/** Return a prop's value for display, as its PropDef's type says to read it (see Props). */
+function propValue(proj: Proj, type: string, value: string | number | boolean): string {
+  switch (type) {
+    case "date": {
+      const [y, m, d] = String(value).split("-").map(Number);
+      const date = new Date(y, m - 1, d);
+      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { dateStyle: "medium" });
+    }
+    case "currency": {
+      const fmt = new Intl.NumberFormat(undefined, { style: "currency", currency: proj.currency });
+      const digits = fmt.resolvedOptions().maximumFractionDigits ?? 2;
+      return fmt.format(Number(value) / 10 ** digits);
+    }
+    case "duration":
+      return duration(String(value));
+    default:
+      return String(value);
+  }
+}
+
+/** Return an ISO 8601 duration in words: "P15Y" is "15 years", "P1Y6M" is "1 year, 6 months"; else as it is. */
+function duration(iso: string): string {
+  const m = /^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?$/.exec(iso);
+  if (m === null || iso === "P") {
+    return iso;
+  }
+  const parts = ["year", "month", "week", "day"].flatMap((unit, i) => {
+    const n = Number(m[i + 1] ?? 0);
+    return n === 0 ? [] : [`${n} ${unit}${n === 1 ? "" : "s"}`];
+  });
+  return parts.length === 0 ? iso : parts.join(", ");
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -214,9 +277,21 @@ function fields(rows: [string, Node | string][]): HTMLTableElement {
   )));
 }
 
-/** Return a type id, such as "mech.vav", as a badge. */
-function typeBadge(type: string): HTMLElement {
-  return el("span", { class: "type" }, type);
+/**
+ * Return an entity's type: its name, from the type defs, and its id as a
+ * badge: "Variable Air Volume Unit  mech.vav". Sources have no type defs, so
+ * just the badge.
+ */
+function typeName(typeDefs: TypeDefs, kind: Kind, type: string): Node {
+  const types: Record<Kind, TypeDef[]> = {
+    zones:   typeDefs.zoneTypes,
+    spaces:  typeDefs.spaceTypes,
+    assets:  typeDefs.assetTypes,
+    sources: [],
+  };
+  const def = types[kind].find((t) => t.id === type);
+  const badge = el("span", { class: "type" }, type);
+  return def === undefined ? badge : el("span", {}, def.name, " ", badge);
 }
 
 /** Return a link to an entity's page, named by its name. */
