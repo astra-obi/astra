@@ -38,12 +38,13 @@ export class SqlDb {
   #inTransaction = false;
 
   /**
-   * Open the database at `file` (creating it, and its folder, if missing),
+   * Open the database at `file` (creating it, and its folder, if missing:
+   * the folder readable only by this account),
    * apply its settings, and bring its schema up to date with `migrations`.
    * Throws if the database is newer than `migrations`.
    */
   static open(file: string, migrations: readonly SqlMigration[]): SqlDb {
-    mkdirSync(dirname(file), { recursive: true });
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
     const db = new SqlDb(new DatabaseSync(file));
     try {
       db.#exec("pragma journal_mode = wal");
@@ -62,7 +63,7 @@ export class SqlDb {
     this.#db = db;
   }
 
-  /** The schema's version: the number of migration steps applied. */
+  /** Return the schema version: the number of migration steps applied. */
   get version(): number {
     return Number(this.get("pragma user_version")?.user_version ?? 0);
   }
@@ -73,12 +74,12 @@ export class SqlDb {
     return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
   }
 
-  /** The first row a query returns, or undefined if none. */
+  /** Return the first row a query returns, or undefined if none. */
   get(sql: string, ...params: SqlVal[]): SqlRow | undefined {
     return this.#prepare(sql).get(...params) as SqlRow | undefined;
   }
 
-  /** Every row a query returns. */
+  /** Return every row a query returns. */
   all(sql: string, ...params: SqlVal[]): SqlRow[] {
     return this.#prepare(sql).all(...params) as SqlRow[];
   }
@@ -135,7 +136,7 @@ export class SqlDb {
     this.#db.exec(sql);
   }
 
-  /** The prepared statement for `sql`, prepared once. */
+  /** Return the prepared statement for `sql`, preparing it only once. */
   #prepare(sql: string): StatementSync {
     let stmt = this.#statements.get(sql);
     if (stmt === undefined) {

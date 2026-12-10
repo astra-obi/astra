@@ -11,10 +11,16 @@ from Novant's users: a Novant account does not sign in to Astra.
 | Field      | What                                                          |
 |------------|---------------------------------------------------------------|
 | `username` | what they sign in with: unique, and not case-sensitive        |
-| `name`     | the name Astra shows, such as in the account menu             |
+| `name`     | the name Astra shows, such as in the account menu: required   |
+| `email`    | their email address: optional, and unique when set            |
 | `password` | a hash of their password, never the password                  |
 | `admin`    | whether they are an admin                                     |
 | `grants`   | their default level, and a level for each app (see access.md) |
+
+A user's name is one field, not a first and a last name: many names do not
+split that way, and shared accounts have neither. It is required, at most 100
+characters, and need not be unique: two people can share a name, and their
+usernames tell them apart.
 
 There is always at least one admin: Astra refuses to delete the last admin,
 or to take away their admin.
@@ -37,9 +43,18 @@ username is either an email address, or a valid start of one. So a site can
 use email addresses as usernames now, and Astra can ask for emails later
 without making any existing username invalid.
 
-Astra does not send email, and a username is not checked as an address. If
-Astra ever sends email, a user's address will be its own optional `email`
-field, separate from the username.
+A username is not checked as an address, even when it looks like one: a
+user's address is their `email`, separate from the username.
+
+## Email
+
+A user's email is optional: shared accounts, such as `front-desk`, have no
+inbox. When set, it is unique, compared without regard to case, and must look
+like an address: one `@`, with something on each side, no spaces, at most 254
+characters. Astra checks only its form, never sends to it to prove it.
+
+Astra does not send email yet. When it does, such as for password resets, a
+feature that needs an email works only for users who have one.
 
 ## Passwords
 

@@ -12,14 +12,12 @@
 // Process concerns (signals, exit codes) stay with the caller.
 //
 
-import { join } from "node:path";
 import type { Ext } from "./ext.ts";
 import { loadExt } from "./ext-load.ts";
 import { type Httpd, serve } from "./httpd.ts";
-import { migrations } from "./migrations.ts";
 import { RootMod } from "./root-mod.ts";
 import type { ServerContext } from "./server-context.ts";
-import { SqlDb } from "./sql-db.ts";
+import { Store } from "./store/store.ts";
 
 export class Astrad {
   /** What this daemon runs with: env, config, log, secrets, dx. */
@@ -32,8 +30,8 @@ export class Astrad {
 
   #exts: Ext[] = [];
 
-  /** Local sqlite database for this daemon. */
-  #db: SqlDb | undefined;
+  /** Local storage for this daemon (never on cx). */
+  #store: Store | undefined;
 
   /** Httpd instance for this daemon. */
   #httpd: Httpd | undefined;
@@ -60,10 +58,10 @@ export class Astrad {
       varDir: env.varDir,
     });
 
-    // open database
-    const dbFile = join(env.varDir, "astra.db");
-    this.#db = SqlDb.open(dbFile, migrations);
-    log.props("db", { file: dbFile, version: String(this.#db.version) });
+    // open local database store
+    const store = Store.open(env);
+    this.#store = store;
+    log.props("db", { file: store.file, version: String(store.version) });
 
     // load exts
     const exts: Ext[] = [];
@@ -101,8 +99,8 @@ export class Astrad {
       }
     }
 
-    // close database, last
-    this.#db?.close();
-    this.#db = undefined;
+    // close database store last
+    this.#store?.close();
+    this.#store = undefined;
   }
 }
