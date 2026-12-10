@@ -9,6 +9,10 @@
 //                              Equipment), or sources
 //   /app/hello/{kind}/{id}     one entity, with links to the ones it names
 //
+// Its styles are in ext-hello.css, next to this file. Every page sits inside
+// an element with class "ext-hello", and every rule in the CSS is inside
+// @scope (.ext-hello), so they style hello's pages and nothing else.
+//
 
 import type { Asset, Proj, Source, Space, Zone } from "@astra-obi/shared/proj";
 import { el } from "@astra-obi/client/dom";
@@ -30,6 +34,11 @@ type Entity = Zone | Space | Asset | Source;
 export default class HelloClient extends ExtClient {
   /** The proj, loaded on first use; cleared on a failure so the next page tries again. */
   #proj: Promise<Proj> | undefined;
+
+  /** Load the ext's stylesheet before any of its pages show. */
+  async onStart(): Promise<void> {
+    await loadCss(new URL("ext-hello.css", import.meta.url).href);
+  }
 
   app(): App {
     return {
@@ -62,7 +71,7 @@ export default class HelloClient extends ExtClient {
 
   /** Return a page that shows "Loading..." until the proj loads, then what `render` makes of it. */
   #loading(title: string, render: (proj: Proj) => Node[]): Page {
-    const body = el("div", {}, "Loading...");
+    const body = el("div", { class: "ext-hello" }, "Loading...");
     this.#loadProj().then(
       (proj) => body.replaceChildren(...render(proj)),
       (err) => {
@@ -107,20 +116,25 @@ function projPage(proj: Proj): Node[] {
 function listPage(proj: Proj, kind: Kind): Node[] {
   const list: Entity[] = proj[kind];
   return [
-    el("p", {}, el("a", { href: "/app/hello" }, proj.name)),
+    breadcrumb(proj, kinds[kind]),
     el("h1", {}, kinds[kind]),
     list.length === 0
       ? el("p", {}, "None")
-      : el("ul", {}, ...list.map((e) => el("li", {}, entityLink(kind, e), ` ${e.type}`))),
+      : el("table", { class: "list" },
+          el("thead", {}, el("tr", {}, el("th", {}, "Name"), el("th", {}, "Type"))),
+          el("tbody", {}, ...list.map((e) =>
+            el("tr", {}, el("td", {}, entityLink(kind, e)), el("td", {}, e.type)),
+          )),
+        ),
   ];
 }
 
 /** Return an entity's page: its fields, linking to the entities it names. */
 function entityPage(proj: Proj, kind: Kind, id: string): Node[] {
-  const back = el("p", {}, el("a", { href: `/app/hello/${kind}` }, kinds[kind]));
   const e = (proj[kind] as Entity[]).find((x) => x.id === id);
+  const crumbs = breadcrumb(proj, el("a", { href: `/app/hello/${kind}` }, kinds[kind]), e?.name ?? id);
   if (e === undefined) {
-    return [back, el("p", {}, `Not found: ${id}`)];
+    return [crumbs, el("p", {}, `Not found: ${id}`)];
   }
 
   const ref = (k: Kind, ids: string | string[] | undefined) => refs(proj, k, ids);
@@ -168,7 +182,7 @@ function entityPage(proj: Proj, kind: Kind, id: string): Node[] {
       break;
     }
   }
-  return [back, el("h1", {}, e.name), fields(rows)];
+  return [crumbs, el("h1", {}, e.name), fields(rows)];
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -180,11 +194,40 @@ function isKind(s: string): s is Kind {
   return Object.hasOwn(kinds, s);
 }
 
+/**
+ * Return the breadcrumb for a page below the project's: the project, then
+ * `crumbs` in order; the last is the page itself.
+ */
+function breadcrumb(proj: Proj, ...crumbs: (Node | string)[]): HTMLElement {
+  const items = [el("a", { href: "/app/hello" }, proj.name), ...crumbs];
+  return el("nav", { class: "breadcrumb", "aria-label": "Breadcrumb" },
+    el("ol", {}, ...items.map((item, i) =>
+      i === items.length - 1 ? el("li", { "aria-current": "page" }, item) : el("li", {}, item),
+    )),
+  );
+}
+
 /** Return a table of label and value rows. */
 function fields(rows: [string, Node | string][]): HTMLTableElement {
-  return el("table", {}, ...rows.map(([label, value]) =>
-    el("tr", {}, el("th", { style: "text-align: left; padding-right: 1em" }, label), el("td", {}, value)),
-  ));
+  return el("table", { class: "fields" }, el("tbody", {}, ...rows.map(([label, value]) =>
+    el("tr", {}, el("th", {}, label), el("td", {}, value)),
+  )));
+}
+
+/**
+ * Add a stylesheet to the page, and return once it has loaded, or failed:
+ * the pages still work without it.
+ */
+function loadCss(href: string): Promise<void> {
+  return new Promise((resolve) => {
+    const link = el("link", { rel: "stylesheet", href });
+    link.addEventListener("load", () => resolve());
+    link.addEventListener("error", () => {
+      console.error(`hello: could not load ${href}`);
+      resolve();
+    });
+    document.head.append(link);
+  });
 }
 
 /** Return a link to an entity's page, named by its name. */

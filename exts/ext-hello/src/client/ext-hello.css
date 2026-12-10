@@ -1,0 +1,70 @@
+/* Copyright (c) The Astra-OBI Authors */
+/* SPDX-License-Identifier: MIT */
+
+/*
+ * Hello ext styles. Every rule is inside @scope (.ext-hello): it matches only
+ * inside the element hello puts each page in, so these rules cannot touch the
+ * shell or another ext's pages, and short names like .list are safe to use.
+ * Colors come from Astra's design tokens (core/client/css/tokens.css), so
+ * light and dark both work.
+ */
+
+@scope (.ext-hello) {
+
+  h1 {
+    margin: 0 0 16px;
+    font-size: 24px;
+  }
+
+  /* breadcrumb: Gather / Zones / Zone A */
+
+  .breadcrumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+    color: var(--astra-color-fg-muted);
+  }
+
+  .breadcrumb li + li::before {
+    content: "/";
+    padding: 0 8px;
+  }
+
+  .breadcrumb a {
+    color: inherit;
+  }
+
+  .breadcrumb [aria-current="page"] {
+    color: var(--astra-color-fg);
+  }
+
+  /* tables: .fields is label and value rows; .list is a list with a header */
+
+  table {
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 8px 24px 8px 0;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--astra-color-border);
+  }
+
+  th {
+    font-weight: 500;
+    color: var(--astra-color-fg-muted);
+  }
+
+  .list {
+    min-width: 400px;
+  }
+
+  .list tbody tr:hover {
+    background: var(--astra-color-hover);
+  }
+}
