@@ -11,7 +11,7 @@ astra/
   astra.json     public settings: host, port, the exts to load
   .env           secrets (never committed)
   core/          Astra itself
-    astra/       the entry point: main.ts
+    astra/       the astra command: main.ts
     server/      the server: runs in Node
     client/      the browser UI
     shared/      types used by both server and client
@@ -42,9 +42,19 @@ there is no build step yet.
 
 ## Packages
 
-**astra** is the entry point. `main.ts` handles process concerns: it builds
-the `ServerContext`, creates the `Astrad` and starts it, stops it on a signal,
-and exits on a startup failure.
+**astra** is the `astra` command, and handles process concerns: arguments,
+prompts, signals, exit codes.
+
+```
+astra start            run the server
+astra user {action}    manage users (see users.md)
+astra help             show usage (also: astra alone)
+```
+
+`astra start` builds the `ServerContext`, creates the `Astrad` and starts it,
+stops it on a signal, and exits on a startup failure. From source, the npm
+scripts run it: `npm run dev` is `astra start`, and `npm run astra -- {args}`
+is any command.
 
 **server** is everything that runs in Node:
 
@@ -111,8 +121,8 @@ whose `app()` returns an `App` gets a tab in the shell.
 
 ## Startup
 
-1. `main.ts` reads the env, astra.json, and the secrets, builds the dx and
-   the `ServerContext`, and creates the `Astrad`.
+1. `astra start` reads the env, astra.json, and the secrets, builds the dx
+   and the `ServerContext`, and creates the `Astrad`.
 2. `Astrad.start()` opens the database and migrates it, loads the exts
    astra.json lists, calls each one's `onStart`, then serves HTTP.
 3. The index page carries an import map and the `ClientContext`. The client
