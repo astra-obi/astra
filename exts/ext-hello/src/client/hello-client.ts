@@ -5,10 +5,11 @@
 // Hello ext, client side: an app that browses the project, bare bones
 //
 //   (app home)               the project, with a link to each list, and
-//                            to the samples
+//                            to the error page samples
 //   {kind}                   a list: zones, spaces, assets, or sources
 //   {kind}/{id}              one entity, with links to the ones it names,
 //                            and its props (spaces and assets)
+//   samples                  the error page samples, a link to each
 //   samples/not-found        no such page: Astra's Not found page
 //   samples/server-error     a fetch the server fails: Astra's Error page
 //   samples/client-error     a page that throws: Astra's Error page
@@ -71,11 +72,11 @@ export default class HelloClient extends ExtClient {
     const url: Url = (...p) => this.appUrl(...p);
 
     // samples/{name}
-    if (first === "samples" && rest.length === 0) {
+    if (first === "samples" && id !== undefined && rest.length === 0) {
       return this.#sample(id);
     }
 
-    if (rest.length > 0 || (first !== undefined && !isKind(first))) {
+    if (rest.length > 0 || (first !== undefined && first !== "samples" && !isKind(first))) {
       return undefined;
     }
     const data = await this.#load();
@@ -83,6 +84,11 @@ export default class HelloClient extends ExtClient {
     // app home
     if (first === undefined) {
       return { title: "Hello", body: projPage(url, data.proj) };
+    }
+
+    // samples
+    if (first === "samples") {
+      return { title: "Error pages", body: samplesPage(url, data.proj) };
     }
 
     // {kind}
@@ -96,7 +102,7 @@ export default class HelloClient extends ExtClient {
   }
 
   /** Return sample page `name`, which shows one of Astra's error pages; undefined if there is no such sample. */
-  async #sample(name: string | undefined): Promise<Page | undefined> {
+  async #sample(name: string): Promise<Page | undefined> {
     switch (name) {
       // no such page: return undefined
       case "not-found":
@@ -131,14 +137,8 @@ export default class HelloClient extends ExtClient {
 // Pages
 //////////////////////////////////////////////////////////////////////////
 
-/** Return the project page: its details, a link to each list with its count, and the samples. */
+/** Return the project page: its details, a link to each list with its count, and to the samples. */
 function projPage(url: Url, proj: Proj): Node[] {
-  const samples: [string, string, string][] = [
-    ["Not found",              url("samples", "not-found"),    "a page that is not there"],
-    ["Not found, from server", "/hello-sample-not-found",       "a full page load of a URL with no route"],
-    ["Server error",           url("samples", "server-error"), "a fetch the server fails with a 500"],
-    ["Client error",           url("samples", "client-error"), "a page that throws in the browser"],
-  ];
   return [
     el("h1", {}, proj.name),
     fields([
@@ -150,10 +150,28 @@ function projPage(url: Url, proj: Proj): Node[] {
         label,
         el("a", { href: url(kind) }, `${proj[kind as Kind].length} ${label.toLowerCase()}`),
       ]),
+      ["Error pages", el("a", { href: url("samples") }, `${errorSamples(url).length} samples`)],
     ]),
-    el("h2", {}, "Samples"),
-    el("p", { class: "none" }, "How Astra shows a page that is not found, or fails."),
-    fields(samples.map(([label, href, what]): [string, Node] => [label, el("a", { href }, what)])),
+  ];
+}
+
+/** Return the samples page: a link to each error page sample. */
+function samplesPage(url: Url, proj: Proj): Node[] {
+  return [
+    breadcrumb(url, proj, "Error pages"),
+    el("h1", {}, "Error pages"),
+    el("p", { class: "none" }, "How a page that is not found, or fails, is shown."),
+    fields(errorSamples(url).map(([label, href, what]): [string, Node] => [label, el("a", { href }, what)])),
+  ];
+}
+
+/** Return the error page samples: each one's label, URL, and what it does. */
+function errorSamples(url: Url): [string, string, string][] {
+  return [
+    ["Not found",              url("samples", "not-found"),    "a page that is not there"],
+    ["Not found, from server", "/hello-sample-not-found",       "a full page load of a URL with no route"],
+    ["Server error",           url("samples", "server-error"), "a fetch the server fails with a 500"],
+    ["Client error",           url("samples", "client-error"), "a page that throws in the browser"],
   ];
 }
 
