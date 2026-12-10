@@ -63,6 +63,17 @@ export class Astrad {
     this.#store = store;
     log.props("db", { file: store.file, version: String(store.version) });
 
+    // a running Astra always has an admin (see spec/users.md)
+    if ((await store.users.countAdmins()) === 0) {
+      store.close();
+      this.#store = undefined;
+      throw new Error(
+        "no admin user; add the first admin with:\n" +
+          "  astra user add            (installed)\n" +
+          "  npm run astra user add    (from source)",
+      );
+    }
+
     // load exts
     const exts: Ext[] = [];
     for (const id of config.exts) {

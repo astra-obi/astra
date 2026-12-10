@@ -17,7 +17,8 @@ You need Node 24 or later and a Novant API key. From a clone of this repo:
 
 ```sh
 npm install
-cp .env.example .env    # then set NOVANT_API_KEY in .env
+cp .env.example .env      # then set NOVANT_API_KEY in .env
+npm run astra user add    # add the first admin
 npm run dev
 ```
 

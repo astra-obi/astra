@@ -113,12 +113,13 @@ header is not Astra's own.
 
 ## The first admin
 
-Astra never has a default user or password, and does not start until it has a
-user. With none, it stops and prints how to add the first admin:
+Astra never has a default user or password, and does not start until it has
+an admin. With none, it stops and prints how to add the first admin:
 
 ```
-astra: no users yet; add the first admin with:
-  astra user add
+astra: startup failed: no admin user; add the first admin with:
+  astra user add            (installed)
+  npm run astra user add    (from source)
 ```
 
 Since the last admin cannot be deleted, a running Astra always has an admin.

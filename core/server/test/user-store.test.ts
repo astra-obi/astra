@@ -130,9 +130,11 @@ describe("UserStore", () => {
     const { users } = store;
     await users.add({ username: "alice", name: "alice", password: PW, admin: true });
     await users.add({ username: "bob", name: "bob", password: PW });
+    assert.equal(await users.countAdmins(), 1);
     await refuses(users.delete("alice"), "last-admin");
     await refuses(users.update("alice", { admin: false }), "last-admin");
     await users.update("bob", { admin: true });
+    assert.equal(await users.countAdmins(), 2);
     await users.update("alice", { admin: false });
     await refuses(users.delete("bob"), "last-admin");
     await users.delete("alice");

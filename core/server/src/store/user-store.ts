@@ -52,6 +52,11 @@ export class UserStore {
     return userCount(this.#db);
   }
 
+  /** Return number of admins in this instance. */
+  async countAdmins(): Promise<number> {
+    return adminCount(this.#db);
+  }
+
   /** Return every user, sorted by username. */
   async list(): Promise<User[]> {
     const grants = new Map<number, Record<string, AccessLevel>>();
