@@ -4,10 +4,11 @@
 //
 // Astra root mod:
 //
-//   static   GET /static/{path}   Static assets; an ext's files under /static/ext/{id}
-//   pages    GET /{page}          HTML pages; each app's under /app/{id}
-//   data     GET /data/{name}     JSON data
-//   actions  POST /action/{name}  User actions
+//   static   GET /static/{path}     Static assets; an ext's files under /static/ext/{id}
+//   auth     GET|POST /auth/{name}  Signing in and out (see auth.ts)
+//   pages    GET /{page}            HTML pages; each app's under /app/{id}
+//   data     GET /data/{name}       JSON data
+//   actions  POST /action/{name}    User actions
 //
 //   each ext's routes: GET under /data/ext/{id}, POST under /action/ext/{id}
 //
@@ -16,6 +17,7 @@ import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Astrad } from "./astrad.ts";
+import type { Auth } from "./auth.ts";
 import type { Ext } from "./ext.ts";
 import { HttpMod } from "./http-mod.ts";
 import type { HttpRoute } from "./http-route.ts";
@@ -28,7 +30,7 @@ const clientBrandDir = join(clientJsDir, "..", "brand");
 
 /** The root mod httpd serves: Astra's routes. */
 export class RootMod extends HttpMod {
-  constructor(astrad: Astrad) {
+  constructor(astrad: Astrad, auth: Auth) {
     // the index page is built once: the exts do not change while Astra runs
     const html = indexHtml(astrad);
     super([
@@ -54,6 +56,9 @@ export class RootMod extends HttpMod {
 
       // actions
       // TODO FIXIT
+
+      // auth
+      ...auth.routes(),
 
       // exts
       ...astrad.exts.flatMap(extRoutes),

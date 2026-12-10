@@ -12,6 +12,7 @@
 // Process concerns (signals, exit codes) stay with the caller.
 //
 
+import { Auth } from "./auth.ts";
 import { Crond } from "./crond.ts";
 import type { Ext } from "./ext.ts";
 import { loadExt } from "./ext-load.ts";
@@ -100,7 +101,7 @@ export class Astrad {
     this.#crond = crond;
 
     // start httpd
-    this.#httpd = await serve({ host, port, mod: new RootMod(this) });
+    this.#httpd = await serve({ host, port, mod: new RootMod(this, new Auth(store)) });
     log.ok(`listening on http://${host}:${port}`);
   }
 
