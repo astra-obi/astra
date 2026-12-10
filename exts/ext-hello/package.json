@@ -3,13 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "An example Astra ext with app",
+  "description": "An example Astra ext: an app that browses the project",
   "exports": {
     "./ext.json": "./ext.json",
     "./*": "./src/*.ts"
   },
   "dependencies": {
     "@astra-obi/client": "0.0.0",
-    "@astra-obi/server": "0.0.0"
+    "@astra-obi/server": "0.0.0",
+    "@astra-obi/shared": "0.0.0"
   }
 }
