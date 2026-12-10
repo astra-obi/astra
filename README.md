@@ -13,7 +13,7 @@ and built to extend.
 
 ## Run it
 
-You need Node 24 or later and a Novant API key:
+You need Node 24 or later and a [Novant](https://novant.io) API key:
 
 ```sh
 git clone https://github.com/astra-obi/astra.git
