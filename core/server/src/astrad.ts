@@ -4,19 +4,22 @@
 //
 // Astrad server daemon:
 //
-//   start()  load the exts astra.json lists, start them, then serve the root
-//            mod over HTTP
-//   stop()   close the httpd, finishing the requests in flight, then stop
-//            the exts in reverse order
+//   start()  open the database, load the exts astra.json lists, start them,
+//            then serve the root mod over HTTP
+//   stop()   close the httpd, finishing the requests in flight, stop the
+//            exts in reverse order, then close the database
 //
 // Process concerns (signals, exit codes) stay with the caller.
 //
 
+import { join } from "node:path";
 import type { Ext } from "./ext.ts";
 import { loadExt } from "./ext-load.ts";
 import { type Httpd, serve } from "./httpd.ts";
+import { migrations } from "./migrations.ts";
 import { RootMod } from "./root-mod.ts";
 import type { ServerContext } from "./server-context.ts";
+import { SqlDb } from "./sql-db.ts";
 
 export class Astrad {
   /** What this daemon runs with: env, config, log, secrets, dx. */
@@ -28,6 +31,9 @@ export class Astrad {
   }
 
   #exts: Ext[] = [];
+
+  /** Local sqlite database for this daemon. */
+  #db: SqlDb | undefined;
 
   /** Httpd instance for this daemon. */
   #httpd: Httpd | undefined;
@@ -47,7 +53,17 @@ export class Astrad {
     }
     const { env, config, log } = this.cx;
     const { host, port } = config;
-    log.props("env", { version: this.cx.version, homeDir: env.homeDir, extDir: env.extDir });
+    log.props("env", {
+      version: this.cx.version,
+      homeDir: env.homeDir,
+      extDir: env.extDir,
+      varDir: env.varDir,
+    });
+
+    // open database
+    const dbFile = join(env.varDir, "astra.db");
+    this.#db = SqlDb.open(dbFile, migrations);
+    log.props("db", { file: dbFile, version: this.#db.version });
 
     // load exts
     const exts: Ext[] = [];
@@ -84,5 +100,9 @@ export class Astrad {
         this.cx.log.err(`ext ${ext.id}: onStop failed`, err);
       }
     }
+
+    // close database, last
+    this.#db?.close();
+    this.#db = undefined;
   }
 }

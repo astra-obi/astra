@@ -51,5 +51,6 @@ function initEnv(homeDir: string): Env {
   return {
     homeDir: home,
     extDir: join(home, "exts"),
+    varDir: join(home, "var"),
   };
 }

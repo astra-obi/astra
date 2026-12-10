@@ -2,38 +2,26 @@
 // SPDX-License-Identifier: MIT
 
 //
-// The Astra enviornment layout.
-//
-// Running from source (git repo):
-//
-//   astra-obi/         homeDir: the git repo
-//     astra.json
-//     .env
-//     core/            core packages: astra, server, client, shared
-//     dx/              dx-novant
-//     exts/            extDir
-//       ext-hello/
-//         ext.json
-//         src/
-//
-// For production systems that are installed:
+// The Astra environment layout:
 //
 //   my-site/           homeDir
-//     astra.json
-//     .env
-//     exts/            extDir: exts always installed into ext/ dir
+//     astra.json       public settings
+//     .env             secrets
+//     exts/            extDir: one ext-{id} folder per ext
 //       ext-hello/
 //         ext.json
 //         ...
-//       ext-acme/
-//         ext.json
-//         ...
+//     var/             var data
+//       astra.db
 //
 
 export interface Env {
   /** Path to the root of current installation.  */
   homeDir: string;
 
-  /** Path to extensions dir (must exist under `homeDir`) */
+  /** Path to extensions dir (`{homeDir}/exts`) */
   extDir: string;
+
+  /** Path to the var data dir (`{homeDir}/var`) */
+  varDir: string;
 }
