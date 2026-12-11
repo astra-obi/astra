@@ -41,7 +41,7 @@ afterEach(async () => {
  * from `u`; with `failing`, the dx fails every read.
  */
 async function modAs(u: User, failing = false): Promise<RootMod> {
-  const meta = { id: 7, name: "Test", city: "Richmond", tz: "America/New_York" };
+  const meta = { id: 7, name: "Test", city: "Richmond", tz: "America/New_York", currency: "USD" };
   const dx = {
     projMeta: async () => {
       if (failing) {
@@ -49,7 +49,7 @@ async function modAs(u: User, failing = false): Promise<RootMod> {
       }
       return meta;
     },
-    proj: async () => ({ ...meta, currency: "USD", zones: [], spaces: [], assets: [], sources: [] }),
+    proj: async () => ({ ...meta, zones: [], spaces: [], assets: [], sources: [] }),
     points: async (id: string) => [{ id: `${id}.1`, name: "Temp", type: "zone_air_temp_sensor", addr: "AI1", kind: "num", writable: false }],
     values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
   };

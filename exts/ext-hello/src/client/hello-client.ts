@@ -24,25 +24,21 @@
 // and nothing else.
 //
 
-import type { Point, PointVal } from "@astra-obi/shared/point";
-import type { Asset, Props, Proj, Source, Space, Zone } from "@astra-obi/shared/proj";
+import type { Asset, Entity, EntityList, Point, PointVal, Props, Source, Space, Zone } from "@astra-obi/shared/model";
+import type { Proj } from "@astra-obi/shared/proj";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { el } from "@astra-obi/client/dom";
 import { type App, ExtClient, type Page } from "@astra-obi/client/ext-client";
 import { fetchJson } from "@astra-obi/client/fetch-json";
 import { projDataUrl } from "@astra-obi/client/urls";
 
-/** The lists, by their path segment. */
-const kinds = {
+/** The lists' labels, by the Proj field each lists, which is also its path segment. */
+const kinds: Record<EntityList, string> = {
   zones:   "Zones",
   spaces:  "Spaces",
   assets:  "Assets",
   sources: "Sources",
-} as const;
-
-type Kind = keyof typeof kinds;
-
-type Entity = Zone | Space | Asset | Source;
+};
 
 /** What hello's pages show: the project, and the type defs to read it by. */
 interface Data {
@@ -160,7 +156,7 @@ function projPage(url: Url, proj: Proj): Node[] {
       ["Time zone", proj.tz],
       ...Object.entries(kinds).map(([kind, label]): [string, Node] => [
         label,
-        el("a", { href: url(kind) }, `${proj[kind as Kind].length} ${label.toLowerCase()}`),
+        el("a", { href: url(kind) }, `${proj[kind as EntityList].length} ${label.toLowerCase()}`),
       ]),
       ["Error pages", el("a", { href: url("samples") }, `${errorSamples(url).length} samples`)],
     ]),
@@ -188,7 +184,7 @@ function errorSamples(url: Url): [string, string, string][] {
 }
 
 /** Return a list page: every entity of `kind`, each linking to its page. */
-function listPage(url: Url, { proj, typeDefs }: Data, kind: Kind): Node[] {
+function listPage(url: Url, { proj, typeDefs }: Data, kind: EntityList): Node[] {
   const list: Entity[] = proj[kind];
   return [
     breadcrumb(url, proj, kinds[kind]),
@@ -209,10 +205,10 @@ function listPage(url: Url, { proj, typeDefs }: Data, kind: Kind): Node[] {
 }
 
 /** Return entity `e`'s page: its fields, linking to the entities it names; and its props, if it has any. */
-function entityPage(url: Url, { proj, typeDefs }: Data, kind: Kind, e: Entity): Node[] {
+function entityPage(url: Url, { proj, typeDefs }: Data, kind: EntityList, e: Entity): Node[] {
   const crumbs = breadcrumb(url, proj, el("a", { href: url(kind) }, kinds[kind]), e.name);
 
-  const ref = (k: Kind, ids: string | string[] | undefined) => refs(url, proj, k, ids);
+  const ref = (k: EntityList, ids: string | string[] | undefined) => refs(url, proj, k, ids);
   const rows: [string, Node | string][] = [
     ["Id",   el("span", { class: "id" }, e.id)],
     ["Type", typeName(typeDefs, kind, e.type)],
@@ -385,10 +381,13 @@ async function pointsSection(sourceId: string): Promise<Node[]> {
   return [el("h2", {}, "Points"), status, table];
 }
 
-/** Return a point's value for display: a number with its unit, a state's name, "on" or "off"; "-" if none. */
+/**
+ * Return a point's value for display: a number with its unit, a state's
+ * name, "on" or "off"; "fault" with its error code; "-" if none.
+ */
 function pointValue(p: Point, v: PointVal): string {
   if (v.status === "fault") {
-    return "fault";
+    return v.errCode ? `fault: ${v.errCode}` : "fault";
   }
   if (v.val === null || v.val === "na") {
     return "-";
@@ -421,7 +420,7 @@ function flash(cell: HTMLElement): void {
 //////////////////////////////////////////////////////////////////////////
 
 /** Return whether `s` names a list. */
-function isKind(s: string): s is Kind {
+function isKind(s: string): s is EntityList {
   return Object.hasOwn(kinds, s);
 }
 
@@ -450,8 +449,8 @@ function fields(rows: [string, Node | string][]): HTMLTableElement {
  * badge: "Variable Air Volume Unit  mech.vav". Sources have no type defs, so
  * just the badge.
  */
-function typeName(typeDefs: TypeDefs, kind: Kind, type: string): Node {
-  const types: Record<Kind, TypeDef[]> = {
+function typeName(typeDefs: TypeDefs, kind: EntityList, type: string): Node {
+  const types: Record<EntityList, TypeDef[]> = {
     zones:   typeDefs.zoneTypes,
     spaces:  typeDefs.spaceTypes,
     assets:  typeDefs.assetTypes,
@@ -463,12 +462,12 @@ function typeName(typeDefs: TypeDefs, kind: Kind, type: string): Node {
 }
 
 /** Return a link to an entity's page, named by its name. */
-function entityLink(url: Url, kind: Kind, e: Entity): HTMLAnchorElement {
+function entityLink(url: Url, kind: EntityList, e: Entity): HTMLAnchorElement {
   return el("a", { href: url(kind, e.id) }, e.name);
 }
 
 /** Return links to the entities of `kind` with these ids, comma-separated; "-" for none. */
-function refs(url: Url, proj: Proj, kind: Kind, ids: string | string[] | undefined): Node | string {
+function refs(url: Url, proj: Proj, kind: EntityList, ids: string | string[] | undefined): Node | string {
   const list = ids === undefined ? [] : typeof ids === "string" ? [ids] : ids;
   if (list.length === 0) {
     return "-";

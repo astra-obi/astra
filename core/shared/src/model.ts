@@ -1,0 +1,24 @@
+// Copyright (c) The Astra-OBI Authors
+// SPDX-License-Identifier: MIT
+
+//
+// Astra model: Novant's model of a building, one type per file
+// in model/, re-exported here so code imports them all from one
+// place:
+//
+//   import type { Asset, Zone } from "@astra-obi/shared/model";
+//
+// Always `import type`: the server strips type imports from what
+// it sends the browser, so the browser never loads this file.
+// Files inside model/ import each other directly, never through
+// here, so no import cycles.
+//
+
+export type { Asset } from "./model/asset.ts";
+export type { Entity, EntityList } from "./model/entity.ts";
+export type { EnumState, Point } from "./model/point.ts";
+export type { PointVal } from "./model/point-val.ts";
+export type { Props } from "./model/props.ts";
+export type { Source } from "./model/source.ts";
+export type { Space } from "./model/space.ts";
+export type { Zone } from "./model/zone.ts";

@@ -5,18 +5,12 @@
 // Data infrastructure layer
 //
 
-import type { Point, PointVal } from "@astra-obi/shared/point";
-import type { Asset, Proj, Source, Space, Zone } from "@astra-obi/shared/proj";
+import type { Asset, Point, PointVal, Source, Space, Zone } from "@astra-obi/shared/model";
+import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 
 /** A project's metadata: the part of Proj from /v1/project. */
-export type ProjMeta = Pick<Proj, "id" | "name" | "area" | "city" | "tz">;
-
-/** A project's assets, and the currency of their "currency" props. */
-export interface AssetList {
-  currency: string;
-  assets: Asset[];
-}
+export type ProjMeta = Pick<Proj, "id" | "name" | "area" | "city" | "tz" | "currency">;
 
 /**
  * Base class for a dx. Each dx (dx-novant, ...) implements the reads from its
@@ -33,8 +27,8 @@ export abstract class Dx {
   /** Return the project's spaces. */
   abstract spaces(): Promise<Space[]>;
 
-  /** Return the project's assets, with the currency of their props. */
-  abstract assets(): Promise<AssetList>;
+  /** Return the project's assets. */
+  abstract assets(): Promise<Asset[]>;
 
   /** Return the project's sources. */
   abstract sources(): Promise<Source[]>;
@@ -50,13 +44,13 @@ export abstract class Dx {
 
   /** Return the project, as Astra models it, read from this dx. */
   async proj(): Promise<Proj> {
-    const [meta, zones, spaces, assetList, sources] = await Promise.all([
+    const [meta, zones, spaces, assets, sources] = await Promise.all([
       this.projMeta(),
       this.zones(),
       this.spaces(),
       this.assets(),
       this.sources(),
     ]);
-    return { ...meta, currency: assetList.currency, zones, spaces, assets: assetList.assets, sources,  };
+    return { ...meta, zones, spaces, assets, sources };
   }
 }

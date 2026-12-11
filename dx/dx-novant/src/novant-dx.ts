@@ -5,12 +5,11 @@
 // Astra dx for Novant, on @novant/sdk
 //
 
-import { type AssetList, Dx, type ProjMeta } from "@astra-obi/server/dx";
+import { Dx, type ProjMeta } from "@astra-obi/server/dx";
 import type { Secrets } from "@astra-obi/server/secrets";
-import type { Point, PointVal } from "@astra-obi/shared/point";
-import type { Props, Source, Space, Zone } from "@astra-obi/shared/proj";
+import type { Asset, Point, PointVal, Props, Source, Space, Zone } from "@astra-obi/shared/model";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
-import { NovantClient, type TypedefList } from "@novant/sdk";
+import { NovantClient, type Project, type TypedefList } from "@novant/sdk";
 
 export interface NovantDxOptions {
   secrets: Secrets;
@@ -25,13 +24,15 @@ export class NovantDx extends Dx {
   }
 
   async projMeta(): Promise<ProjMeta> {
-    const p = await this.#client.project();
+    // TODO: drop the cast once @novant/sdk types currency
+    const p = await this.#client.project() as Project & { currency: string };
     return {
       id: p.proj_id,
       name: p.proj_name,
       area: p.area ?? undefined,   // null when unset, though the SDK types it number
       city: p.city,
-      tz: p.tz
+      tz: p.tz,
+      currency: p.currency,
     };
   }
 
@@ -61,21 +62,18 @@ export class NovantDx extends Dx {
     }));
   }
 
-  async assets(): Promise<AssetList> {
+  async assets(): Promise<Asset[]> {
     const res = await this.#client.assets();
-    return {
-      currency: res.currency,
-      assets: res.assets.map((a) => ({
-        id: a.id,
-        name: a.name,
-        type: a.type,
-        parentSpaceId: a.parent_space_id,
-        parentZoneIds: a.parent_zone_ids ?? [],
-        fedByAssetIds: a.fed_by_asset_ids ?? [],
-        sourceIds: a.source_ids ?? [],
-        props: props(a.props),
-      })),
-    };
+    return res.assets.map((a) => ({
+      id: a.id,
+      name: a.name,
+      type: a.type,
+      parentSpaceId: a.parent_space_id,
+      parentZoneIds: a.parent_zone_ids ?? [],
+      fedByAssetIds: a.fed_by_asset_ids ?? [],
+      sourceIds: a.source_ids ?? [],
+      props: props(a.props),
+    }));
   }
 
   async sources(): Promise<Source[]> {
@@ -86,6 +84,7 @@ export class NovantDx extends Dx {
       type: s.type,
       addr: s.addr,
       enabled: s.enabled,
+      bound: s.bound,
       parentAssetId: s.parent_asset_id,
     }));
   }
@@ -107,7 +106,12 @@ export class NovantDx extends Dx {
 
   async values(sourceId: string): Promise<PointVal[]> {
     const res = await this.#client.values({ source_id: sourceId });
-    return res.values.map((v) => ({ id: v.id, val: v.val, status: v.status }));
+    return res.values.map((v) => ({
+      id: v.id,
+      val: v.val,
+      status: v.status,
+      errCode: v.err_code,
+    }));
   }
 
   async typeDefs(): Promise<TypeDefs> {
