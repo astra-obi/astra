@@ -7,6 +7,7 @@
 
 import { type AssetList, Dx, type ProjMeta } from "@astra-obi/server/dx";
 import type { Secrets } from "@astra-obi/server/secrets";
+import type { Point, PointVal } from "@astra-obi/shared/point";
 import type { Props, Source, Space, Zone } from "@astra-obi/shared/proj";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { NovantClient, type TypedefList } from "@novant/sdk";
@@ -87,6 +88,26 @@ export class NovantDx extends Dx {
       enabled: s.enabled,
       parentAssetId: s.parent_asset_id,
     }));
+  }
+
+  async points(sourceId: string): Promise<Point[]> {
+    const res = await this.#client.points({ source_id: sourceId });
+    return res.points.map((p) => ({
+      id: p.id,
+      name: p.name,
+      type: p.type,
+      addr: p.addr,
+      kind: p.kind,
+      unit: p.unit,
+      enumStates: p.enum_states?.map((e) => ({ val: e.val, name: e.name })),
+      desc: p.desc,
+      writable: p.writable,
+    }));
+  }
+
+  async values(sourceId: string): Promise<PointVal[]> {
+    const res = await this.#client.values({ source_id: sourceId });
+    return res.values.map((v) => ({ id: v.id, val: v.val, status: v.status }));
   }
 
   async typeDefs(): Promise<TypeDefs> {

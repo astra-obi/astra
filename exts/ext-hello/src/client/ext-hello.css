@@ -12,12 +12,18 @@
 
 @scope (.ext-hello) {
 
-  /* hello's own colors: custom properties set here apply only inside hello */
+  /*
+   * Hello ext vars. While these vars are scoped to .ext-hello, we
+   * still use the --{id}- prefix to keep code readable and avoid
+   * shadowing Astra's --astra-* tokens.
+   */
 
   :scope {
     --hello-link: light-dark(#2558d9, #7fa6ff);
     --hello-surface: light-dark(#f7f8fa, #161a21);
     --hello-badge-bg: light-dark(#eef1f6, #222833);
+    --hello-live: light-dark(#16a34a, #22c55e);
+    --hello-fault: light-dark(#dc2626, #f87171);
     --hello-radius: 8px;
 
     max-width: 960px;
@@ -159,5 +165,55 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;
     color: var(--astra-color-fg-muted);
+  }
+
+  /* live points: a status line with a dot, green while values update; each
+     value cell flashes when its value changes */
+
+  .live {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: -4px 0 12px;
+    font-size: 13px;
+    color: var(--astra-color-fg-muted);
+  }
+
+  .live .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--hello-live);
+  }
+
+  .live.stale .dot {
+    background: var(--astra-color-fg-muted);
+  }
+
+  .desc {
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--astra-color-fg-muted);
+  }
+
+  .val {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .val.fault {
+    color: var(--hello-fault);
+  }
+
+  .val.changed {
+    animation: hello-changed 1.5s ease-out;
+  }
+}
+
+/* outside @scope, as keyframes are global: prefixed hello- for that */
+@keyframes hello-changed {
+  from {
+    background: var(--astra-color-selected);
   }
 }

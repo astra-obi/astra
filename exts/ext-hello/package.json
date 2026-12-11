@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "An example Astra ext: an app that browses the project",
+  "description": "Sample example Astra ext and app",
   "exports": {
     "./ext.json": "./ext.json",
     "./*": "./src/*.ts"

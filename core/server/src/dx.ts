@@ -5,6 +5,7 @@
 // Data infrastructure layer
 //
 
+import type { Point, PointVal } from "@astra-obi/shared/point";
 import type { Asset, Proj, Source, Space, Zone } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 
@@ -37,6 +38,12 @@ export abstract class Dx {
 
   /** Return the project's sources. */
   abstract sources(): Promise<Source[]>;
+
+  /** Return the points of source `sourceId`. */
+  abstract points(sourceId: string): Promise<Point[]>;
+
+  /** Return the current values of the points of source `sourceId`. */
+  abstract values(sourceId: string): Promise<PointVal[]>;
 
   /** Return the entity types and props: the same for every project. */
   abstract typeDefs(): Promise<TypeDefs>;

@@ -8,7 +8,8 @@
 //                            to the error page samples
 //   {kind}                   a list: zones, spaces, assets, or sources
 //   {kind}/{id}              one entity, with links to the ones it names,
-//                            and its props (spaces and assets)
+//                            and its props (spaces and assets); a source's
+//                            points, with their values, live
 //   samples                  the error page samples, a link to each
 //   samples/not-found        no such page: Astra's Not found page
 //   samples/server-error     a fetch the server fails: Astra's Error page
@@ -23,6 +24,7 @@
 // and nothing else.
 //
 
+import type { Point, PointVal } from "@astra-obi/shared/point";
 import type { Asset, Props, Proj, Source, Space, Zone } from "@astra-obi/shared/proj";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { el } from "@astra-obi/client/dom";
@@ -50,6 +52,9 @@ interface Data {
 
 /** Return the URL of hello's page at `path`. */
 type Url = (...path: string[]) => string;
+
+/** How often a source's page reads its points' values again, in ms. */
+const LIVE_INTERVAL = 10_000;
 
 export default class HelloClient extends ExtClient {
   /** The data, loaded on first use; cleared on a failure so the next page tries again. */
@@ -98,7 +103,14 @@ export default class HelloClient extends ExtClient {
 
     // {kind}/{id}
     const e = (data.proj[first] as Entity[]).find((x) => x.id === id);
-    return e === undefined ? undefined : { title: e.name, body: entityPage(url, data, first, e) };
+    if (e === undefined) {
+      return undefined;
+    }
+    const body = entityPage(url, data, first, e);
+    if (first === "sources") {
+      body.push(...await pointsSection(e.id));
+    }
+    return { title: e.name, body };
   }
 
   /** Return sample page `name`, which shows one of Astra's error pages; undefined if there is no such sample. */
@@ -300,6 +312,108 @@ function duration(iso: string): string {
     return n === 0 ? [] : [`${n} ${unit}${n === 1 ? "" : "s"}`];
   });
   return parts.length === 0 ? iso : parts.join(", ");
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Live points
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return a source's Points section: a table of its points, with their
+ * values, read again every LIVE_INTERVAL while the table is on the page.
+ */
+async function pointsSection(sourceId: string): Promise<Node[]> {
+  const query = `?source_id=${encodeURIComponent(sourceId)}`;
+  const readValues = () => fetchJson<PointVal[]>(projDataUrl("values") + query);
+  const [points, values] = await Promise.all([fetchJson<Point[]>(projDataUrl("points") + query), readValues()]);
+  if (points.length === 0) {
+    return [el("h2", {}, "Points"), el("p", { class: "none" }, "None")];
+  }
+
+  // a value cell per point, by id, for the updates to fill in
+  const cells = new Map(points.map((p) => [p.id, el("td", { class: "val" })]));
+  const status = el("p", { class: "live" });
+  const show = (vals: PointVal[]) => {
+    for (const v of vals) {
+      const p = points.find((x) => x.id === v.id);
+      const cell = cells.get(v.id);
+      if (p === undefined || cell === undefined) {
+        continue;
+      }
+      const text = pointValue(p, v);
+      if (cell.textContent !== text) {
+        cell.textContent = text;
+        cell.classList.toggle("fault", v.status === "fault");
+        flash(cell);
+      }
+    }
+    status.replaceChildren(el("span", { class: "dot" }), `Live, updated ${new Date().toLocaleTimeString()}`);
+    status.classList.remove("stale");
+  };
+  show(values);
+
+  const table = el("table", { class: "list" },
+    el("thead", {}, el("tr", {},
+      el("th", {}, "Name"), el("th", {}, "Value"), el("th", {}, "Type"), el("th", {}, "Id"),
+    )),
+    el("tbody", {}, ...points.map((p) =>
+      el("tr", {},
+        el("td", {}, p.name, p.desc ? el("div", { class: "desc" }, p.desc) : undefined),
+        cells.get(p.id) ?? el("td"),
+        el("td", {}, el("span", { class: "type" }, p.type)),
+        el("td", {}, el("span", { class: "id" }, p.id)),
+      ),
+    )),
+  );
+
+  // read again until the page is left: once the table is off the page, stop
+  const timer = setInterval(() => {
+    if (!table.isConnected) {
+      clearInterval(timer);
+      return;
+    }
+    readValues().then(
+      (vals) => table.isConnected && show(vals),
+      (err) => {
+        console.error("hello: could not read values", err);
+        status.replaceChildren(el("span", { class: "dot" }), "Not updating: could not read values; trying again");
+        status.classList.add("stale");
+      },
+    );
+  }, LIVE_INTERVAL);
+
+  return [el("h2", {}, "Points"), status, table];
+}
+
+/** Return a point's value for display: a number with its unit, a state's name, "on" or "off"; "-" if none. */
+function pointValue(p: Point, v: PointVal): string {
+  if (v.status === "fault") {
+    return "fault";
+  }
+  if (v.val === null || v.val === "na") {
+    return "-";
+  }
+  const state = p.enumStates?.find((s) => s.val === v.val);
+  if (state !== undefined) {
+    return state.name;
+  }
+  switch (p.kind) {
+    case "bool":
+      return v.val === 0 ? "off" : "on";
+    case "enum":
+      return String(v.val);
+    default: {
+      const n = v.val.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      return p.unit === undefined || p.unit === "" ? n : `${n} ${p.unit}`;
+    }
+  }
+}
+
+/** Flash `cell`'s background, to show its value just changed. */
+function flash(cell: HTMLElement): void {
+  cell.classList.remove("changed");
+  void cell.offsetWidth;   // restart the animation
+  cell.classList.add("changed");
 }
 
 //////////////////////////////////////////////////////////////////////////

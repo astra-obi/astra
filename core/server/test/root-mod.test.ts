@@ -50,6 +50,8 @@ async function modAs(u: User, failing = false): Promise<RootMod> {
       return meta;
     },
     proj: async () => ({ ...meta, currency: "USD", zones: [], spaces: [], assets: [], sources: [] }),
+    points: async (id: string) => [{ id: `${id}.1`, name: "Temp", type: "zone_air_temp_sensor", addr: "AI1", kind: "num", writable: false }],
+    values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
   };
   const cx = { version: "0.0.0", dx } as unknown as ServerContext;
   const ext = await loadExt(extDir, "demo", cx);
@@ -178,5 +180,21 @@ describe("RootMod error pages", () => {
 
   test("a fetch the server fails still throws, for httpd to answer 500", async () => {
     await assert.rejects(get(await modAs(user(), true), "/data/proj/7", "application/json"), /dx down/);
+  });
+});
+
+describe("RootMod points and values", () => {
+  test("a source's points and values, by source_id", async () => {
+    const mod = await modAs(user());
+    const points = await (await get(mod, "/data/proj/7/points?source_id=s.1")).json();
+    assert.equal(points[0].id, "s.1.1");
+    const values = await (await get(mod, "/data/proj/7/values?source_id=s.1")).json();
+    assert.deepEqual(values, [{ id: "s.1.1", val: 72.5, status: "ok" }]);
+  });
+
+  test("without source_id is a 400; another project a 404", async () => {
+    const mod = await modAs(user());
+    assert.equal((await get(mod, "/data/proj/7/values")).status, 400);
+    assert.equal((await get(mod, "/data/proj/8/values?source_id=s.1")).status, 404);
   });
 });

@@ -9,6 +9,10 @@
 //   home     GET /                         Redirects to the project's pages
 //   pages    GET /proj/{proj}/...          HTML pages; each app's under /proj/{proj}/app/{id}
 //   data     GET /data/proj/{proj}         The project, as JSON
+//            GET /data/proj/{proj}/points?source_id={id}
+//                                          A source's points
+//            GET /data/proj/{proj}/values?source_id={id}
+//                                          Their current values
 //            GET /data/type-defs           The type defs, the same for every project
 //
 //   each ext's routes: GET under /data/proj/{proj}/ext/{id}, POST under
@@ -93,8 +97,10 @@ export class RootMod extends HttpMod {
         }))),
 
       // data
-      { method: "GET", path: "/data/proj/{proj}", access: "read", handler: inProj(async () => Response.json(await astrad.cx.dx.proj())) },
-      { method: "GET", path: "/data/type-defs",   access: "read", handler: async () => Response.json(await astrad.cx.dx.typeDefs()) },
+      { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async () => Response.json(await astrad.cx.dx.proj())) },
+      { method: "GET", path: "/data/proj/{proj}/points", access: "read", handler: inProj(bySource((id) => astrad.cx.dx.points(id))) },
+      { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(bySource((id) => astrad.cx.dx.values(id))) },
+      { method: "GET", path: "/data/type-defs",          access: "read", handler: async () => Response.json(await astrad.cx.dx.typeDefs()) },
 
       // actions
       // TODO FIXIT
@@ -148,6 +154,20 @@ function extRoutes(ext: Ext): HttpRoute[] {
     const base = route.method === "GET" ? "data" : "action";
     return { ...route, app: ext.id, path: `/${base}/proj/{proj}/ext/${ext.id}${route.path}` };
   });
+}
+
+/**
+ * Return a handler answering with what `read` returns, as JSON, for the
+ * source named by the request's `source_id` query param; 400 without one.
+ */
+function bySource(read: (sourceId: string) => Promise<unknown>): HttpRouteHandler {
+  return async (req) => {
+    const id = new URL(req.url).searchParams.get("source_id");
+    if (id === null || id === "") {
+      return new Response("source_id required", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
+    }
+    return Response.json(await read(id));
+  };
 }
 
 /**
