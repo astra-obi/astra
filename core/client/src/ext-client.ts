@@ -9,6 +9,7 @@
 // constructs it in the browser, before any of the ext's code runs.
 //
 
+import type { AppRoute } from "./app-route.ts";
 import type { ExtInfo } from "./ext-info.ts";
 import { appUrl, projActionUrl, projDataUrl } from "./urls.ts";
 
@@ -32,8 +33,9 @@ export class ExtClient {
   }
 
   /**
-   * Return the URL of this ext's app page at `path`, in the current project:
-   * appUrl("zones", "z.1") for the page App.page gets ["zones", "z.1"].
+   * Return the URL of this ext's app page at `path`, in the
+   * current project: appUrl("zones", "z.1") for the page of the
+   * route "/zones/{id}", with id "z.1". Each segment is encoded.
    */
   appUrl(...path: string[]): string {
     return appUrl(this.ext.id, ...path);
@@ -56,23 +58,24 @@ export class ExtClient {
   }
 }
 
-/** An ext's app: its pages, under /proj/{id}/app/{ext id}, and a tab in the shell. */
+/**
+ * An ext's app: a tab in the shell, and its pages, under
+ * /proj/{proj}/app/{ext id}.
+ */
 export interface App {
   /** The app's name, on its tab in the shell. */
   readonly label: string;
 
   /**
-   * Return the page at `path`: the URL after /proj/{id}/app/{ext id}, split
-   * on "/" ([] for the app's home page); or undefined if there is no such
-   * page, and Astra shows its Not found page. May return a Promise, for a
-   * page that loads data first: Astra shows "Loading..." until it settles.
-   * Throw, or reject, if the page fails: Astra shows its Error page, or Not
-   * found for an HttpError 404 (see fetch-json.ts).
+   * The app's routes. The router matches the URL after
+   * /proj/{proj}/app/{ext id} against each one's path, in order,
+   * and shows the page of the first that matches; if none does,
+   * Astra shows its Not found page.
    */
-  page(path: string[]): Page | undefined | Promise<Page | undefined>;
+  readonly routes: readonly AppRoute[];
 }
 
-/** A page of an app. */
+/** A page: its title and content. */
 export interface Page {
   /** The page's title, for the browser tab. */
   readonly title: string;

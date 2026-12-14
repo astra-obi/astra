@@ -60,7 +60,8 @@ nor per part of an app.
 
 ## Routes
 
-Every route says what it needs, in its required `access` field:
+Every route says what it needs, in its required `access` field (for routes'
+paths, and how pages are routed, see [routes.md](routes.md)):
 
 ```ts
 { method: "GET",  path: "/",       access: "public",  handler: indexPage }

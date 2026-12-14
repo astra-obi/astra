@@ -69,8 +69,9 @@ any command, such as `npm run astra user add`.
 - `SqlDb`, the stores: Astra's database (see [db.md](db.md)). Private to the
   server: `Astrad` holds it, and it is never on `cx`.
 - `httpd`, `HttpMod`, `HttpRoute`: the HTTP layer. A mod services requests,
-  by default by routing them to `{method, path, handler}` routes.
-- `RootMod`: Astra's routes (see URLs below).
+  by default by routing them to `{method, path, access, handler}` routes
+  (see [routes.md](routes.md)).
+- `RootMod`: Astra's routes (see [routes.md](routes.md)).
 - `Ext`, `ExtServer`, `loadExt`: exts on the server (see Exts below).
 - `Dx`: the base class for a data infrastructure layer.
 - `Log`, `Secrets`: terminal output and secret lookup.
@@ -84,8 +85,10 @@ any command, such as `npm run astra user add`.
   read (`ExtInfo`).
 - `Shell`: the frame around every page: header, app tabs, account menu,
   content.
-- `Router`: shows the page for the URL, and follows links without a reload.
-- `ExtClient`, `App`, `Page`: exts in the browser (see Exts below).
+- `Router`: shows the page for the URL, matched against the app's routes,
+  and follows links without a reload (see [routes.md](routes.md)).
+- `ExtClient`, `App`, `AppRoute`, `Page`: exts in the browser (see Exts
+  below).
 - `el()`: the DOM helper.
 
 A client type named `XxxInfo` is the client's view of the server's `Xxx`:
@@ -128,41 +131,26 @@ An ext is a folder, `{extDir}/ext-{id}`, holding:
 astra.json lists the exts to load, by id, in order. At startup `Astrad` loads
 each one into an `Ext` and constructs its `ExtServer`. In the browser, boot
 imports each client module and constructs its `ExtClient`; an `ExtClient`
-whose `app()` returns an `App` gets a tab in the shell.
+whose `app()` returns an `App` gets a tab in the shell; its pages are the
+`App`'s routes (see [routes.md](routes.md)).
 
 ## URLs
 
-| URL                                     | What                                                       |
-|-----------------------------------------|------------------------------------------------------------|
-| `GET /`                                 | redirects to the project's pages, `/proj/{proj}`           |
-| `GET /proj/{proj}`                      | the index page; the client goes to the first app           |
-| `GET /proj/{proj}/app/{id}/...`         | an app's pages (the index page; the client shows the page) |
-| `GET /static/...`                       | static files: client JS and CSS, brand, each ext's client  |
-| `GET /data/proj/{proj}`                 | the project, as JSON                                       |
-| `GET /data/type-defs`                   | the type defs, the same for every project                  |
-| `GET /auth/signin`                      | the sign-in page; pages redirect to it when signed out     |
-| `POST /auth/...`                        | signing in and out (see users.md)                          |
-| `GET /data/proj/{proj}/ext/{id}/...`    | an ext's data routes                                       |
-| `POST /action/proj/{proj}/ext/{id}/...` | an ext's action routes                                     |
-
-Every URL for a project's pages or data carries its id, `{proj}`, so the
-root stays Astra's own: today an instance serves one project, and a `{proj}`
-that is not its id is a 404. Exts never handle the id: `ExtClient`'s
-`appUrl`, `dataUrl`, and `actionUrl` build their URLs in the current
-project, the one in the page's URL.
+Astra's URLs, and how the server and the browser route them, are in
+[routes.md](routes.md).
 
 ## Error pages
 
 Astra has two error pages, and every failure shows one of them, so no ext
 invents its own:
 
-| Page      | Shown when                                                                |
-|-----------|---------------------------------------------------------------------------|
-| Not found | no such app or page; an app's `page()` returns undefined; a fetch is 404  |
-| Error     | a fetch fails with another status (5xx); a page throws in the browser     |
+| Page      | Shown when                                                                    |
+|-----------|-------------------------------------------------------------------------------|
+| Not found | no such app or page; an app route's handler returns undefined; a fetch is 404 |
+| Error     | a fetch fails with another status (5xx); a page throws in the browser         |
 
-The client shows them for pages it routes (`error-page.ts`). An app's
-`page()` may return a Promise: the router shows "Loading..." until it
+The client shows them for pages it routes (`error-page.ts`). An app route's
+handler may return a Promise: the router shows "Loading..." until it
 settles, then the page, or the error page for its rejection. `fetchJson`
 throws an `HttpError` carrying the status, so the Error page can say whether
 the server or the browser failed; its Details show the error's message.

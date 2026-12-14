@@ -16,7 +16,8 @@
 //   samples/client-error     a page that throws: Astra's Error page
 //
 // Each is under the app's URL, /proj/{proj}/app/hello; ExtClient.appUrl
-// builds the links.
+// builds the links. They are the routes app() returns: a path, and the
+// handler that makes its page, matched in order (see spec/routes.md).
 //
 // Its styles are in ext-hello.css, next to this file, named in ext.json's
 // client_css. Astra shows each page inside <div class="ext-hello">, and every
@@ -28,6 +29,7 @@ import type { Asset, Entity, EntityList, Point, PointVal, Props, Source, Space, 
 import type { Proj } from "@astra-obi/shared/proj";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { el } from "@astra-obi/client/dom";
+import type { AppRoute } from "@astra-obi/client/app-route";
 import { type App, ExtClient, type Page } from "@astra-obi/client/ext-client";
 import { fetchJson } from "@astra-obi/client/fetch-json";
 import { projDataUrl } from "@astra-obi/client/urls";
@@ -39,6 +41,9 @@ const kinds: Record<EntityList, string> = {
   assets:  "Assets",
   sources: "Sources",
 };
+
+/** The lists, in order. */
+const lists = Object.keys(kinds) as EntityList[];
 
 /** What hello's pages show: the project, and the type defs to read it by. */
 interface Data {
@@ -56,78 +61,73 @@ export default class HelloClient extends ExtClient {
   /** The data, loaded on first use; cleared on a failure so the next page tries again. */
   #data: Promise<Data> | undefined;
 
+  /** The URLs of hello's pages, for the pages to link to. */
+  readonly #url: Url = (...path) => this.appUrl(...path);
+
   app(): App {
     return {
       label: "Hello",
-      page: (path) => this.#page(path),
+      routes: [
+        { path: "/", handler: () => this.#home() },
+
+        // a page per list, and per entity in it: /zones, /zones/{id}, ...
+        ...lists.flatMap((kind): AppRoute[] => [
+          { path: `/${kind}`,      handler: () => this.#list(kind) },
+          { path: `/${kind}/{id}`, handler: (a) => this.#entity(kind, a.id) },
+        ]),
+
+        // error page samples: each shows one of Astra's error pages
+        { path: "/samples",              handler: () => this.#samples() },
+        { path: "/samples/not-found",    handler: () => undefined },
+        { path: "/samples/server-error", handler: () => this.#serverError() },
+        { path: "/samples/client-error", handler: () => { throw new Error("hello: a sample client error"); } },
+      ],
     };
   }
 
-  /**
-   * Return the page at `path`, once the data has loaded; or undefined if
-   * there is none. Astra shows "Loading..." meanwhile, and its Error page if
-   * this rejects.
-   */
-  async #page(path: string[]): Promise<Page | undefined> {
-    const [first, id, ...rest] = path;
-    const url: Url = (...p) => this.appUrl(...p);
+  /** Return the app's home page: the project. */
+  async #home(): Promise<Page> {
+    const { proj } = await this.#load();
+    return { title: "Hello", body: projPage(this.#url, proj) };
+  }
 
-    // samples/{name}
-    if (first === "samples" && id !== undefined && rest.length === 0) {
-      return this.#sample(id);
-    }
+  /** Return the samples page: a link to each error page sample. */
+  async #samples(): Promise<Page> {
+    const { proj } = await this.#load();
+    return { title: "Error pages", body: samplesPage(this.#url, proj) };
+  }
 
-    if (rest.length > 0 || (first !== undefined && first !== "samples" && !isKind(first))) {
-      return undefined;
-    }
+  /** Return the list page of `kind`. */
+  async #list(kind: EntityList): Promise<Page> {
     const data = await this.#load();
+    return { title: kinds[kind], body: listPage(this.#url, data, kind) };
+  }
 
-    // app home
-    if (first === undefined) {
-      return { title: "Hello", body: projPage(url, data.proj) };
-    }
-
-    // samples
-    if (first === "samples") {
-      return { title: "Error pages", body: samplesPage(url, data.proj) };
-    }
-
-    // {kind}
-    if (id === undefined) {
-      return { title: kinds[first], body: listPage(url, data, first) };
-    }
-
-    // {kind}/{id}
-    const e = (data.proj[first] as Entity[]).find((x) => x.id === id);
+  /**
+   * Return the page of entity `id`, of `kind`; undefined if there
+   * is none. A source's page shows its points too.
+   */
+  async #entity(kind: EntityList, id: string): Promise<Page | undefined> {
+    const data = await this.#load();
+    const e = (data.proj[kind] as Entity[]).find((x) => x.id === id);
     if (e === undefined) {
       return undefined;
     }
-    const body = entityPage(url, data, first, e);
-    if (first === "sources") {
+    const body = entityPage(this.#url, data, kind, e);
+    if (kind === "sources") {
       body.push(...await pointsSection(e.id));
     }
     return { title: e.name, body };
   }
 
-  /** Return sample page `name`, which shows one of Astra's error pages; undefined if there is no such sample. */
-  async #sample(name: string): Promise<Page | undefined> {
-    switch (name) {
-      // no such page: return undefined
-      case "not-found":
-        return undefined;
-
-      // the server fails: its 500 rejects fetchJson with an HttpError
-      case "server-error":
-        await fetchJson(this.dataUrl("/fail"));
-        return undefined;
-
-      // the page fails in the browser
-      case "client-error":
-        throw new Error("hello: a sample client error");
-
-      default:
-        return undefined;
-    }
+  /**
+   * Return no page: the server fails the fetch with a 500, so
+   * fetchJson rejects with an HttpError, and Astra shows its
+   * Error page.
+   */
+  async #serverError(): Promise<undefined> {
+    await fetchJson(this.dataUrl("/fail"));
+    return undefined;
   }
 
   /** Return the data, reading it from the server the first time. */
@@ -418,11 +418,6 @@ function flash(cell: HTMLElement): void {
 //////////////////////////////////////////////////////////////////////////
 // Helpers
 //////////////////////////////////////////////////////////////////////////
-
-/** Return whether `s` names a list. */
-function isKind(s: string): s is EntityList {
-  return Object.hasOwn(kinds, s);
-}
 
 /**
  * Return the breadcrumb for a page below the project's: the project, then
