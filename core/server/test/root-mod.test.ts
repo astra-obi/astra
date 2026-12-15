@@ -50,7 +50,6 @@ async function modAs(u: User, failing = false): Promise<RootMod> {
       return meta;
     },
     proj: async () => ({ ...meta, zones: [], spaces: [], assets: [], sources: [], sourceMaps: [] }),
-    points: async (id: string) => [{ id: `${id}.1`, name: "Temp", type: "zone_air_temp_sensor", addr: "AI1", kind: "num", writable: false }],
     values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
   };
   const cx = { version: "0.0.0", dx } as unknown as ServerContext;
@@ -99,12 +98,14 @@ describe("RootMod ext client files", () => {
     assert.notEqual(url(after), url(before));
   });
 
-  test("the import map maps the client package and every module's canonical URL to its versioned URL", async () => {
+  test("the import map maps the client and shared packages and every module's canonical URL to its versioned URL", async () => {
     const html = await (await get(await modAs(user()), "/proj/7")).text();
     const json = html.match(/<script type="importmap">(.*?)<\/script>/)?.[1] ?? "{}";
     const imports: Record<string, string> = JSON.parse(json).imports;
     assert.match(imports["@astra-obi/client/dom"], /^\/static\/js\/dom.ts\?v=[\w-]+$/);
     assert.equal(imports["/static/js/dom.ts"], imports["@astra-obi/client/dom"]);
+    assert.match(imports["@astra-obi/shared/proj"], /^\/static\/shared\/proj.ts\?v=[\w-]+$/);
+    assert.equal(imports["/static/shared/proj.ts"], imports["@astra-obi/shared/proj"]);
     assert.match(imports["/static/js/astra-ui.ts"], /^\/static\/js\/astra-ui.ts\?v=[\w-]+$/);
     assert.match(imports["/static/ext/demo/demo.ts"], /^\/static\/ext\/demo\/demo.ts\?v=[\w-]+$/);
     assert.equal(imports["/static/ext/demo/demo.css"], undefined);
@@ -183,11 +184,9 @@ describe("RootMod error pages", () => {
   });
 });
 
-describe("RootMod points and values", () => {
-  test("a source's points and values, by source_id", async () => {
+describe("RootMod values", () => {
+  test("a source's values, by source_id", async () => {
     const mod = await modAs(user());
-    const points = await (await get(mod, "/data/proj/7/points?source_id=s.1")).json();
-    assert.equal(points[0].id, "s.1.1");
     const values = await (await get(mod, "/data/proj/7/values?source_id=s.1")).json();
     assert.deepEqual(values, [{ id: "s.1.1", val: 72.5, status: "ok" }]);
   });

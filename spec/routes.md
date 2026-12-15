@@ -11,7 +11,7 @@ URLs, but the browser draws the pages.
 | `GET /`                                 | redirects to the project's pages, `/proj/{proj}`           |
 | `GET /proj/{proj}`                      | the index page; the client goes to the first app           |
 | `GET /proj/{proj}/app/{id}/...`         | an app's pages (the index page; the client shows the page) |
-| `GET /static/...`                       | static files: client JS and CSS, brand, each ext's client  |
+| `GET /static/...`                       | static files: client, shared, brand, each ext's client     |
 | `GET /data/proj/{proj}`                 | the project, as JSON, with its source maps, so its points  |
 | `GET /data/type-defs`                   | the type defs, the same for every project                  |
 | `GET /auth/signin`                      | the sign-in page; pages redirect to it when signed out     |

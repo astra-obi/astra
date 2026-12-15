@@ -5,8 +5,8 @@
 // Data infrastructure layer
 //
 
-import type { Asset, Point, PointVal, Source, SourceMap, Space, Zone } from "@astra-obi/shared/model";
-import type { Proj } from "@astra-obi/shared/proj";
+import type { Asset, PointVal, Source, SourceMap, Space, Zone } from "@astra-obi/shared/model";
+import { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 
 /** A project's metadata: the part of Proj from /v1/project. */
@@ -36,9 +36,6 @@ export abstract class Dx {
   /** Return the project's source maps, with their points. */
   abstract sourceMaps(): Promise<SourceMap[]>;
 
-  /** Return the points of source `sourceId`. */
-  abstract points(sourceId: string): Promise<Point[]>;
-
   /** Return the current values of the points of source `sourceId`. */
   abstract values(sourceId: string): Promise<PointVal[]>;
 
@@ -55,6 +52,6 @@ export abstract class Dx {
       this.sources(),
       this.sourceMaps(),
     ]);
-    return { ...meta, zones, spaces, assets, sources, sourceMaps };
+    return new Proj({ ...meta, zones, spaces, assets, sources, sourceMaps });
   }
 }

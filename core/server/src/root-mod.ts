@@ -4,14 +4,13 @@
 //
 // Astra root mod:
 //
-//   static   GET /static/{path}            Static assets; an ext's files under /static/ext/{id}
+//   static   GET /static/{path}            Static assets: client JS and CSS, shared, brand;
+//                                          an ext's files under /static/ext/{id}
 //   auth     GET|POST /auth/{name}         Signing in and out (see auth.ts)
 //   home     GET /                         Redirects to the project's pages
 //   pages    GET /proj/{proj}/...          HTML pages; each app's under /proj/{proj}/app/{id}
 //   data     GET /data/proj/{proj}         The project, as JSON, with its
 //                                          source maps, so its points
-//            GET /data/proj/{proj}/points?source_id={id}
-//                                          A source's points
 //            GET /data/proj/{proj}/values?source_id={id}
 //                                          Their current values
 //            GET /data/type-defs           The type defs, the same for every project
@@ -42,6 +41,7 @@ import type { User } from "./user.ts";
 const clientJsDir    = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/astra-ui")));
 const clientCssDir   = join(clientJsDir, "..", "css");
 const clientBrandDir = join(clientJsDir, "..", "brand");
+const sharedDir      = dirname(fileURLToPath(import.meta.resolve("@astra-obi/shared/proj")));
 
 /** The root mod httpd serves: Astra's routes. */
 export class RootMod extends HttpMod {
@@ -69,8 +69,9 @@ export class RootMod extends HttpMod {
       //
 
       // static resources
-      { method: "GET", path: "/static/css/*", access: "user", handler: staticRouteHandler(clientCssDir) },
-      { method: "GET", path: "/static/js/*",  access: "user", handler: staticRouteHandler(clientJsDir)  },
+      { method: "GET", path: "/static/css/*",    access: "user", handler: staticRouteHandler(clientCssDir) },
+      { method: "GET", path: "/static/js/*",     access: "user", handler: staticRouteHandler(clientJsDir)  },
+      { method: "GET", path: "/static/shared/*", access: "user", handler: staticRouteHandler(sharedDir)    },
 
       // ext resources (client-side only)
       ...astrad.exts
@@ -99,7 +100,6 @@ export class RootMod extends HttpMod {
 
       // data
       { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async () => Response.json(await astrad.cx.dx.proj())) },
-      { method: "GET", path: "/data/proj/{proj}/points", access: "read", handler: inProj(bySource((id) => astrad.cx.dx.points(id))) },
       { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(bySource((id) => astrad.cx.dx.values(id))) },
       { method: "GET", path: "/data/type-defs",          access: "read", handler: async () => Response.json(await astrad.cx.dx.typeDefs()) },
 
@@ -248,18 +248,22 @@ async function indexHtml(astrad: Astrad, user: User): Promise<string> {
   const urls = new Map([
     ...await versionedUrls(clientJsDir, "/static/js/"),
     ...await versionedUrls(clientCssDir, "/static/css/"),
+    ...await versionedUrls(sharedDir, "/static/shared/"),
     ...(await Promise.all(exts
       .filter((ext) => ext.clientJs !== undefined)
       .map((ext) => versionedUrls(clientDir(ext), `/static/ext/${ext.id}/`)))).flatMap((m) => [...m]),
   ]);
   const v: Versioned = (url) => urls.get(url) ?? url;
 
-  // the import map: the client package by name, then every module by its canonical URL
+  // the import map: the client and shared packages by name, then
+  // every module by its canonical URL
   const modules = [...urls].filter(([url]) => /\.(ts|js)$/.test(url));
+  const byName = (pkg: string, base: string) => modules
+    .filter(([url]) => url.startsWith(base) && /^[^/]+\.ts$/.test(url.slice(base.length)))
+    .map(([url, versioned]) => [`${pkg}/${url.slice(base.length, -3)}`, versioned]);
   const imports = Object.fromEntries([
-    ...modules
-      .filter(([url]) => /^\/static\/js\/[^/]+\.ts$/.test(url))
-      .map(([url, versioned]) => [`@astra-obi/client/${url.slice("/static/js/".length, -3)}`, versioned]),
+    ...byName("@astra-obi/client", "/static/js/"),
+    ...byName("@astra-obi/shared", "/static/shared/"),
     ...modules,
   ]);
 

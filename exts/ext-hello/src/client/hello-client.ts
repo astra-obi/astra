@@ -31,7 +31,7 @@
 // else.
 //
 
-import type { Proj } from "@astra-obi/shared/proj";
+import { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import { type App, ExtClient } from "@astra-obi/client/ext-client";
 import { fetchJson } from "@astra-obi/client/fetch-json";
@@ -80,10 +80,20 @@ export default class HelloClient extends ExtClient {
    */
   data(): Promise<Data> {
     if (this.#data === undefined) {
-      this.#data = Promise.all([fetchJson<Proj>(projDataUrl()), fetchJson<TypeDefs>("/data/type-defs")])
-        .then(([proj, typeDefs]) => ({ proj, typeDefs }));
+      this.#data = readData();
       this.#data.catch(() => { this.#data = undefined; });
     }
     return this.#data;
   }
+}
+
+/** Return the data, read from the server. */
+async function readData(): Promise<Data> {
+  const [proj, typeDefs] = await Promise.all([readProj(), fetchJson<TypeDefs>("/data/type-defs")]);
+  return { proj, typeDefs };
+}
+
+/** Return the project, a Proj made from the server's JSON. */
+async function readProj(): Promise<Proj> {
+  return new Proj(await fetchJson(projDataUrl()));
 }

@@ -44,7 +44,7 @@ export default class EntityPage extends AppPage<HelloClient> {
   render(): Child[] {
     const body = entityBody(this.client, this.#data, this.#kind, this.#entity);
     if (this.#kind === "sources") {
-      body.push(el("h2", {}, "Points"), this.mount(new LivePoints(this.#entity.id)));
+      body.push(el("h2", {}, "Points"), this.mount(new LivePoints(this.#entity.id, this.#data.proj.points(this.#entity.id))));
     }
     return body;
   }

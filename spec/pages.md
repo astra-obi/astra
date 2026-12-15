@@ -41,19 +41,21 @@ one, which Astra would otherwise never call. `render()`, and a page's
 ```ts
 export class LivePoints extends Comp {
   readonly #query: string;
-  #points: Point[] = [];
+  readonly #points: Point[];
+  #values: PointVal[] = [];
 
-  constructor(sourceId: string) {
+  constructor(sourceId: string, points: Point[]) {
     super();
     this.#query = `?source_id=${encodeURIComponent(sourceId)}`;
+    this.#points = points;
   }
-  override async load() { this.#points = await fetchJson(projDataUrl("points") + this.#query); }
+  override async load() { this.#values = await fetchJson(projDataUrl("values") + this.#query); }
   render()              { return [this.#table()]; }
   override onShow()     { this.every(10_000, () => this.#update()); }
 }
 
-// in a page's render()
-body.push(el("h2", {}, "Points"), this.mount(new LivePoints(source.id)));
+// in a page's render(): the points come from the project
+body.push(el("h2", {}, "Points"), this.mount(new LivePoints(source.id, proj.points(source.id))));
 ```
 
 ### Children
@@ -104,13 +106,15 @@ Over a comp, a page has:
 ```ts
 export default class SourcePage extends AppPage<HelloClient> {
   #source!: Source;
+  #points!: Point[];
 
   override async load() {
     const { proj } = await this.client.data();
     this.#source = proj.sources.find((s) => s.id === this.args.id) ?? this.notFound();
+    this.#points = proj.points(this.#source.id);
   }
   title()  { return this.#source.name; }
-  render() { return [el("h1", {}, this.#source.name), this.mount(new LivePoints(this.#source.id))]; }
+  render() { return [el("h1", {}, this.#source.name), this.mount(new LivePoints(this.#source.id, this.#points))]; }
 }
 ```
 

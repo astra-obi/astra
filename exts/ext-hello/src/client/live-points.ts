@@ -6,8 +6,10 @@
 // values, read again every LIVE_INTERVAL while it is on the
 // screen
 //
-// EntityPage mounts it under its Points heading, so the page
-// shows at once, and the points load in its box.
+// The points come from the project (Proj.points); only their
+// values are read. EntityPage mounts it under its Points
+// heading, so the page shows at once, and the values load in
+// its box.
 //
 
 import type { Point, PointVal } from "@astra-obi/shared/model";
@@ -20,11 +22,11 @@ import { projDataUrl } from "@astra-obi/client/urls";
 const LIVE_INTERVAL = 10_000;
 
 export class LivePoints extends Comp {
-  /** The query naming the source, for the points and values. */
+  /** The query naming the source, for its values. */
   readonly #query: string;
 
   /** The source's points. */
-  #points: Point[] = [];
+  readonly #points: Point[];
 
   /** The values last read. */
   #values: PointVal[] = [];
@@ -35,18 +37,16 @@ export class LivePoints extends Comp {
   /** The line saying when the values were last read. */
   #status: HTMLElement | undefined;
 
-  /** Ctor, for the points of source `sourceId`. */
-  constructor(sourceId: string) {
+  /** Ctor, for `points`, of source `sourceId`. */
+  constructor(sourceId: string, points: Point[]) {
     super();
     this.#query = `?source_id=${encodeURIComponent(sourceId)}`;
+    this.#points = points;
   }
 
-  /** Read the points, and their values. */
+  /** Read the points' values. */
   override async load(): Promise<void> {
-    [this.#points, this.#values] = await Promise.all([
-      fetchJson<Point[]>(projDataUrl("points") + this.#query),
-      fetchJson<PointVal[]>(projDataUrl("values") + this.#query),
-    ]);
+    this.#values = await fetchJson<PointVal[]>(projDataUrl("values") + this.#query);
   }
 
   /** Return the table, with the values last read. */

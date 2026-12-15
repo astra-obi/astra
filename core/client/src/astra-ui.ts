@@ -5,7 +5,7 @@
 // Astra UI: client side browser entry point
 //
 
-import type { Proj } from "@astra-obi/shared/proj";
+import { Proj } from "@astra-obi/shared/proj";
 import { type ClientContext, readClientContext } from "./client-context.ts";
 import { ExtClient } from "./ext-client.ts";
 import type { ExtInfo } from "./ext-info.ts";
@@ -90,8 +90,8 @@ function logBoot(cx: ClientContext, clients: readonly ExtClient[]): void {
 }
 
 /** Read the current proj from the server. */
-function loadProj(): Promise<Proj> {
-  return fetchJson<Proj>(projDataUrl());
+async function loadProj(): Promise<Proj> {
+  return new Proj(await fetchJson(projDataUrl()));
 }
 
 await AstraUi.boot(document.body);

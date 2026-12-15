@@ -14,7 +14,7 @@ astra/
     astra/       the astra command: main.ts
     server/      the server: runs in Node
     client/      the browser UI
-    shared/      types used by both server and client
+    shared/      code run by both server and browser
   dx/            data infrastructure layers
     dx-novant/   the dx for Novant
   exts/          exts, each in an ext-{id} folder
@@ -101,7 +101,10 @@ in the `ClientContext`, a subset of the server type: `UserInfo` has no id,
 email, or grants. Its fields are all `readonly`, and it is used only in the
 client.
 
-**shared** holds the types both sides use, such as `Proj`.
+**shared** holds the code both sides run: the model's types, and
+`Proj`, the project, which resolves each source's points from its
+source map. The server sends it to the browser, as it does the
+client.
 
 **dx-novant** reads a project's data from Novant, through `@novant/sdk`.
 
