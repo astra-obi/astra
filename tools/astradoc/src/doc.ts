@@ -1,0 +1,160 @@
+// Copyright (c) The Astra-OBI Authors
+// SPDX-License-Identifier: MIT
+
+//
+// The JSON astradoc writes, for a renderer such as the website
+// to turn into pages:
+//
+//   index.json          DocIndex: the packages
+//   {pkg}/index.json    DocPackage: its modules and types
+//   {pkg}/{Type}.json   DocType: a type and its members
+//
+// Doc comments are as written, less their comment marks: how to
+// read them (as Markdown) is the renderer's to decide.
+//
+// A signature is a Sig: its text, in pieces, where a piece that
+// names a documented type links to it by ref, "{pkg}/{Type}".
+//
+
+//////////////////////////////////////////////////////////////////////////
+// DocIndex
+//////////////////////////////////////////////////////////////////////////
+
+/** The packages documented: index.json. */
+export interface DocIndex {
+  /** Each package, in order. */
+  packages: DocPackageInfo[];
+}
+
+/** A package, as the index lists it. */
+export interface DocPackageInfo {
+  /** Id, its folder under doc-json: "client". */
+  id: string;
+
+  /** npm name: "@astra-obi/client". */
+  name: string;
+
+  /** Description, from its package.json. */
+  desc: string;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// DocPackage
+//////////////////////////////////////////////////////////////////////////
+
+/** A package: {pkg}/index.json. */
+export interface DocPackage extends DocPackageInfo {
+  /** Its modules, by path. */
+  modules: DocModule[];
+
+  /** Its types, by name. */
+  types: DocTypeInfo[];
+}
+
+/** A module: one file of a package. */
+export interface DocModule {
+  /** Import path: "@astra-obi/client/comp". */
+  name: string;
+
+  /** The file's header comment. */
+  doc: string;
+
+  /** Names of the types it declares. */
+  types: string[];
+
+  /** Its functions and constants. */
+  members: DocMember[];
+
+  /** Types it exports from other modules. */
+  reexports: DocReexport[];
+}
+
+/** A type a module exports from another. */
+export interface DocReexport {
+  /** Name it is exported as. */
+  name: string;
+
+  /** The type: "shared/Point"; undefined if not documented. */
+  ref?: string;
+}
+
+/** A type, as its package lists it. */
+export interface DocTypeInfo {
+  /** Name: "Comp". */
+  name: string;
+
+  /** What it is. */
+  kind: DocTypeKind;
+
+  /** Import path of the module declaring it. */
+  module: string;
+
+  /** Doc comment. */
+  doc: string;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// DocType
+//////////////////////////////////////////////////////////////////////////
+
+/** What a type is: a class, an interface, or a type alias. */
+export type DocTypeKind = "class" | "interface" | "type";
+
+/** A type: {pkg}/{Type}.json. */
+export interface DocType extends DocTypeInfo {
+  /** npm name of its package: "@astra-obi/client". */
+  package: string;
+
+  /** Import paths of other modules exporting it: a barrel. */
+  reexportedBy: string[];
+
+  /**
+   * Its declaration, less its body: "abstract class AppPage<C
+   * extends ExtClient = ExtClient> extends Comp".
+   */
+  sig: Sig;
+
+  /** The types it extends or implements, that are documented. */
+  bases: string[];
+
+  /** Its members, in order; none for a type alias. */
+  members: DocMember[];
+}
+
+/** What a member is. */
+export type DocMemberKind =
+  | "constructor"
+  | "field"
+  | "method"
+  | "getter"
+  | "setter"
+  | "index"
+  | "function"
+  | "const";
+
+/** A member: of a type, or a module's function or constant. */
+export interface DocMember {
+  /** Name: "load"; "[]" for an index signature. */
+  name: string;
+
+  /** What it is. */
+  kind: DocMemberKind;
+
+  /** Its declaration: "load(): Promise<void>". */
+  sig: Sig;
+
+  /** Doc comment. */
+  doc: string;
+}
+
+/** A signature, in pieces: text, or text naming a type. */
+export type Sig = (string | SigRef)[];
+
+/** A piece of a signature that names a documented type. */
+export interface SigRef {
+  /** The text: "Comp". */
+  text: string;
+
+  /** The type: "client/Comp". */
+  ref: string;
+}

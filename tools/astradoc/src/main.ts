@@ -1,0 +1,99 @@
+// Copyright (c) The Astra-OBI Authors
+// SPDX-License-Identifier: MIT
+
+//
+// astradoc: write the API docs of Astra's packages, as JSON, for
+// a renderer such as the website (see doc.ts)
+//
+//   node tools/astradoc/src/main.ts [--out dir]
+//
+// tsc writes each package's .d.ts files to a temp folder, by the
+// package's own config; astradoc reads them, and each module's
+// header comment from its source, and writes doc-json/, or
+// --out. It replaces the folder, so only one it wrote before:
+// one with an index.json, or empty.
+//
+
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { headerDoc, makeDocs, type SourceModule } from "./astradoc.ts";
+import type { DocIndex, DocPackageInfo } from "./doc.ts";
+
+/** The repo. */
+const ROOT = resolve(import.meta.dirname, "../../..");
+
+/** The packages documented, each with the config checking it. */
+const PACKAGES = [
+  { id: "shared", config: "tsconfig.shared.json" },
+  { id: "client", config: "tsconfig.client.json" },
+  { id: "server", config: "tsconfig.server.json" },
+];
+
+const { values } = parseArgs({ options: { out: { type: "string" } } });
+const out = resolve(values.out ?? join(ROOT, "doc-json"));
+
+const tmp = await mkdtemp(join(tmpdir(), "astradoc-"));
+try {
+  const infos: DocPackageInfo[] = [];
+  const modules: SourceModule[] = [];
+  for (const p of PACKAGES) {
+    const pkgJson = JSON.parse(await readFile(join(ROOT, "core", p.id, "package.json"), "utf8"));
+    infos.push({ id: p.id, name: pkgJson.name, desc: pkgJson.description ?? "" });
+    const emitted = join(tmp, p.id);
+    emitDts(p.config, emitted);
+    modules.push(...await readModules(p.id, join(emitted, "core", p.id, "src")));
+  }
+  const docs = makeDocs(infos, modules);
+
+  // write
+  await clearOut(out);
+  const index: DocIndex = { packages: infos };
+  await writeJson(join(out, "index.json"), index);
+  for (const pkg of docs.packages) await writeJson(join(out, pkg.id, "index.json"), pkg);
+  for (const [ref, type] of docs.types) await writeJson(join(out, `${ref}.json`), type);
+  console.log(`astradoc: ${docs.types.size} types in ${docs.packages.length} packages, to ${out}`);
+} finally {
+  await rm(tmp, { recursive: true, force: true });
+}
+
+/**
+ * Write the .d.ts files of `config`'s code to `dir`. Throw if
+ * tsc fails.
+ */
+function emitDts(config: string, dir: string): void {
+  const tsc = join(ROOT, "node_modules/typescript/bin/tsc");
+  const args = ["-p", config, "--noEmit", "false", "--declaration", "--emitDeclarationOnly", "--rootDir", ".", "--outDir", dir];
+  execFileSync(process.execPath, [tsc, ...args], { cwd: ROOT, stdio: "inherit" });
+}
+
+/** Return package `pkg`'s modules, from its .d.ts in `dir`. */
+async function readModules(pkg: string, dir: string): Promise<SourceModule[]> {
+  const files = (await readdir(dir, { recursive: true })).filter((f) => f.endsWith(".d.ts")).sort();
+  return Promise.all(files.map(async (f) => {
+    const path = f.slice(0, -".d.ts".length).split("\\").join("/");
+    const src = await readFile(join(ROOT, "core", pkg, "src", `${path}.ts`), "utf8");
+    return { pkg, path, dts: await readFile(join(dir, f), "utf8"), header: headerDoc(src) };
+  }));
+}
+
+/**
+ * Empty `dir`, if astradoc wrote it, or it is empty. Throw
+ * otherwise.
+ */
+async function clearOut(dir: string): Promise<void> {
+  if (!existsSync(dir)) return;
+  if (!existsSync(join(dir, "index.json")) && (await readdir(dir)).length > 0) {
+    throw new Error(`astradoc: ${dir} is not empty, and not astradoc's: not replacing it`);
+  }
+  await rm(dir, { recursive: true });
+}
+
+/** Write `value` to `file`, as JSON. */
+async function writeJson(file: string, value: unknown): Promise<void> {
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, JSON.stringify(value, null, 2) + "\n");
+}
