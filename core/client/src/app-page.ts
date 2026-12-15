@@ -24,17 +24,17 @@ import type { ExtClient } from "./ext-client.ts";
 import { HttpError } from "./fetch-json.ts";
 
 /** Base class for a page of an app. */
-export abstract class AppPage<E extends ExtClient = ExtClient> {
+export abstract class AppPage<C extends ExtClient = ExtClient> {
 
   /** The client side of the ext whose app this page is in. */
-  readonly ext: E;
+  readonly client: C;
 
   /** What the route's path matched, by name. */
   readonly args: AppRouteArgs;
 
   /** Ctor; made by the router, never by the ext. */
-  constructor(ext: E, args: AppRouteArgs) {
-    this.ext = ext;
+  constructor(client: C, args: AppRouteArgs) {
+    this.client = client;
     this.args = args;
     lives.set(this, { shown: false, hidden: false, timers: new Set() });
   }
@@ -113,7 +113,7 @@ export abstract class AppPage<E extends ExtClient = ExtClient> {
     }
     const timer = setInterval(() => {
       Promise.resolve().then(fn).catch((err) => {
-        console.error(`astra: ext ${this.ext.ext.id}: page timer failed`, err);
+        console.error(`astra: ext ${this.client.ext.id}: page timer failed`, err);
       });
     }, ms);
     life.timers.add(timer);
@@ -122,10 +122,10 @@ export abstract class AppPage<E extends ExtClient = ExtClient> {
 
 /**
  * An AppPage subclass, as an app's route names it: Astra makes
- * each page by `new`. Its `ext` is `never` so a page of any
- * ext's own type, AppPage<HelloClient>, fits.
+ * each page by `new`. Its `client` is `never` so a page of any
+ * ext's own client type, AppPage<HelloClient>, fits.
  */
-export type AppPageClass = new (ext: never, args: AppRouteArgs) => AppPage;
+export type AppPageClass = new (client: never, args: AppRouteArgs) => AppPage;
 
 //////////////////////////////////////////////////////////////////////////
 // Astra's side: how the router drives a page; not for exts
@@ -203,7 +203,7 @@ export function hidePage(page: AppPage): void {
     try {
       page.onHide();
     } catch (err) {
-      console.error(`astra: ext ${page.ext.ext.id}: page onHide failed`, err);
+      console.error(`astra: ext ${page.client.ext.id}: page onHide failed`, err);
     }
   }
 }

@@ -216,7 +216,7 @@ export class Router {
       return false;
     }
     document.title = `${title} - Astra`;
-    this.#shell.content.replaceChildren(el("div", { class: `ext-${page.ext.ext.id}` }, ...body));
+    this.#shell.content.replaceChildren(el("div", { class: `ext-${page.client.ext.id}` }, ...body));
     return true;
   }
 
@@ -225,7 +225,7 @@ export class Router {
    * page for it, if it is still the page on the screen.
    */
   #fail(page: AppPage, err: unknown): void {
-    logFailure(page.ext.ext.id, err);
+    logFailure(page.client.ext.id, err);
     hidePage(page);
     if (page === this.#current) {
       this.#current = undefined;
