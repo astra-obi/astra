@@ -1,0 +1,9 @@
+{
+  // The browser: the DOM, no Node.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": []
+  },
+  "include": ["core/client/src", "exts/*/src/client"]
+}

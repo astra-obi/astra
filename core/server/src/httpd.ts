@@ -116,9 +116,8 @@ function toRequest(nodeReq: http.IncomingMessage, signal: AbortSignal): Request 
   const method = nodeReq.method ?? "GET";
   const hasBody = method !== "GET" && method !== "HEAD";
 
-  // duplex: Node needs it for a streamed body; the DOM's
-  // RequestInit type does not have it yet
-  const init: RequestInit & { duplex: "half" } = {
+  // duplex: Node needs it for a streamed body
+  const init: RequestInit = {
     method,
     headers,
     signal,

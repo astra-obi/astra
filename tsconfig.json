@@ -1,22 +1,21 @@
 {
-  // Type checking only: Node runs the TypeScript itself, by
-  // stripping its types, and the server sends the client its
-  // files stripped the same way. So tsc never emits, and the code
-  // may use only syntax that strips (erasableSyntaxOnly).
-  "compilerOptions": {
-    "target": "esnext",
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
-    "lib": ["esnext", "dom", "dom.iterable"],
-    "types": ["node"],
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true,
-    "verbatimModuleSyntax": true,
-    "strict": true,
-    "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true,
-    "skipLibCheck": true
-  },
-  "include": ["core/*/src", "core/*/test", "dx/*/src", "dx/*/test", "exts/*/src", "exts/*/test"]
+  // The code runs in two places, so it is checked by three
+  // configs, each with only the globals its code may use:
+  //
+  //   tsconfig.server.json   Node: the server, the astra
+  //                          command, dxs, exts' servers, and
+  //                          the tests
+  //   tsconfig.client.json   the browser: the client, exts'
+  //                          clients
+  //   tsconfig.shared.json   both: shared, so neither Node's nor
+  //                          the browser's
+  //
+  // This file only lists them, so an editor checks each file by
+  // its own config. npm run typecheck runs all three.
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.server.json" },
+    { "path": "./tsconfig.client.json" },
+    { "path": "./tsconfig.shared.json" }
+  ]
 }

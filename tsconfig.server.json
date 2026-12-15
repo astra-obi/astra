@@ -1,0 +1,17 @@
+{
+  // Node: Node's globals and modules, no DOM.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["esnext"],
+    "types": ["node"]
+  },
+  "include": [
+    "core/astra/src",
+    "core/server/src",
+    "core/*/test",
+    "dx/*/src",
+    "dx/*/test",
+    "exts/*/src/server",
+    "exts/*/test"
+  ]
+}

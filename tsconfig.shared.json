@@ -1,0 +1,10 @@
+{
+  // Both: only what Node and the browser have alike, so neither
+  // the DOM nor Node.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["esnext"],
+    "types": []
+  },
+  "include": ["core/shared/src"]
+}

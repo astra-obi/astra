@@ -132,7 +132,7 @@ describe("RootMod project URLs", () => {
     assert.equal((await get(mod, "/proj/7/app/demo/zones/z.1")).status, 200);
     const res = await get(mod, "/data/proj/7");
     assert.equal(res.status, 200);
-    assert.equal((await res.json()).name, "Test");
+    assert.equal(((await res.json()) as { name: string }).name, "Test");
   });
 
   test("any other project is a 404", async () => {
