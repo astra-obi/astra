@@ -106,8 +106,8 @@ refuse them.
 
 ## App pages
 
-An `AppPage` is a class, by convention in a file of its own, such as
-`source-page.ts`. For each navigation, the router makes a new one, given
+An `AppPage` is a class, by convention in a file of its own in the client's
+`pages/` folder, such as `pages/source-page.ts`. For each navigation, the router makes a new one, given
 the ext's client side and what the path matched, and drives it through its
 lifecycle:
 
@@ -124,7 +124,7 @@ A page may use:
 | Member          | What                                                                             |
 |-----------------|----------------------------------------------------------------------------------|
 | `args`          | what the route's path matched, by name                                           |
-| `ext`           | the ext's `ExtClient`, typed as the ext's own: `AppPage<HelloClient>`            |
+| `client`        | the ext's `ExtClient`, typed as the ext's own: `AppPage<HelloClient>`            |
 | `notFound()`    | throws, so Astra shows Not found: for `load()`, when the args name nothing       |
 | `refresh()`     | runs `load()` and `render()` again; the old content stays until the new is ready |
 | `every(ms, fn)` | runs `fn` every `ms`, until the page hides                                       |
@@ -134,7 +134,7 @@ export default class SourcePage extends AppPage<HelloClient> {
   #source!: Source;
 
   async load() {
-    const { proj } = await this.ext.data();
+    const { proj } = await this.client.data();
     this.#source = proj.sources.find((s) => s.id === this.args.id) ?? this.notFound();
   }
   title()  { return this.#source.name; }
@@ -144,7 +144,7 @@ export default class SourcePage extends AppPage<HelloClient> {
 ```
 
 What the pages of an app share, such as data read once, goes on its
-`ExtClient`, which every page has as `ext`.
+`ExtClient`, which every page has as `client`.
 
 The router shows "Loading..." if `load()` is slow, and the Not found page
 for `notFound()`, or for an `HttpError` 404 from a fetch. If `load()`,

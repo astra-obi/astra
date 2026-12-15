@@ -123,6 +123,10 @@ An ext is a folder, `{extDir}/ext-{id}`, holding:
   module may import other files from that folder. Astra refuses an ext whose
   client module is at the top of its folder, whose server module is in the
   client's folder, or whose client files are missing.
+- its app's pages, if any, in the client's folder, under `pages/`: an
+  `AppPage` per file, named for it, `pages/source-page.ts` for `SourcePage`
+  (see [routes.md](routes.md)). This is a convention; Astra does not check
+  it.
 - stylesheets, if any, in the client's folder. The index page links them in
   its head, so they load with the page. Astra shows each app's page inside
   `<div class="ext-{id}">`, so an ext puts its rules inside
