@@ -7,10 +7,10 @@
 
 import type { Proj } from "@astra-obi/shared/proj";
 import { type ClientContext, readClientContext } from "./client-context.ts";
-import { type App, ExtClient } from "./ext-client.ts";
+import { ExtClient } from "./ext-client.ts";
 import type { ExtInfo } from "./ext-info.ts";
 import { fetchJson } from "./fetch-json.ts";
-import { Router } from "./router.ts";
+import { Router, type RouterApp } from "./router.ts";
 import { Shell } from "./shell.ts";
 import { projDataUrl } from "./urls.ts";
 
@@ -33,18 +33,18 @@ export const AstraUi = {
     logBoot(cx, clients);
 
     // the apps, by ext id
-    const apps = new Map<string, App>();
+    const apps = new Map<string, RouterApp>();
     for (const client of clients) {
       try {
         const app = client.app();
         if (app !== undefined) {
-          apps.set(client.ext.id, app);
+          apps.set(client.ext.id, { client, app });
         }
       } catch (err) {
         console.error(`astra: ext ${client.ext.id}: app failed`, err);
       }
     }
-    shell.setApps([...apps].map(([id, app]) => ({ id, label: app.label })));
+    shell.setApps([...apps].map(([id, { app }]) => ({ id, label: app.label })));
 
     // show the page for the URL
     new Router(shell, apps).show();

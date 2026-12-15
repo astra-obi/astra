@@ -74,12 +74,3 @@ export interface App {
    */
   readonly routes: readonly AppRoute[];
 }
-
-/** A page: its title and content. */
-export interface Page {
-  /** The page's title, for the browser tab. */
-  readonly title: string;
-
-  /** The page's content. */
-  readonly body: (Node | string)[];
-}

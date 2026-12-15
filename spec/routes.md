@@ -74,38 +74,85 @@ matches is a 404; a path with no route for the method is a 405.
 
 ## App routes
 
-An app's pages are its routes, `AppRoute`s: each a path, and the handler
-that makes its page from what the path matched. They are `HttpRoute`'s
-`path` and `handler`, and nothing else: a page is only ever shown, so it
-has no method, and it has no access (below).
+An app's routes, `AppRoute`s, are each a path, and the page it shows: an
+`AppPage` subclass. They are `HttpRoute`'s `path`, and a page in place of
+its handler: a page is only ever shown, so it has no method, and it has no
+access (below).
 
 ```ts
 routes: [
-  { path: "/",                    handler: () => this.#home() },
-  { path: "/sources",             handler: () => this.#sources() },
-  { path: "/sources/{id}",        handler: (a) => this.#source(a.id) },
-  { path: "/sources/{id}/points", handler: (a) => this.#points(a.id) },
+  { path: "/",                   page: ProjPage   },
+  { path: "/sources/{id}",       page: SourcePage },
+  { path: "/sources/{id}/{tab}", page: SourcePage },
+  { path: "/{kind}/{id}",        page: EntityPage },
 ]
 ```
 
-An `AppRoute` is not an `HttpRoute`: its handler returns a `Page`, live DOM
-that can update itself, not a `Response`; and it runs in the browser, which
-has no `Request`, and does not load the server package.
+One page may serve several routes, and tells them apart by what their
+paths matched: above, `SourcePage` reads `args.tab`, undefined for its
+first route. A page's sub-pages, such as tabs, are routes of their own, so
+each has a URL that can be bookmarked, shared, and gone back to. A page
+that routes the rest itself can end its path in `*`.
 
-A page's sub-pages, such as tabs, are routes of their own, so each has a
-URL that can be bookmarked, shared, and gone back to. A page that routes
-the rest itself can end its path in `*`.
-
-`handler` returns the `Page`; or undefined if there is none, such as for an id
-that does not exist. It may return a Promise, for a page that loads data
-first. See Error pages in overview.md for what is shown while it loads, and
-when it fails.
+An `AppRoute` is not an `HttpRoute`: its page is live DOM that can update
+itself, not a `Response`; and it runs in the browser, which has no
+`Request`, and does not load the server package.
 
 App routes have no `access`. Access is per app, and no finer (access.md): the
 server checks the user can read the app before it serves any of its pages,
-and each route a page calls checks its own access. A page for a user who
-cannot use part of it still shows, and the routes behind that part refuse
-them.
+and each server route a page calls checks its own access. A page for a user
+who cannot use part of it still shows, and the routes behind that part
+refuse them.
+
+## App pages
+
+An `AppPage` is a class, by convention in a file of its own, such as
+`source-page.ts`. For each navigation, the router makes a new one, given
+the ext's client side and what the path matched, and drives it through its
+lifecycle:
+
+| Method     | Called                                  | Does                                                |
+|------------|-----------------------------------------|-----------------------------------------------------|
+| `load()`   | first; async                            | reads what the page shows into its fields; optional |
+| `title()`  | after `load()`                          | returns the title, for the browser tab              |
+| `render()` | after `load()`, and on each `refresh()` | returns the content                                 |
+| `onShow()` | once the content is on the screen       | starts anything live; optional                      |
+| `onHide()` | when the page leaves, always            | stops what `onShow()` started; optional             |
+
+A page may use:
+
+| Member          | What                                                                             |
+|-----------------|----------------------------------------------------------------------------------|
+| `args`          | what the route's path matched, by name                                           |
+| `ext`           | the ext's `ExtClient`, typed as the ext's own: `AppPage<HelloClient>`            |
+| `notFound()`    | throws, so Astra shows Not found: for `load()`, when the args name nothing       |
+| `refresh()`     | runs `load()` and `render()` again; the old content stays until the new is ready |
+| `every(ms, fn)` | runs `fn` every `ms`, until the page hides                                       |
+
+```ts
+export default class SourcePage extends AppPage<HelloClient> {
+  #source!: Source;
+
+  async load() {
+    const { proj } = await this.ext.data();
+    this.#source = proj.sources.find((s) => s.id === this.args.id) ?? this.notFound();
+  }
+  title()  { return this.#source.name; }
+  render() { return [el("h1", {}, this.#source.name), ...]; }
+  onShow() { this.every(10_000, () => this.refresh()); }
+}
+```
+
+What the pages of an app share, such as data read once, goes on its
+`ExtClient`, which every page has as `ext`.
+
+The router shows "Loading..." if `load()` is slow, and the Not found page
+for `notFound()`, or for an `HttpError` 404 from a fetch. If `load()`,
+`title()`, `render()`, or `onShow()` throws, it shows the Error page. A page
+is hidden once, whatever the reason: the user leaves it, another page is
+asked for while it loads, or it fails; `onHide()` is called only if
+`onShow()` was. Once hidden, its `every()` timers have stopped, and
+`refresh()` does nothing.
 
 ## Showing a page
 
@@ -120,8 +167,9 @@ For `/proj/42/app/hello/sources/s.1/points`:
 2. **Client:** the router takes off `/proj/42`, the project, and
    `/app/hello`, which picks the app.
 3. **Client:** it matches the rest, `/sources/s.1/points`, against hello's
-   routes, in order: `/sources/{id}/points` matches with `{ id: "s.1" }`,
-   and its `handler` makes the page. If none matches, it shows Not found.
+   routes, in order: `/sources/{id}/{tab}` matches with
+   `{ id: "s.1", tab: "points" }`, so it makes a `SourcePage` with those
+   args, and shows it. If none matches, it shows Not found.
 
 A link within the current project is then followed in the page, without
 a reload, and goes through steps 2 and 3 only. A link to another project,

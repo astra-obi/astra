@@ -20,24 +20,43 @@
 // Each app's page is shown inside <div class="ext-{id}">, so an ext's CSS
 // can put its rules inside @scope (.ext-{id}) and style only its own pages.
 //
-// A page that is not found, or fails, shows Astra's Not found or Error page
-// (error-page.ts) instead; a page that loads shows "Loading..." until it is
-// ready.
+// A page that is not found, or fails, shows Astra's Not found or
+// Error page (error-page.ts) instead; a page slow to load shows
+// "Loading..." until it is ready. The router drives each page's
+// lifecycle (app-page.ts): it hides the page on the screen before
+// it shows the next.
 //
 
+import { type AppPage, hidePage, type PageHost, showPage } from "./app-page.ts";
 import type { AppRoute, AppRouteArgs } from "./app-route.ts";
-import { el } from "./dom.ts";
-import { errorPage, loadingPage, notFoundPage } from "./error-page.ts";
-import type { App, Page } from "./ext-client.ts";
+import { type Child, el } from "./dom.ts";
+import { errorPage, loadingPage, type MessagePage, notFoundPage } from "./error-page.ts";
+import type { App, ExtClient } from "./ext-client.ts";
+import { HttpError } from "./fetch-json.ts";
 import type { Shell } from "./shell.ts";
 import { appUrl, projIdOf } from "./urls.ts";
+
+/**
+ * How long a page may load before the router shows "Loading...",
+ * in ms: a page quicker than this shows with no flash.
+ */
+const LOADING_DELAY = 200;
+
+/** An app, and its ext's client side, which its pages get. */
+export interface RouterApp {
+  /** The ext's client side. */
+  readonly client: ExtClient;
+
+  /** Its app. */
+  readonly app: App;
+}
 
 export class Router {
   /** The shell the pages show in. */
   readonly #shell: Shell;
 
   /** The apps, by ext id, in astra.json order. */
-  readonly #apps: ReadonlyMap<string, App>;
+  readonly #apps: ReadonlyMap<string, RouterApp>;
 
   /** Count of pages asked for: a page that loads shows only if none was asked for since. */
   #shown = 0;
@@ -45,8 +64,27 @@ export class Router {
   /** Each app's routes, compiled on first use, by ext id. */
   readonly #routes = new Map<string, CompiledAppRoute[]>();
 
+  /**
+   * The app page on the screen, if any: hidden when the next is
+   * asked for.
+   */
+  #current: AppPage | undefined;
+
+  /**
+   * Where pages show: their refreshes, and failures after they
+   * show.
+   */
+  readonly #host: PageHost = {
+    render: (page) => {
+      if (page === this.#current) {
+        this.#renderPage(page);
+      }
+    },
+    fail: (page, err) => this.#fail(page, err),
+  };
+
   /** Ctor; starts following links and history. */
-  constructor(shell: Shell, apps: ReadonlyMap<string, App>) {
+  constructor(shell: Shell, apps: ReadonlyMap<string, RouterApp>) {
     this.#shell = shell;
     this.#apps = apps;
     document.addEventListener("click", this.#onClick);
@@ -62,9 +100,10 @@ export class Router {
   /** Show the page for the current URL. */
   async show(): Promise<void> {
     const shown = ++this.#shown;
+    this.#hideCurrent();
     const segs = splitPath(location.pathname);
     if (segs === undefined || segs[0] !== "proj" || segs.length < 2) {
-      this.#render(notFoundPage());
+      this.#renderMessage(notFoundPage());
       return;
     }
 
@@ -72,7 +111,7 @@ export class Router {
     if (segs.length === 2) {
       const first = this.#apps.keys().next();
       if (first.done) {
-        this.#render({ title: "Astra", body: ["No apps"] });
+        this.#renderMessage({ title: "Astra", body: [document.createTextNode("No apps")] });
         return;
       }
       history.replaceState(null, "", appUrl(first.value));
@@ -83,57 +122,129 @@ export class Router {
     const id = segs[3];
     const app = segs[2] === "app" ? this.#apps.get(id) : undefined;
     if (app === undefined) {
-      this.#render(notFoundPage());
+      this.#renderMessage(notFoundPage());
       return;
     }
     this.#shell.setCurrentApp(id);
-    let page: Page | undefined;
+
+    // make the page, and load it
+    let page: AppPage | undefined;
     try {
-      const result = this.#page(id, app, segs.slice(4));
-      if (result instanceof Promise) {
-        this.#render(loadingPage());
-        page = await result;
-      } else {
-        page = result;
+      page = this.#pageAt(id, app, segs.slice(4));
+      if (page === undefined) {
+        this.#renderMessage(notFoundPage());
+        return;
       }
+      await this.#load(page, shown);
     } catch (err) {
+      if (page !== undefined) {
+        hidePage(page);
+      }
       if (shown === this.#shown) {
-        console.error(`astra: app ${id}: page failed`, err);
-        this.#render(errorPage(err));
+        logFailure(id, err);
+        this.#renderMessage(errorPage(err));
       }
       return;
     }
+
+    // show it, unless another page was asked for meanwhile
     if (shown !== this.#shown) {
+      hidePage(page);
       return;
     }
-    this.#render(page ?? notFoundPage(), page === undefined ? undefined : id);
+    this.#current = page;
+    if (this.#renderPage(page)) {
+      try {
+        showPage(page, this.#host);
+      } catch (err) {
+        this.#fail(page, err);
+      }
+    }
   }
 
   /**
-   * Return the page at `segs` of app `app`, ext `id`: from the
+   * Return a new page for `segs` of app `app`, ext `id`: of the
    * first of its routes whose path matches; undefined if none
    * does. Throw if one of its routes' paths is malformed.
    */
-  #page(id: string, app: App, segs: string[]): Page | undefined | Promise<Page | undefined> {
+  #pageAt(id: string, app: RouterApp, segs: string[]): AppPage | undefined {
     let routes = this.#routes.get(id);
     if (routes === undefined) {
-      routes = app.routes.map(compileRoute);
+      routes = app.app.routes.map(compileRoute);
       this.#routes.set(id, routes);
     }
     for (const { route, match } of routes) {
       const args = match(segs);
       if (args !== undefined) {
-        return route.handler(args);
+        return new route.page(app.client as never, args);
       }
     }
     return undefined;
   }
 
-  /** Show `page` in the shell's content, inside app `app`'s div if given. */
-  #render(page: Page, app?: string): void {
+  /**
+   * Load `page`, showing "Loading..." if it takes longer than
+   * LOADING_DELAY, and page `shown` is still the one asked for.
+   * Throw if its load() does.
+   */
+  async #load(page: AppPage, shown: number): Promise<void> {
+    const timer = setTimeout(() => {
+      if (shown === this.#shown) {
+        this.#renderMessage(loadingPage());
+      }
+    }, LOADING_DELAY);
+    try {
+      await page.load();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Show `page`'s title and content, inside its app's div;
+   * return whether it rendered. If title() or render() throws,
+   * show the Error page instead, and return false.
+   */
+  #renderPage(page: AppPage): boolean {
+    let title: string;
+    let body: Child[];
+    try {
+      title = page.title();
+      body = page.render();
+    } catch (err) {
+      this.#fail(page, err);
+      return false;
+    }
+    document.title = `${title} - Astra`;
+    this.#shell.content.replaceChildren(el("div", { class: `ext-${page.ext.ext.id}` }, ...body));
+    return true;
+  }
+
+  /**
+   * Hide `page`, which failed with `err`, and show the Error
+   * page for it, if it is still the page on the screen.
+   */
+  #fail(page: AppPage, err: unknown): void {
+    logFailure(page.ext.ext.id, err);
+    hidePage(page);
+    if (page === this.#current) {
+      this.#current = undefined;
+      this.#renderMessage(errorPage(err));
+    }
+  }
+
+  /** Hide the app page on the screen, if any. */
+  #hideCurrent(): void {
+    if (this.#current !== undefined) {
+      hidePage(this.#current);
+      this.#current = undefined;
+    }
+  }
+
+  /** Show one of Astra's pages: Not found, Error, Loading. */
+  #renderMessage(page: MessagePage): void {
     document.title = `${page.title} - Astra`;
-    const body = app === undefined ? page.body : [el("div", { class: `ext-${app}` }, ...page.body)];
-    this.#shell.content.replaceChildren(...body);
+    this.#shell.content.replaceChildren(...page.body);
   }
 
   /** Follow a plain left click on a link within the current project in the page. */
@@ -203,6 +314,16 @@ function compileRoute(route: AppRoute): CompiledAppRoute {
     return args;
   };
   return { route, match };
+}
+
+/**
+ * Log that app `id`'s page failed with `err`; not for a 404,
+ * which is a page saying it is not found, not a failure.
+ */
+function logFailure(id: string, err: unknown): void {
+  if (!(err instanceof HttpError && err.status === 404)) {
+    console.error(`astra: app ${id}: page failed`, err);
+  }
 }
 
 /** A path's decoded segments ("/" is none), or undefined if it will not decode. */

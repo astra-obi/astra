@@ -13,11 +13,19 @@
 //
 
 import { el } from "./dom.ts";
-import type { Page } from "./ext-client.ts";
 import { HttpError } from "./fetch-json.ts";
 
+/** A page Astra shows itself: its title and content. */
+export interface MessagePage {
+  /** The page's title, for the browser tab. */
+  readonly title: string;
+
+  /** The page's content. */
+  readonly body: Node[];
+}
+
 /** Return the page saying there is no page here. */
-export function notFoundPage(): Page {
+export function notFoundPage(): MessagePage {
   return messagePage("404", "Page not found",
     "There is no page at this address. The link may be wrong, or the page may have moved.");
 }
@@ -27,7 +35,7 @@ export function notFoundPage(): Page {
  * found page for an HttpError 404, else the Error page, saying whether the
  * server or the browser failed, with the error's message under Details.
  */
-export function errorPage(err: unknown): Page {
+export function errorPage(err: unknown): MessagePage {
   if (err instanceof HttpError && err.status === 404) {
     return notFoundPage();
   }
@@ -48,12 +56,12 @@ export function errorPage(err: unknown): Page {
 }
 
 /** Return the page shown while a page loads. */
-export function loadingPage(): Page {
+export function loadingPage(): MessagePage {
   return { title: "Loading", body: [el("p", { class: "astra-loading" }, "Loading...")] };
 }
 
 /** Return a message page: a big `code`, a heading, a line of text, and a link home. */
-function messagePage(code: string, title: string, text: string): Page & { body: [HTMLElement] } {
+function messagePage(code: string, title: string, text: string): MessagePage & { body: [HTMLElement] } {
   return {
     title,
     body: [el("div", { class: "astra-error" },

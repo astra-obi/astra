@@ -87,8 +87,8 @@ any command, such as `npm run astra user add`.
   content.
 - `Router`: shows the page for the URL, matched against the app's routes,
   and follows links without a reload (see [routes.md](routes.md)).
-- `ExtClient`, `App`, `AppRoute`, `Page`: exts in the browser (see Exts
-  below).
+- `ExtClient`, `App`, `AppRoute`, `AppPage`: exts in the browser (see Exts
+  below, and [routes.md](routes.md)).
 - `el()`: the DOM helper.
 
 A client type named `XxxInfo` is the client's view of the server's `Xxx`:
@@ -144,14 +144,14 @@ Astra's URLs, and how the server and the browser route them, are in
 Astra has two error pages, and every failure shows one of them, so no ext
 invents its own:
 
-| Page      | Shown when                                                                    |
-|-----------|-------------------------------------------------------------------------------|
-| Not found | no such app or page; an app route's handler returns undefined; a fetch is 404 |
-| Error     | a fetch fails with another status (5xx); a page throws in the browser         |
+| Page      | Shown when                                                            |
+|-----------|-----------------------------------------------------------------------|
+| Not found | no such app or page; a page calls `notFound()`; a fetch is 404        |
+| Error     | a fetch fails with another status (5xx); a page throws in the browser |
 
-The client shows them for pages it routes (`error-page.ts`). An app route's
-handler may return a Promise: the router shows "Loading..." until it
-settles, then the page, or the error page for its rejection. `fetchJson`
+The client shows them for pages it routes (`error-page.ts`). While a
+page's `load()` is slow, the router shows "Loading...", then the page, or
+the error page for its failure (see [routes.md](routes.md)). `fetchJson`
 throws an `HttpError` carrying the status, so the Error page can say whether
 the server or the browser failed; its Details show the error's message.
 
