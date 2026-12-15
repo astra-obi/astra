@@ -33,7 +33,7 @@ export default class EntityPage extends AppPage<HelloClient> {
   /** A source's points, with values; undefined for other kinds. */
   #points: LivePoints | undefined;
 
-  async load(): Promise<void> {
+  override async load(): Promise<void> {
     const { kind, id } = this.args;
     if (!isKind(kind)) {
       this.notFound();
@@ -58,7 +58,7 @@ export default class EntityPage extends AppPage<HelloClient> {
     return body;
   }
 
-  onShow(): void {
+  override onShow(): void {
     const points = this.#points;
     if (points !== undefined) {
       this.every(LIVE_INTERVAL, () => points.update());

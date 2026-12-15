@@ -38,7 +38,9 @@ id, in order. astra.json is public settings only: secrets go in `.env`.
 Each folder under `core/`, `dx/`, and `exts/` is an npm workspace package,
 named `@astra-obi/{folder}`. Code imports other packages by name
 (`@astra-obi/server/astrad`), never by path. Node runs the TypeScript directly;
-there is no build step yet.
+there is no build step yet. `tsc` only type-checks (`tsconfig.json`), as the
+first step of `npm test`: the code may use only TypeScript that strips
+(`erasableSyntaxOnly`), and overriding methods are marked `override`.
 
 ## Packages
 

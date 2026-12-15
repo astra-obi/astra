@@ -16,7 +16,7 @@ export default class SamplesPage extends AppPage<HelloClient> {
   /** The project, for the breadcrumb. */
   #proj!: Proj;
 
-  async load(): Promise<void> {
+  override async load(): Promise<void> {
     this.#proj = (await this.client.data()).proj;
   }
 

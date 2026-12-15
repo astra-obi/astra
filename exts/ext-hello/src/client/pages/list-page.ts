@@ -20,7 +20,7 @@ export default class ListPage extends AppPage<HelloClient> {
   /** The data. */
   #data!: Data;
 
-  async load(): Promise<void> {
+  override async load(): Promise<void> {
     if (!isKind(this.args.kind)) {
       this.notFound();
     }

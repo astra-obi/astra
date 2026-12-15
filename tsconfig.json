@@ -1,0 +1,22 @@
+{
+  // Type checking only: Node runs the TypeScript itself, by
+  // stripping its types, and the server sends the client its
+  // files stripped the same way. So tsc never emits, and the code
+  // may use only syntax that strips (erasableSyntaxOnly).
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true
+  },
+  "include": ["core/*/src", "core/*/test", "dx/*/src", "dx/*/test", "exts/*/src", "exts/*/test"]
+}

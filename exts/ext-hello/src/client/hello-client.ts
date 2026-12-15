@@ -61,7 +61,7 @@ export default class HelloClient extends ExtClient {
    */
   #data: Promise<Data> | undefined;
 
-  app(): App {
+  override app(): App {
     return {
       label: "Hello",
       routes: [

@@ -20,7 +20,7 @@ import { fetchJson } from "@astra-obi/client/fetch-json";
 import type HelloClient from "../hello-client.ts";
 
 export default class SamplePage extends AppPage<HelloClient> {
-  async load(): Promise<void> {
+  override async load(): Promise<void> {
     switch (this.args.name) {
       case "server-error":
         await fetchJson(this.client.dataUrl("/fail"));

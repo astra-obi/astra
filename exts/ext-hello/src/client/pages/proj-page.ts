@@ -18,7 +18,7 @@ export default class ProjPage extends AppPage<HelloClient> {
   /** The project. */
   #proj!: Proj;
 
-  async load(): Promise<void> {
+  override async load(): Promise<void> {
     this.#proj = (await this.client.data()).proj;
   }
 

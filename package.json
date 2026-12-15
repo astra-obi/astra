@@ -13,6 +13,11 @@
   "scripts": {
     "dev": "node core/astra/src/main.ts start",
     "astra": "node core/astra/src/main.ts",
-    "test": "node --test \"core/*/test/*.test.ts\""
+    "typecheck": "tsc -p .",
+    "test": "tsc -p . && node --test \"core/*/test/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
   }
 }

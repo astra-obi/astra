@@ -116,13 +116,16 @@ function toRequest(nodeReq: http.IncomingMessage, signal: AbortSignal): Request 
   const method = nodeReq.method ?? "GET";
   const hasBody = method !== "GET" && method !== "HEAD";
 
-  return new Request(url, {
+  // duplex: Node needs it for a streamed body; the DOM's
+  // RequestInit type does not have it yet
+  const init: RequestInit & { duplex: "half" } = {
     method,
     headers,
     signal,
     body: hasBody ? (Readable.toWeb(nodeReq) as ReadableStream<Uint8Array>) : null,
     duplex: "half",
-  });
+  };
+  return new Request(url, init);
 }
 
 async function writeResponse(

@@ -136,7 +136,8 @@ describe("sign-in", () => {
   });
 
   test("a form without a username and password is a 400", async () => {
-    for (const fields of [undefined, {}, { username: "alice" }, { username: "", password: PW }]) {
+    const forms: (Record<string, string> | undefined)[] = [undefined, {}, { username: "alice" }, { username: "", password: PW }];
+    for (const fields of forms) {
       const res = await mod.service(post("/auth/signin", fields));
       assert.equal(res.status, 400);
       assert.match(await res.text(), /Enter your username and password\./);
