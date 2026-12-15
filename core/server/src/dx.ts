@@ -5,7 +5,7 @@
 // Data infrastructure layer
 //
 
-import type { Asset, Point, PointVal, Source, Space, Zone } from "@astra-obi/shared/model";
+import type { Asset, Point, PointVal, Source, SourceMap, Space, Zone } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 
@@ -33,6 +33,9 @@ export abstract class Dx {
   /** Return the project's sources. */
   abstract sources(): Promise<Source[]>;
 
+  /** Return the project's source maps, with their points. */
+  abstract sourceMaps(): Promise<SourceMap[]>;
+
   /** Return the points of source `sourceId`. */
   abstract points(sourceId: string): Promise<Point[]>;
 
@@ -44,13 +47,14 @@ export abstract class Dx {
 
   /** Return the project, as Astra models it, read from this dx. */
   async proj(): Promise<Proj> {
-    const [meta, zones, spaces, assets, sources] = await Promise.all([
+    const [meta, zones, spaces, assets, sources, sourceMaps] = await Promise.all([
       this.projMeta(),
       this.zones(),
       this.spaces(),
       this.assets(),
       this.sources(),
+      this.sourceMaps(),
     ]);
-    return { ...meta, zones, spaces, assets, sources };
+    return { ...meta, zones, spaces, assets, sources, sourceMaps };
   }
 }

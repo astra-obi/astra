@@ -7,7 +7,7 @@
 // the dx; the browser gets it as JSON.
 //
 
-import type { Asset, Source, Space, Zone } from "./model.ts";
+import type { Asset, Source, SourceMap, Space, Zone } from "./model.ts";
 
 /** A Novant project, as Astra models it. */
 export interface Proj {
@@ -52,4 +52,10 @@ export interface Proj {
 
   /** Its sources: the devices and services providing points. */
   sources: Source[];
+
+  /**
+   * Its source maps: the templates of points its bound sources
+   * have, so every source's points are known (see SourceMap).
+   */
+  sourceMaps: SourceMap[];
 }

@@ -49,7 +49,7 @@ async function modAs(u: User, failing = false): Promise<RootMod> {
       }
       return meta;
     },
-    proj: async () => ({ ...meta, zones: [], spaces: [], assets: [], sources: [] }),
+    proj: async () => ({ ...meta, zones: [], spaces: [], assets: [], sources: [], sourceMaps: [] }),
     points: async (id: string) => [{ id: `${id}.1`, name: "Temp", type: "zone_air_temp_sensor", addr: "AI1", kind: "num", writable: false }],
     values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
   };

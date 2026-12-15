@@ -21,6 +21,9 @@ export interface Source extends Entity {
    */
   bound: boolean;
 
+  /** The source map giving its points; undefined if unbound. */
+  sourceMapId?: string;
+
   /** The asset this source belongs to, if any. */
   parentAssetId?: string;
 }

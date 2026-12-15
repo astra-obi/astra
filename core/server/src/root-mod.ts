@@ -8,7 +8,8 @@
 //   auth     GET|POST /auth/{name}         Signing in and out (see auth.ts)
 //   home     GET /                         Redirects to the project's pages
 //   pages    GET /proj/{proj}/...          HTML pages; each app's under /proj/{proj}/app/{id}
-//   data     GET /data/proj/{proj}         The project, as JSON
+//   data     GET /data/proj/{proj}         The project, as JSON, with its
+//                                          source maps, so its points
 //            GET /data/proj/{proj}/points?source_id={id}
 //                                          A source's points
 //            GET /data/proj/{proj}/values?source_id={id}

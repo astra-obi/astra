@@ -7,9 +7,9 @@
 
 import { Dx, type ProjMeta } from "@astra-obi/server/dx";
 import type { Secrets } from "@astra-obi/server/secrets";
-import type { Asset, Point, PointVal, Props, Source, Space, Zone } from "@astra-obi/shared/model";
+import type { Asset, Point, PointVal, Props, Source, SourceMap, Space, Zone } from "@astra-obi/shared/model";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
-import { NovantClient, type Project, type TypedefList } from "@novant/sdk";
+import { type EnumState, NovantClient, type Project, type SourceMapPoint, type TypedefList } from "@novant/sdk";
 
 export interface NovantDxOptions {
   secrets: Secrets;
@@ -85,7 +85,30 @@ export class NovantDx extends Dx {
       addr: s.addr,
       enabled: s.enabled,
       bound: s.bound,
+      sourceMapId: s.source_map_id,
       parentAssetId: s.parent_asset_id,
+    }));
+  }
+
+  async sourceMaps(): Promise<SourceMap[]> {
+    const res = await this.#client.sourceMaps();
+    return res.source_maps.map((m) => ({
+      id: m.id,
+      name: m.name,
+      points: m.points.map((p) => ({
+        id: p.id,
+        name: p.name,
+        type: p.type,
+        addr: p.addr,
+        kind: p.kind,
+        unit: p.unit,
+        // TODO: drop the cast once @novant/sdk gives source map
+        // points their enum_states, as it does points
+        enumStates: (p as SourceMapPoint & { enum_states?: EnumState[] }).enum_states
+          ?.map((e) => ({ val: e.val, name: e.name })),
+        desc: p.desc,
+        writable: p.writable,
+      })),
     }));
   }
 

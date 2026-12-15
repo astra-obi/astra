@@ -4,9 +4,10 @@
 //
 // Point, and its EnumState
 //
-// Points are not part of Proj: a project has too many to load up
-// front, so they are read for one source at a time. Field names
-// follow Novant's, in camelCase.
+// A source's points come from its source map (source-map.ts),
+// which Proj has, so they are known with the project; their
+// values are read as needed. Field names follow Novant's, in
+// camelCase.
 //
 
 //////////////////////////////////////////////////////////////////////////
