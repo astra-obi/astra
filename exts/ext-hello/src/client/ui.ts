@@ -1,0 +1,81 @@
+// Copyright (c) The Astra-OBI Authors
+// SPDX-License-Identifier: MIT
+
+//
+// Hello's UI helpers: the lists, and the parts its pages share
+//
+
+import type { Entity, EntityList } from "@astra-obi/shared/model";
+import type { Proj } from "@astra-obi/shared/proj";
+import type { TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
+import { el } from "@astra-obi/client/dom";
+import type { ExtClient } from "@astra-obi/client/ext-client";
+
+/** The lists' labels, by the Proj field each lists, which is also its path segment. */
+export const kinds: Record<EntityList, string> = {
+  zones:   "Zones",
+  spaces:  "Spaces",
+  assets:  "Assets",
+  sources: "Sources",
+};
+
+/** Return whether `s` names a list. */
+export function isKind(s: string): s is EntityList {
+  return Object.hasOwn(kinds, s);
+}
+
+/**
+ * Return the breadcrumb for a page below the project's: the project, then
+ * `crumbs` in order; the last is the page itself.
+ */
+export function breadcrumb(client: ExtClient, proj: Proj, ...crumbs: (Node | string)[]): HTMLElement {
+  const items = [el("a", { href: client.appUrl() }, proj.name), ...crumbs];
+  return el("nav", { class: "breadcrumb", "aria-label": "Breadcrumb" },
+    el("ol", {}, ...items.map((item, i) =>
+      i === items.length - 1 ? el("li", { "aria-current": "page" }, item) : el("li", {}, item),
+    )),
+  );
+}
+
+/** Return a table of label and value rows. */
+export function fields(rows: [string, Node | string][]): HTMLTableElement {
+  return el("table", { class: "fields" }, el("tbody", {}, ...rows.map(([label, value]) =>
+    el("tr", {}, el("th", {}, label), el("td", {}, value)),
+  )));
+}
+
+/**
+ * Return an entity's type: its name, from the type defs, and its id as a
+ * badge: "Variable Air Volume Unit  mech.vav". Sources have no type defs, so
+ * just the badge.
+ */
+export function typeName(typeDefs: TypeDefs, kind: EntityList, type: string): Node {
+  const types: Record<EntityList, TypeDef[]> = {
+    zones:   typeDefs.zoneTypes,
+    spaces:  typeDefs.spaceTypes,
+    assets:  typeDefs.assetTypes,
+    sources: [],
+  };
+  const def = types[kind].find((t) => t.id === type);
+  const badge = el("span", { class: "type" }, type);
+  return def === undefined ? badge : el("span", {}, def.name, " ", badge);
+}
+
+/** Return a link to an entity's page, named by its name. */
+export function entityLink(client: ExtClient, kind: EntityList, e: Entity): HTMLAnchorElement {
+  return el("a", { href: client.appUrl(kind, e.id) }, e.name);
+}
+
+/** Return links to the entities of `kind` with these ids, comma-separated; "-" for none. */
+export function refs(client: ExtClient, proj: Proj, kind: EntityList, ids: string | string[] | undefined): Node | string {
+  const list = ids === undefined ? [] : typeof ids === "string" ? [ids] : ids;
+  if (list.length === 0) {
+    return "-";
+  }
+  const span = el("span");
+  list.forEach((id, i) => {
+    const e = (proj[kind] as Entity[]).find((x) => x.id === id);
+    span.append(i > 0 ? ", " : "", e === undefined ? id : entityLink(client, kind, e));
+  });
+  return span;
+}
