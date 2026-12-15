@@ -91,6 +91,8 @@ any command, such as `npm run astra user add`.
   and follows links without a reload (see [routes.md](routes.md)).
 - `ExtClient`, `App`, `AppRoute`, `AppPage`: exts in the browser (see Exts
   below, and [routes.md](routes.md)).
+- `Comp`: a part of the UI with a lifecycle, which `AppPage` extends (see
+  [pages.md](pages.md)).
 - `el()`: the DOM helper.
 
 A client type named `XxxInfo` is the client's view of the server's `Xxx`:
@@ -127,7 +129,7 @@ An ext is a folder, `{extDir}/ext-{id}`, holding:
   client's folder, or whose client files are missing.
 - its app's pages, if any, in the client's folder, under `pages/`: an
   `AppPage` per file, named for it, `pages/source-page.ts` for `SourcePage`
-  (see [routes.md](routes.md)). This is a convention; Astra does not check
+  (see [pages.md](pages.md)). This is a convention; Astra does not check
   it.
 - stylesheets, if any, in the client's folder. The index page links them in
   its head, so they load with the page. Astra shows each app's page inside
@@ -157,7 +159,8 @@ invents its own:
 
 The client shows them for pages it routes (`error-page.ts`). While a
 page's `load()` is slow, the router shows "Loading...", then the page, or
-the error page for its failure (see [routes.md](routes.md)). `fetchJson`
+the error page for its failure (see [pages.md](pages.md)). A comp within
+the page that fails shows its error in its own box instead. `fetchJson`
 throws an `HttpError` carrying the status, so the Error page can say whether
 the server or the browser failed; its Details show the error's message.
 

@@ -4,7 +4,7 @@
 //
 // EntityPage: one entity, {kind}/{id}: its fields, linking to
 // the entities it names; its props, for spaces and assets; and a
-// source's points, with their values, live
+// source's points, with their values, live: a LivePoints comp
 //
 
 import type { Asset, Entity, EntityList, Props, Source, Space, Zone } from "@astra-obi/shared/model";
@@ -17,9 +17,6 @@ import type { Data } from "../hello-client.ts";
 import { LivePoints } from "../live-points.ts";
 import { breadcrumb, fields, isKind, kinds, refs, typeName } from "../ui.ts";
 
-/** How often a source's page reads its points' values again, in ms. */
-const LIVE_INTERVAL = 10_000;
-
 export default class EntityPage extends AppPage<HelloClient> {
   /** The entity's kind, from the path. */
   #kind!: EntityList;
@@ -30,9 +27,6 @@ export default class EntityPage extends AppPage<HelloClient> {
   /** The data. */
   #data!: Data;
 
-  /** A source's points, with values; undefined for other kinds. */
-  #points: LivePoints | undefined;
-
   override async load(): Promise<void> {
     const { kind, id } = this.args;
     if (!isKind(kind)) {
@@ -41,9 +35,6 @@ export default class EntityPage extends AppPage<HelloClient> {
     this.#kind = kind;
     this.#data = await this.client.data();
     this.#entity = (this.#data.proj[kind] as Entity[]).find((x) => x.id === id) ?? this.notFound();
-    if (kind === "sources") {
-      this.#points = await LivePoints.load(id);
-    }
   }
 
   title(): string {
@@ -52,17 +43,10 @@ export default class EntityPage extends AppPage<HelloClient> {
 
   render(): Child[] {
     const body = entityBody(this.client, this.#data, this.#kind, this.#entity);
-    if (this.#points !== undefined) {
-      body.push(...this.#points.render());
+    if (this.#kind === "sources") {
+      body.push(el("h2", {}, "Points"), this.mount(new LivePoints(this.#entity.id)));
     }
     return body;
-  }
-
-  override onShow(): void {
-    const points = this.#points;
-    if (points !== undefined) {
-      this.every(LIVE_INTERVAL, () => points.update());
-    }
   }
 }
 

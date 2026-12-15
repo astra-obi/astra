@@ -75,9 +75,9 @@ matches is a 404; a path with no route for the method is a 405.
 ## App routes
 
 An app's routes, `AppRoute`s, are each a path, and the page it shows: an
-`AppPage` subclass. They are `HttpRoute`'s `path`, and a page in place of
-its handler: a page is only ever shown, so it has no method, and it has no
-access (below).
+`AppPage` subclass (see [pages.md](pages.md)). They are `HttpRoute`'s
+`path`, and a page in place of its handler: a page is only ever shown, so
+it has no method, and it has no access (below).
 
 ```ts
 routes: [
@@ -103,56 +103,6 @@ server checks the user can read the app before it serves any of its pages,
 and each server route a page calls checks its own access. A page for a user
 who cannot use part of it still shows, and the routes behind that part
 refuse them.
-
-## App pages
-
-An `AppPage` is a class, by convention in a file of its own in the client's
-`pages/` folder, such as `pages/source-page.ts`. For each navigation, the router makes a new one, given
-the ext's client side and what the path matched, and drives it through its
-lifecycle:
-
-| Method     | Called                                  | Does                                                |
-|------------|-----------------------------------------|-----------------------------------------------------|
-| `load()`   | first; async                            | reads what the page shows into its fields; optional |
-| `title()`  | after `load()`                          | returns the title, for the browser tab              |
-| `render()` | after `load()`, and on each `refresh()` | returns the content                                 |
-| `onShow()` | once the content is on the screen       | starts anything live; optional                      |
-| `onHide()` | when the page leaves, always            | stops what `onShow()` started; optional             |
-
-A page may use:
-
-| Member          | What                                                                             |
-|-----------------|----------------------------------------------------------------------------------|
-| `args`          | what the route's path matched, by name                                           |
-| `client`        | the ext's `ExtClient`, typed as the ext's own: `AppPage<HelloClient>`            |
-| `notFound()`    | throws, so Astra shows Not found: for `load()`, when the args name nothing       |
-| `refresh()`     | runs `load()` and `render()` again; the old content stays until the new is ready |
-| `every(ms, fn)` | runs `fn` every `ms`, until the page hides                                       |
-
-```ts
-export default class SourcePage extends AppPage<HelloClient> {
-  #source!: Source;
-
-  async load() {
-    const { proj } = await this.client.data();
-    this.#source = proj.sources.find((s) => s.id === this.args.id) ?? this.notFound();
-  }
-  title()  { return this.#source.name; }
-  render() { return [el("h1", {}, this.#source.name), ...]; }
-  onShow() { this.every(10_000, () => this.refresh()); }
-}
-```
-
-What the pages of an app share, such as data read once, goes on its
-`ExtClient`, which every page has as `client`.
-
-The router shows "Loading..." if `load()` is slow, and the Not found page
-for `notFound()`, or for an `HttpError` 404 from a fetch. If `load()`,
-`title()`, `render()`, or `onShow()` throws, it shows the Error page. A page
-is hidden once, whatever the reason: the user leaves it, another page is
-asked for while it loads, or it fails; `onHide()` is called only if
-`onShow()` was. Once hidden, its `every()` timers have stopped, and
-`refresh()` does nothing.
 
 ## Showing a page
 

@@ -23,13 +23,14 @@
 // A page that is not found, or fails, shows Astra's Not found or
 // Error page (error-page.ts) instead; a page slow to load shows
 // "Loading..." until it is ready. The router drives each page's
-// lifecycle (app-page.ts): it hides the page on the screen before
-// it shows the next.
+// lifecycle (comp.ts): it hides the page on the screen before it
+// shows the next.
 //
 
-import { type AppPage, hidePage, type PageHost, showPage } from "./app-page.ts";
+import type { AppPage } from "./app-page.ts";
 import type { AppRoute, AppRouteArgs } from "./app-route.ts";
-import { type Child, el } from "./dom.ts";
+import { type CompHost, hideComp, renderComp, setRoot, showComp } from "./comp.ts";
+import { el } from "./dom.ts";
 import { errorPage, loadingPage, type MessagePage, notFoundPage } from "./error-page.ts";
 import type { App, ExtClient } from "./ext-client.ts";
 import { HttpError } from "./fetch-json.ts";
@@ -71,16 +72,16 @@ export class Router {
   #current: AppPage | undefined;
 
   /**
-   * Where pages show: their refreshes, and failures after they
-   * show.
+   * The pages' host: sets the browser tab's title as each renders,
+   * and shows the Error page when one fails.
    */
-  readonly #host: PageHost = {
-    render: (page) => {
+  readonly #host: CompHost = {
+    rendered: (page) => {
       if (page === this.#current) {
-        this.#renderPage(page);
+        document.title = `${(page as AppPage).title()} - Astra`;
       }
     },
-    fail: (page, err) => this.#fail(page, err),
+    fail: (page, err) => this.#fail(page as AppPage, err),
   };
 
   /** Ctor; starts following links and history. */
@@ -138,7 +139,7 @@ export class Router {
       await this.#load(page, shown);
     } catch (err) {
       if (page !== undefined) {
-        hidePage(page);
+        hideComp(page);
       }
       if (shown === this.#shown) {
         logFailure(id, err);
@@ -147,19 +148,20 @@ export class Router {
       return;
     }
 
-    // show it, unless another page was asked for meanwhile
+    // show it, unless another page was asked for meanwhile: render
+    // it into its app's div, put that on the screen, and show it
     if (shown !== this.#shown) {
-      hidePage(page);
+      hideComp(page);
       return;
     }
     this.#current = page;
-    if (this.#renderPage(page)) {
-      try {
-        showPage(page, this.#host);
-      } catch (err) {
-        this.#fail(page, err);
-      }
+    const box = el("div", { class: `ext-${id}` });
+    setRoot(page, box, this.#host);
+    if (!renderComp(page)) {
+      return;
     }
+    this.#shell.content.replaceChildren(box);
+    showComp(page);
   }
 
   /**
@@ -201,32 +203,12 @@ export class Router {
   }
 
   /**
-   * Show `page`'s title and content, inside its app's div;
-   * return whether it rendered. If title() or render() throws,
-   * show the Error page instead, and return false.
-   */
-  #renderPage(page: AppPage): boolean {
-    let title: string;
-    let body: Child[];
-    try {
-      title = page.title();
-      body = page.render();
-    } catch (err) {
-      this.#fail(page, err);
-      return false;
-    }
-    document.title = `${title} - Astra`;
-    this.#shell.content.replaceChildren(el("div", { class: `ext-${page.client.ext.id}` }, ...body));
-    return true;
-  }
-
-  /**
    * Hide `page`, which failed with `err`, and show the Error
    * page for it, if it is still the page on the screen.
    */
   #fail(page: AppPage, err: unknown): void {
     logFailure(page.client.ext.id, err);
-    hidePage(page);
+    hideComp(page);
     if (page === this.#current) {
       this.#current = undefined;
       this.#renderMessage(errorPage(err));
@@ -236,7 +218,7 @@ export class Router {
   /** Hide the app page on the screen, if any. */
   #hideCurrent(): void {
     if (this.#current !== undefined) {
-      hidePage(this.#current);
+      hideComp(this.#current);
       this.#current = undefined;
     }
   }

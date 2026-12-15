@@ -2,27 +2,32 @@
 // SPDX-License-Identifier: MIT
 
 //
-// LivePoints: a source's Points section: a table of its points,
-// with their values, which update() reads again
+// LivePoints: a comp: a table of a source's points, with their
+// values, read again every LIVE_INTERVAL while it is on the
+// screen
 //
-// EntityPage loads it, renders it, and calls update() on a timer
-// while the page is on the screen.
+// EntityPage mounts it under its Points heading, so the page
+// shows at once, and the points load in its box.
 //
 
 import type { Point, PointVal } from "@astra-obi/shared/model";
-import { el } from "@astra-obi/client/dom";
+import { Comp } from "@astra-obi/client/comp";
+import { type Child, el } from "@astra-obi/client/dom";
 import { fetchJson } from "@astra-obi/client/fetch-json";
 import { projDataUrl } from "@astra-obi/client/urls";
 
-export class LivePoints {
+/** How often the values are read again, in ms. */
+const LIVE_INTERVAL = 10_000;
+
+export class LivePoints extends Comp {
   /** The query naming the source, for the points and values. */
   readonly #query: string;
 
   /** The source's points. */
-  readonly #points: Point[];
+  #points: Point[] = [];
 
   /** The values last read. */
-  #values: PointVal[];
+  #values: PointVal[] = [];
 
   /** A value cell per point, by id, for update() to fill in. */
   #cells = new Map<string, HTMLElement>();
@@ -30,31 +35,25 @@ export class LivePoints {
   /** The line saying when the values were last read. */
   #status: HTMLElement | undefined;
 
-  /** Ctor; load() makes one. */
-  private constructor(query: string, points: Point[], values: PointVal[]) {
-    this.#query = query;
-    this.#points = points;
-    this.#values = values;
+  /** Ctor, for the points of source `sourceId`. */
+  constructor(sourceId: string) {
+    super();
+    this.#query = `?source_id=${encodeURIComponent(sourceId)}`;
   }
 
-  /**
-   * Return source `sourceId`'s points, with their values, read
-   * now.
-   */
-  static async load(sourceId: string): Promise<LivePoints> {
-    const query = `?source_id=${encodeURIComponent(sourceId)}`;
-    const [points, values] = await Promise.all([
-      fetchJson<Point[]>(projDataUrl("points") + query),
-      fetchJson<PointVal[]>(projDataUrl("values") + query),
+  /** Read the points, and their values. */
+  override async load(): Promise<void> {
+    [this.#points, this.#values] = await Promise.all([
+      fetchJson<Point[]>(projDataUrl("points") + this.#query),
+      fetchJson<PointVal[]>(projDataUrl("values") + this.#query),
     ]);
-    return new LivePoints(query, points, values);
   }
 
-  /** Return the Points section, with the values last read. */
-  render(): Node[] {
+  /** Return the table, with the values last read. */
+  render(): Child[] {
     if (this.#points.length === 0) {
       this.#status = undefined;
-      return [el("h2", {}, "Points"), el("p", { class: "none" }, "None")];
+      return [el("p", { class: "none" }, "None")];
     }
     this.#cells = new Map(this.#points.map((p) => [p.id, el("td", { class: "val" })]));
     this.#status = el("p", { class: "live" });
@@ -72,14 +71,19 @@ export class LivePoints {
         ),
       )),
     );
-    return [el("h2", {}, "Points"), this.#status, table];
+    return [this.#status, table];
+  }
+
+  /** Read the values again, every LIVE_INTERVAL. */
+  override onShow(): void {
+    this.every(LIVE_INTERVAL, () => this.#update());
   }
 
   /**
    * Read the values again, and show them, flashing each that
    * changed; if they cannot be read, say so, and keep the old.
    */
-  async update(): Promise<void> {
+  async #update(): Promise<void> {
     if (this.#status === undefined) {
       return;
     }
