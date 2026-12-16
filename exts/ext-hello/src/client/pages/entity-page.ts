@@ -15,7 +15,7 @@ import { type Child, el } from "@astra-obi/client/dom";
 import type HelloClient from "../hello-client.ts";
 import type { Data } from "../hello-client.ts";
 import { LivePoints } from "../live-points.ts";
-import { breadcrumb, fields, isKind, kinds, refs, typeName } from "../ui.ts";
+import { breadcrumb, fields, findEntity, isKind, kinds, refs, typeName } from "../ui.ts";
 
 export default class EntityPage extends AppPage<HelloClient> {
   /** The entity's kind, from the path. */
@@ -34,7 +34,7 @@ export default class EntityPage extends AppPage<HelloClient> {
     }
     this.#kind = kind;
     this.#data = await this.client.data();
-    this.#entity = (this.#data.proj[kind] as Entity[]).find((x) => x.id === id) ?? this.notFound();
+    this.#entity = findEntity(this.#data.proj, kind, id) ?? this.notFound();
   }
 
   title(): string {

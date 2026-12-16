@@ -26,7 +26,7 @@ export class LivePoints extends Comp {
   readonly #query: string;
 
   /** The source's points. */
-  readonly #points: Point[];
+  readonly #points: readonly Point[];
 
   /** The values last read. */
   #values: PointVal[] = [];
@@ -38,7 +38,7 @@ export class LivePoints extends Comp {
   #status: HTMLElement | undefined;
 
   /** Ctor, for `points`, of source `sourceId`. */
-  constructor(sourceId: string, points: Point[]) {
+  constructor(sourceId: string, points: readonly Point[]) {
     super();
     this.#query = `?source_id=${encodeURIComponent(sourceId)}`;
     this.#points = points;

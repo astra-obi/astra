@@ -35,7 +35,7 @@ export default class ListPage extends AppPage<HelloClient> {
   render(): Child[] {
     const { proj, typeDefs } = this.#data;
     const kind = this.#kind;
-    const list: Entity[] = proj[kind];
+    const list: readonly Entity[] = proj[kind]();
     return [
       breadcrumb(this.client, proj, kinds[kind]),
       el("h1", {}, kinds[kind]),

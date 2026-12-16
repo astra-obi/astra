@@ -11,7 +11,7 @@ import type { TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { el } from "@astra-obi/client/dom";
 import type { ExtClient } from "@astra-obi/client/ext-client";
 
-/** The lists' labels, by the Proj field each lists, which is also its path segment. */
+/** The lists' labels, by the Proj method each lists, which is also its path segment. */
 export const kinds: Record<EntityList, string> = {
   zones:   "Zones",
   spaces:  "Spaces",
@@ -61,6 +61,19 @@ export function typeName(typeDefs: TypeDefs, kind: EntityList, type: string): No
   return def === undefined ? badge : el("span", {}, def.name, " ", badge);
 }
 
+/**
+ * Return the entity of `kind` with id `id`, or undefined if
+ * there is none.
+ */
+export function findEntity(proj: Proj, kind: EntityList, id: string): Entity | undefined {
+  switch (kind) {
+    case "zones":   return proj.zone(id);
+    case "spaces":  return proj.space(id);
+    case "assets":  return proj.asset(id);
+    case "sources": return proj.source(id);
+  }
+}
+
 /** Return a link to an entity's page, named by its name. */
 export function entityLink(client: ExtClient, kind: EntityList, e: Entity): HTMLAnchorElement {
   return el("a", { href: client.appUrl(kind, e.id) }, e.name);
@@ -74,7 +87,7 @@ export function refs(client: ExtClient, proj: Proj, kind: EntityList, ids: strin
   }
   const span = el("span");
   list.forEach((id, i) => {
-    const e = (proj[kind] as Entity[]).find((x) => x.id === id);
+    const e = findEntity(proj, kind, id);
     span.append(i > 0 ? ", " : "", e === undefined ? id : entityLink(client, kind, e));
   });
   return span;

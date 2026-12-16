@@ -37,7 +37,7 @@ export interface Entity {
 /**
  * The kinds of entity, each named by its list: "zones" for Zone,
  * "spaces" for Space, "assets" for Asset, "sources" for Source.
- * A project holds each kind under this name: proj.zones,
- * proj.spaces, ...
+ * A Proj lists each kind by the method of this name:
+ * `proj.zones()`, `proj.spaces()`, ...
  */
 export type EntityList = "zones" | "spaces" | "assets" | "sources";

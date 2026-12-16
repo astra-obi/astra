@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { Source } from "../src/model.ts";
+import type { Asset, Source, Space, Zone } from "../src/model.ts";
 import { Proj } from "../src/proj.ts";
 
 /** Return a source, bound to `sourceMapId` if given. */
@@ -11,9 +11,19 @@ function source(id: string, sourceMapId?: string): Source {
   return { id, name: id, type: "bacnet", addr: "", enabled: true, bound: sourceMapId !== undefined, sourceMapId };
 }
 
+const zone: Zone = { id: "z.1", name: "HVAC", type: "hvac", feedsSpaceIds: [], fedByAssetIds: [] };
+const space: Space = {
+  id: "sp.1", name: "Floor 1", type: "floor",
+  parentZoneIds: [], containsAssetIds: [], fedByAssetIds: [], props: {},
+};
+const asset: Asset = {
+  id: "a.1", name: "AHU-1", type: "mech.ahu",
+  parentZoneIds: [], fedByAssetIds: [], sourceIds: [], props: {},
+};
+
 const proj = new Proj({
-  id: 7, name: "Test", city: "", tz: "America/New_York", currency: "USD",
-  zones: [], spaces: [], assets: [],
+  id: 7, name: "Test", city: "", tz: "New_York", currency: "USD",
+  zones: [zone], spaces: [space], assets: [asset],
   sources: [source("s.1", "sm.1"), source("s.2", "sm.1"), source("s.3")],
   sourceMaps: [{ id: "sm.1", name: "VAV", points: [
     { id: 1, name: "ZN-T", type: "temp", addr: "AI1", kind: "num", unit: "°F", writable: false },
@@ -23,6 +33,33 @@ const proj = new Proj({
 });
 
 describe("Proj", () => {
+  test("finds each kind of entity by its id", () => {
+    assert.equal(proj.zone("z.1"), zone);
+    assert.equal(proj.space("sp.1"), space);
+    assert.equal(proj.asset("a.1"), asset);
+    assert.equal(proj.source("s.2")?.id, "s.2");
+    assert.equal(proj.sourceMap("sm.1")?.name, "VAV");
+  });
+
+  test("an id of another kind, or of none, finds nothing", () => {
+    assert.equal(proj.asset("z.1"), undefined);
+    assert.equal(proj.zone("z.9"), undefined);
+    assert.equal(proj.entity("a.9"), undefined);
+  });
+
+  test("entity finds one of any kind", () => {
+    assert.equal(proj.entity("z.1"), zone);
+    assert.equal(proj.entity("sp.1"), space);
+    assert.equal(proj.entity("a.1"), asset);
+    assert.equal(proj.entity("s.3")?.id, "s.3");
+  });
+
+  test("lists each kind, in order, as the same array each time", () => {
+    assert.deepEqual(proj.sources().map((s) => s.id), ["s.1", "s.2", "s.3"]);
+    assert.deepEqual(proj.zones(), [zone]);
+    assert.equal(proj.assets(), proj.assets());
+  });
+
   test("a source's points are its map's, with the source's id first", () => {
     assert.deepEqual(proj.points("s.1").map((p) => p.id), ["s.1.1", "s.1.2"]);
     assert.deepEqual(proj.points("s.2").map((p) => p.id), ["s.2.1", "s.2.2"]);
@@ -41,6 +78,9 @@ describe("Proj", () => {
   test("its JSON is its fields alone, and makes the same Proj", () => {
     const json = JSON.parse(JSON.stringify(proj));
     assert.deepEqual(Object.keys(json), ["id", "name", "city", "tz", "currency", "zones", "spaces", "assets", "sources", "sourceMaps"]);
-    assert.deepEqual(new Proj(json).points("s.2"), proj.points("s.2"));
+    const copy = new Proj(json);
+    assert.deepEqual(copy.points("s.2"), proj.points("s.2"));
+    assert.deepEqual(copy.asset("a.1"), asset);
+    assert.deepEqual(JSON.parse(JSON.stringify(copy)), json);
   });
 });
