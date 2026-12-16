@@ -18,7 +18,7 @@ test("readProj makes a Proj from the dx's reads", async () => {
     ] }],
   } as unknown as Dx;
   const proj = await readProj(dx);
-  assert.equal(proj.name, "Test");
+  assert.equal(proj.meta.name, "Test");
   assert.equal(proj.zone("z.1")?.name, "HVAC");
   assert.deepEqual(proj.points("s.1").map((p) => p.id), ["s.1.2"]);
 });

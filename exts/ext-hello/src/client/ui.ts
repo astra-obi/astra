@@ -29,7 +29,7 @@ export function isKind(s: string): s is EntityList {
  * `crumbs` in order; the last is the page itself.
  */
 export function breadcrumb(client: ExtClient, proj: Proj, ...crumbs: (Node | string)[]): HTMLElement {
-  const items = [el("a", { href: client.appUrl() }, proj.name), ...crumbs];
+  const items = [el("a", { href: client.appUrl() }, proj.meta.name), ...crumbs];
   return el("nav", { class: "breadcrumb", "aria-label": "Breadcrumb" },
     el("ol", {}, ...items.map((item, i) =>
       i === items.length - 1 ? el("li", { "aria-current": "page" }, item) : el("li", {}, item),
@@ -71,6 +71,16 @@ export function findEntity(proj: Proj, kind: EntityList, id: string): Entity | u
     case "spaces":  return proj.space(id);
     case "assets":  return proj.asset(id);
     case "sources": return proj.source(id);
+  }
+}
+
+/** Return the number of entities of `kind`. */
+export function entitySize(proj: Proj, kind: EntityList): number {
+  switch (kind) {
+    case "zones":   return proj.zoneSize();
+    case "spaces":  return proj.spaceSize();
+    case "assets":  return proj.assetSize();
+    case "sources": return proj.sourceSize();
   }
 }
 

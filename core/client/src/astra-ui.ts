@@ -24,7 +24,7 @@ export const AstraUi = {
     // init shell; the proj name fills in once it loads in the background
     const shell = new Shell(root, cx.user);
     loadProj().then(
-      (proj) => shell.setProjName(proj.name),
+      (proj) => shell.setProjName(proj.meta.name),
       (err) => console.error("astra: could not load the project", err),
     );
 

@@ -22,7 +22,7 @@ const asset: Asset = {
 };
 
 const proj = new Proj({
-  id: 7, name: "Test", city: "", tz: "New_York", currency: "USD",
+  meta: { id: 7, name: "Test", city: "", tz: "New_York", currency: "USD" },
   zones: [zone], spaces: [space], assets: [asset],
   sources: [source("s.1", "sm.1"), source("s.2", "sm.1"), source("s.3")],
   sourceMaps: [{ id: "sm.1", name: "VAV", points: [
@@ -54,10 +54,20 @@ describe("Proj", () => {
     assert.equal(proj.entity("s.3")?.id, "s.3");
   });
 
-  test("lists each kind, in order, as the same array each time", () => {
-    assert.deepEqual(proj.sources().map((s) => s.id), ["s.1", "s.2", "s.3"]);
-    assert.deepEqual(proj.zones(), [zone]);
-    assert.equal(proj.assets(), proj.assets());
+  test("lists each kind, in order, as a new iterator each call", () => {
+    assert.deepEqual(proj.sources().map((s) => s.id).toArray(), ["s.1", "s.2", "s.3"]);
+    assert.deepEqual(proj.zones().toArray(), [zone]);
+    const assets = proj.assets();
+    assert.deepEqual(assets.toArray(), [asset]);
+    assert.deepEqual(assets.toArray(), []);
+    assert.deepEqual(proj.assets().toArray(), [asset]);
+  });
+
+  test("sizes each kind", () => {
+    assert.deepEqual(
+      [proj.zoneSize(), proj.spaceSize(), proj.assetSize(), proj.sourceSize(), proj.sourceMapSize()],
+      [1, 1, 1, 3, 1],
+    );
   });
 
   test("a source's points are its map's, with the source's id first", () => {
@@ -77,7 +87,7 @@ describe("Proj", () => {
 
   test("its JSON is its fields alone, and makes the same Proj", () => {
     const json = JSON.parse(JSON.stringify(proj));
-    assert.deepEqual(Object.keys(json), ["id", "name", "city", "tz", "currency", "zones", "spaces", "assets", "sources", "sourceMaps"]);
+    assert.deepEqual(Object.keys(json), ["meta", "zones", "spaces", "assets", "sources", "sourceMaps"]);
     const copy = new Proj(json);
     assert.deepEqual(copy.points("s.2"), proj.points("s.2"));
     assert.deepEqual(copy.asset("a.1"), asset);

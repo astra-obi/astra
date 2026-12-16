@@ -5,12 +5,8 @@
 // Data infrastructure layer
 //
 
-import type { Asset, PointVal, Source, SourceMap, Space, Zone } from "@astra-obi/shared/model";
-import type { Proj } from "@astra-obi/shared/proj";
+import type { Asset, PointVal, ProjMeta, Source, SourceMap, Space, Zone } from "@astra-obi/shared/model";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
-
-/** A project's metadata: the part of Proj from /v1/project. */
-export type ProjMeta = Pick<Proj, "id" | "name" | "area" | "city" | "tz" | "currency">;
 
 /**
  * Base class for a `dx` implementations. Dx provides the data

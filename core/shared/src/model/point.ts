@@ -1,58 +1,56 @@
 // Copyright (c) The Astra-OBI Authors
 // SPDX-License-Identifier: MIT
 
-//
-// Point, and its EnumState
-//
-// A source's points come from its source map (source-map.ts),
-// which Proj has, so they are known with the project; their
-// values are read as needed. Field names follow Novant's, in
-// camelCase.
-//
-
 //////////////////////////////////////////////////////////////////////////
 // Point
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * A point: one value a source provides, such as a temperature or
- * a fan's status.
+ * Point models the resolved point on a `Source`. Sources define
+ * points using a reusable `SourceMap`.  The `Point` echos most
+ * of what the source map has defined, but will add the resovled
+ * qualfied point `id`, eg: `s.1.3`
  */
 export interface Point {
-  /** Id: "s.1.2", point 2 of source s.1. */
+  /** Resolved point id on parent source, eg: "s.1.2". */
   id: string;
 
-  /** Name, as the source gives it. */
+  /** Human readable name of point. */
   name: string;
 
-  /** Point type id: "zone_air_temp_sensor". */
+  /** Point type id, eg: "zone_air_temp_sensor". */
   type: string;
 
-  /** Address on the source: "AI1", "40001". */
+  /** Protocol specific address used to read/write point data, eg: "av.5". */
   addr: string;
 
   /**
-   * How to read its value: a number, a boolean (0 or 1), or an
-   * enum (a state's val).
+   * Kind for point data.  Novant stores all points as a 64-bit
+   * floating point, so `kind` is used to inform the shape:
+   *  - `num`: a numeric floating point value
+   *  - `bool`: a boolean value (0=false, 1=true)
+   *  - `enum`: an enumerated state where value is the ordinal
    */
   kind: "num" | "bool" | "enum";
 
-  /** Unit of a "num" value: "°F", "%". */
+  /**
+   * Engineering unit for point values, eg: "°F", "%", or
+   * `undefined` if unknown.
+   */
   unit?: string;
 
   /**
-   * Names of the values of a "bool" or "enum" point, if it has
-   * them.
+   * Optional meta-data for enumerated states for `bool` or `enum`
+   * points, or `undefined` if not applicable or not provided.
    */
   enumStates?: EnumState[];
 
   /**
-   * Description, as the source gives it; many controllers put
-   * the point's meaning here.
+   * Description for this point, or `undefined` if not provided.
    */
   desc?: string;
 
-  /** Whether the point can be written to. */
+  /** True if this point is writable or `false` if read-only. */
   writable: boolean;
 }
 
@@ -60,11 +58,11 @@ export interface Point {
 // EnumState
 //////////////////////////////////////////////////////////////////////////
 
-/** One named value of a "bool" or "enum" point. */
+/** An enumerated state value for a `bool` or `enum` point. */
 export interface EnumState {
-  /** The value. */
+  /** Ordingal value of state. */
   val: number;
 
-  /** The value's name: "Occupied", "On". */
+  /** Human readable name of state, eg: "Occupied", "On". */
   name: string;
 }

@@ -1,191 +1,162 @@
 // Copyright (c) The Astra-OBI Authors
 // SPDX-License-Identifier: MIT
 
-//
-// Proj: a Novant project, as Astra models it: its metadata, its
-// block model entities (model/), and what is resolved from them,
-// such as a source's points. Both the server and the browser run
-// this file.
-//
-
-import type { Asset, Entity, Point, Source, SourceMap, Space, Zone } from "./model.ts";
+import type { Asset, Entity, Point, ProjMeta, Source, SourceMap, Space, Zone } from "./model.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Proj
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * A Novant project: its metadata, such as its name and time
- * zone, and its block model, Novant's model of a building.
- *
- * The block model is four kinds of entity: zones (how spaces are
- * controlled), spaces (where things are), assets (the
- * equipment), and sources (the devices and services providing
- * points). Each kind has a method for one, by id, and one for
- * all: `asset(id)` and `assets()`. Entities refer to each other
- * by id, such as a space's `parentSpaceId`: `space(id)` finds
- * it, and `entity(id)` finds one of any kind.
- *
- * A source's points are not a list of their own: `points()`
- * resolves them from the source's `SourceMap`. Their values are
- * not here at all: they change, so they are read as needed.
- *
- * The server makes a `Proj` from what the dx reads, and sends it
- * to the browser as JSON; the browser makes a `Proj` from the
- * JSON. Treat it as read-only: what it returns is shared, by
- * every caller.
+ * A Novant project which models the semantic model of a building
+ * or campus.
  */
 export class Proj {
-  //
-  // project metadata
-  //
 
-  /** Id, Novant's: 12345. */
-  readonly id: number;
-
-  /** Display name: "ACME Labs". */
-  readonly name: string;
-
-  /** Gross floor area; undefined if not set. */
-  readonly area?: number;
-
-  /** Where it is: "Richmond, VA". */
-  readonly city: string;
+//////////////////////////////////////////////////////////////////////////
+// Construction
+//////////////////////////////////////////////////////////////////////////
 
   /**
-   * Time zone, by its IANA name less the region: "New_York" for
-   * "America/New_York".
-   */
-  readonly tz: string;
-
-  /**
-   * Currency, as its ISO 4217 code: "USD". Every "currency" prop
-   * is in it, as a whole number of its minor unit: for USD,
-   * cents, so 2500 is $25.00.
-   */
-  readonly currency: string;
-
-  //
-  // project block model
-  //
-
-  /** Its zones. */
-  readonly #zones: ById<Zone>;
-
-  /** Its spaces. */
-  readonly #spaces: ById<Space>;
-
-  /** Its assets. */
-  readonly #assets: ById<Asset>;
-
-  /** Its sources. */
-  readonly #sources: ById<Source>;
-
-  /** Its source maps. */
-  readonly #sourceMaps: ById<SourceMap>;
-
-  /** Each source's points, by source id, once resolved. */
-  readonly #points = new Map<string, Point[]>();
-
-  /**
-   * Ctor, from the project's fields: as the dx reads them, or as
-   * the JSON the server sends. The lists are taken as they are:
-   * not copied, or checked.
+   * @nodoc Construct a new project from given fields. This is
+   * a framework constructor only called internally.
    */
   constructor(fields: ProjFields) {
-    this.id = fields.id;
-    this.name = fields.name;
-    this.area = fields.area;
-    this.city = fields.city;
-    this.tz = fields.tz;
-    this.currency = fields.currency;
-    this.#zones = new ById(fields.zones);
-    this.#spaces = new ById(fields.spaces);
-    this.#assets = new ById(fields.assets);
-    this.#sources = new ById(fields.sources);
-    this.#sourceMaps = new ById(fields.sourceMaps);
-  }
-
-  /** Return zone `id`, or undefined if there is none. */
-  zone(id: string): Zone | undefined {
-    return this.#zones.get(id);
+    this.meta        = fields.meta;
+    this.#zones      = Proj.#toMap(fields.zones);
+    this.#spaces     = Proj.#toMap(fields.spaces);
+    this.#assets     = Proj.#toMap(fields.assets);
+    this.#sources    = Proj.#toMap(fields.sources);
+    this.#sourceMaps = Proj.#toMap(fields.sourceMaps);
   }
 
   /**
-   * Return its zones: operational groupings, such as HVAC and
-   * lighting.
+   * Return `list` as a map by id, in its order. The list is not
+   * kept: the map is the only store.
    */
-  zones(): readonly Zone[] {
-    return this.#zones.list;
+  static #toMap<T extends { id: string }>(list: readonly T[]): Map<string, T> {
+    const map = new Map<string, T>();
+    for (const x of list) map.set(x.id, x);
+    return map;
   }
 
-  /** Return space `id`, or undefined if there is none. */
-  space(id: string): Space | undefined {
-    return this.#spaces.get(id);
-  }
+//////////////////////////////////////////////////////////////////////////
+// Meta
+//////////////////////////////////////////////////////////////////////////
 
-  /**
-   * Return its spaces: the physical layout, such as buildings,
-   * floors, and rooms.
-   */
-  spaces(): readonly Space[] {
-    return this.#spaces.list;
-  }
-
-  /** Return asset `id`, or undefined if there is none. */
-  asset(id: string): Asset | undefined {
-    return this.#assets.get(id);
-  }
+  /** Project meta data. */
+  readonly meta: ProjMeta;
 
   /**
-   * Return its assets: the equipment, such as AHUs, VAVs, and
-   * meters.
-   */
-  assets(): readonly Asset[] {
-    return this.#assets.list;
-  }
-
-  /** Return source `id`, or undefined if there is none. */
-  source(id: string): Source | undefined {
-    return this.#sources.get(id);
-  }
-
-  /**
-   * Return its sources: the devices and services providing
-   * points.
-   */
-  sources(): readonly Source[] {
-    return this.#sources.list;
-  }
-
-  /**
-   * Return entity `id`, of any kind: "a.1" is an asset, "z.1" a
-   * zone. Undefined if there is none.
+   * Return entity for given `id`, of any kind: "a.1" is an asset, "z.1" a
+   * zone. Returns `undefined` if entity id is not found.
    */
   entity(id: string): Entity | undefined {
     return this.zone(id) ?? this.space(id) ?? this.asset(id) ?? this.source(id);
   }
 
-  /** Return source map `id`, or undefined if there is none. */
+//////////////////////////////////////////////////////////////////////////
+// Zones
+//////////////////////////////////////////////////////////////////////////
+
+  /** Return zone for given `id`, or `undefined` if not found. */
+  zone(id: string): Zone | undefined {
+    return this.#zones.get(id);
+  }
+
+  /** Return a new interator for zones in this project. */
+  zones(): IteratorObject<Zone> {
+    return this.#zones.values();
+  }
+
+  /** Return the number of zones in this project. */
+  zoneSize(): number {
+    return this.#zones.size;
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Spaces
+//////////////////////////////////////////////////////////////////////////
+
+  /** Return space for given `id`, or `undefined` if not found. */
+  space(id: string): Space | undefined {
+    return this.#spaces.get(id);
+  }
+
+  /** Return a new interator for spaces in this project. */
+  spaces(): IteratorObject<Space> {
+    return this.#spaces.values();
+  }
+
+  /** Return the number of spaces in this project. */
+  spaceSize(): number {
+    return this.#spaces.size;
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Assets
+//////////////////////////////////////////////////////////////////////////
+
+  /** Return asset for given `id`, or `undefined` if not found. */
+  asset(id: string): Asset | undefined {
+    return this.#assets.get(id);
+  }
+
+  /** Return a new interator for assets in this project. */
+  assets(): IteratorObject<Asset> {
+    return this.#assets.values();
+  }
+
+  /** Return the number of asset in this project. */
+  assetSize(): number {
+    return this.#assets.size;
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Sources
+//////////////////////////////////////////////////////////////////////////
+
+  /** Return source for given `id`, or `undefined` if not found. */
+  source(id: string): Source | undefined {
+    return this.#sources.get(id);
+  }
+
+  /** Return a new interator for sources in this project. */
+  sources(): IteratorObject<Source> {
+    return this.#sources.values();
+  }
+
+  /** Return the number of sources in this project. */
+  sourceSize(): number {
+    return this.#sources.size;
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Source Maps
+//////////////////////////////////////////////////////////////////////////
+
+  /** Return source map for given `id`, or `undefined` if not found. */
   sourceMap(id: string): SourceMap | undefined {
     return this.#sourceMaps.get(id);
   }
 
-  /**
-   * Return its source maps: templates of points, each shared by
-   * the sources bound to it. `points()` resolves a source's
-   * points from its map.
-   */
-  sourceMaps(): readonly SourceMap[] {
-    return this.#sourceMaps.list;
+  /** Return a new interator for source maps in this project. */
+  sourceMaps(): IteratorObject<SourceMap> {
+    return this.#sourceMaps.values();
   }
 
+  /** Return the number of source maps. */
+  sourceMapSize(): number {
+    return this.#sourceMaps.size;
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Points
+//////////////////////////////////////////////////////////////////////////
+
   /**
-   * Return source `sourceId`'s points: its source map's, each
-   * with the source's id before the map point's, so map point 2
-   * is "s.7.2" on source "s.7". Resolved on the first ask, then
-   * cached, so each ask returns the same array. None for a
-   * source that is unbound, or not in the project.
+   * Return resolved point list for a given `sourceId`, or
+   * `undefined` if not found.
    */
   points(sourceId: string): readonly Point[] {
     let points = this.#points.get(sourceId);
@@ -200,49 +171,37 @@ export class Proj {
     return points;
   }
 
+//////////////////////////////////////////////////////////////////////////
+// Serialization
+//////////////////////////////////////////////////////////////////////////
+
   /**
    * @nodoc Return its fields, which `JSON.stringify` writes: a
    * `Proj` made from them is the same.
    */
   toJSON(): ProjFields {
     return {
-      id: this.id,
-      name: this.name,
-      area: this.area,
-      city: this.city,
-      tz: this.tz,
-      currency: this.currency,
-      zones: this.#zones.list,
-      spaces: this.#spaces.list,
-      assets: this.#assets.list,
-      sources: this.#sources.list,
-      sourceMaps: this.#sourceMaps.list,
+      meta: this.meta,
+      zones: [...this.#zones.values()],
+      spaces: [...this.#spaces.values()],
+      assets: [...this.#assets.values()],
+      sources: [...this.#sources.values()],
+      sourceMaps: [...this.#sourceMaps.values()],
     };
   }
-}
 
 //////////////////////////////////////////////////////////////////////////
-// ById
+// Fields
 //////////////////////////////////////////////////////////////////////////
 
-/** A list of things with ids, and each by its id. */
-class ById<T extends { id: string }> {
-  /** The list, in its order. */
-  readonly list: readonly T[];
+  readonly #zones: Map<string, Zone>;
+  readonly #spaces: Map<string, Space>;
+  readonly #assets: Map<string, Asset>;
+  readonly #sources: Map<string, Source>;
+  readonly #sourceMaps: Map<string, SourceMap>;
 
-  /** Each, by its id. */
-  readonly #byId: Map<string, T>;
-
-  /** Ctor, from the list, taken as it is. */
-  constructor(list: readonly T[]) {
-    this.list = list;
-    this.#byId = new Map(list.map((x) => [x.id, x]));
-  }
-
-  /** Return the one with `id`, or undefined if none. */
-  get(id: string): T | undefined {
-    return this.#byId.get(id);
-  }
+  // resolved cache map
+  readonly #points = new Map<string, Point[]>();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -254,7 +213,10 @@ class ById<T extends { id: string }> {
  * metadata, and its block model, as lists. Not exported: only
  * `Proj` reads and writes it.
  */
-interface ProjFields extends Pick<Proj, "id" | "name" | "area" | "city" | "tz" | "currency"> {
+interface ProjFields {
+  /** Its metadata. */
+  meta: ProjMeta;
+
   /** Its zones, in Novant's order. */
   zones: readonly Zone[];
 

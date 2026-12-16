@@ -11,7 +11,7 @@ import type { Proj } from "@astra-obi/shared/proj";
 import { AppPage } from "@astra-obi/client/app-page";
 import { type Child, el } from "@astra-obi/client/dom";
 import type HelloClient from "../hello-client.ts";
-import { fields, kinds } from "../ui.ts";
+import { entitySize, fields, kinds } from "../ui.ts";
 import { errorSamples } from "./samples-page.ts";
 
 export default class ProjPage extends AppPage<HelloClient> {
@@ -28,16 +28,17 @@ export default class ProjPage extends AppPage<HelloClient> {
 
   render(): Child[] {
     const proj = this.#proj;
+    const meta = proj.meta;
     return [
-      el("h1", {}, proj.name),
+      el("h1", {}, meta.name),
       fields([
-        ["Id",        el("span", { class: "id" }, String(proj.id))],
-        ["City",      proj.city],
-        ["Area",      proj.area?.toLocaleString() ?? "-"],
-        ["Time zone", proj.tz],
+        ["Id",        el("span", { class: "id" }, String(meta.id))],
+        ["City",      meta.city],
+        ["Area",      meta.area?.toLocaleString() ?? "-"],
+        ["Time zone", meta.tz],
         ...Object.entries(kinds).map(([kind, label]): [string, Node] => [
           label,
-          el("a", { href: this.client.appUrl(kind) }, `${proj[kind as EntityList].length} ${label.toLowerCase()}`),
+          el("a", { href: this.client.appUrl(kind) }, `${entitySize(proj, kind as EntityList)} ${label.toLowerCase()}`),
         ]),
         ["Error pages", el("a", { href: this.client.appUrl("samples") }, `${errorSamples(this.client).length} samples`)],
       ]),

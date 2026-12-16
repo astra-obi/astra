@@ -1,10 +1,6 @@
 // Copyright (c) The Astra-OBI Authors
 // SPDX-License-Identifier: MIT
 
-//
-// PointVal
-//
-
 /** A point's current value, as last read from its source. */
 export interface PointVal {
   /** The point's id: "s.1.2". */

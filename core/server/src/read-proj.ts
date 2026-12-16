@@ -22,5 +22,5 @@ export async function readProj(dx: Dx): Promise<Proj> {
     dx.sources(),
     dx.sourceMaps(),
   ]);
-  return new Proj({ ...meta, zones, spaces, assets, sources, sourceMaps });
+  return new Proj({ meta, zones, spaces, assets, sources, sourceMaps });
 }

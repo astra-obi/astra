@@ -52,7 +52,7 @@ async function modAs(u: User, failing = false): Promise<RootMod> {
     },
     values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
   };
-  const proj = async () => new Proj({ ...meta, zones: [], spaces: [], assets: [], sources: [], sourceMaps: [] });
+  const proj = async () => new Proj({ meta, zones: [], spaces: [], assets: [], sources: [], sourceMaps: [] });
   const cx = { version: "0.0.0", dx, proj } as unknown as ServerContext;
   const ext = await loadExt(extDir, "demo", cx);
   const astrad = { cx, exts: [ext] } as unknown as Astrad;
@@ -133,7 +133,7 @@ describe("RootMod project URLs", () => {
     assert.equal((await get(mod, "/proj/7/app/demo/zones/z.1")).status, 200);
     const res = await get(mod, "/data/proj/7");
     assert.equal(res.status, 200);
-    assert.equal(((await res.json()) as { name: string }).name, "Test");
+    assert.equal(((await res.json()) as { meta: { name: string } }).meta.name, "Test");
   });
 
   test("any other project is a 404", async () => {

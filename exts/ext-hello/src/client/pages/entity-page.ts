@@ -135,7 +135,7 @@ function propValue(proj: Proj, type: string, value: string | number | boolean): 
       return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { dateStyle: "medium" });
     }
     case "currency": {
-      const fmt = new Intl.NumberFormat(undefined, { style: "currency", currency: proj.currency });
+      const fmt = new Intl.NumberFormat(undefined, { style: "currency", currency: proj.meta.currency });
       const digits = fmt.resolvedOptions().maximumFractionDigits ?? 2;
       return fmt.format(Number(value) / 10 ** digits);
     }
