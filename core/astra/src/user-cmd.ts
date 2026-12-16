@@ -10,7 +10,7 @@
 // npm as is: npm keeps any --option before a `--` for itself.
 //
 
-import type { Env } from "@astra-obi/server/env";
+import type { Env } from "@astra-obi/server/internal/env";
 import type { Log } from "@astra-obi/server/log";
 import { Store } from "@astra-obi/server/internal/store/store";
 import { UserError, UserStore } from "@astra-obi/server/internal/store/user-store";

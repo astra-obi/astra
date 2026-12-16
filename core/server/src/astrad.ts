@@ -18,7 +18,7 @@ import type { Ext } from "./ext.ts";
 import { loadExt } from "./ext-load.ts";
 import { type Httpd, serve } from "./httpd.ts";
 import { RootMod } from "./root-mod.ts";
-import type { ServerContext } from "./server-context.ts";
+import type { CoreContext } from "./core-context.ts";
 import { Store } from "./store/store.ts";
 
 /** How often expired sessions are deleted: hourly. A stale cookie is refused anyway. */
@@ -26,7 +26,7 @@ const PRUNE_MS = 60 * 60 * 1000;
 
 export class Astrad {
   /** What this daemon runs with: env, config, log, secrets, dx. */
-  readonly cx: ServerContext;
+  readonly cx: CoreContext;
 
   /** Exts for this daemon, loaded by start(), in astra.json order. */
   get exts(): readonly Ext[] {
@@ -45,7 +45,7 @@ export class Astrad {
   #crond: Crond | undefined;
 
   /** Ctor. */
-  constructor(cx: ServerContext) {
+  constructor(cx: CoreContext) {
     this.cx = cx;
   }
 

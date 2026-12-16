@@ -1,39 +1,24 @@
 // Copyright (c) The Astra-OBI Authors
 // SPDX-License-Identifier: MIT
 
-//
-// ServerContext
-//
-
 import type { Proj } from "@astra-obi/shared/proj";
-import type { Config } from "./config.ts";
-import type { Dx } from "./dx.ts";
-import type { Env } from "./env.ts";
 import type { Log } from "./log.ts";
-import type { Secrets } from "./secrets.ts";
 
+//////////////////////////////////////////////////////////////////////////
+// ServerContext
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Server side context for an extension.
+ */
 export interface ServerContext {
-  /** Astra's version, from its package.json. */
+  /** Astra version for this instance, eg: `"0.3.0"`. */
   readonly version: string;
 
-  /** Env for this context. */
-  readonly env: Env;
-
-  /** Config for this context. */
-  readonly config: Config;
-
-  /** Log instance for this context. */
+  /** Log instance. */
   readonly log: Log;
 
-  /** Secrets for this context. */
-  readonly secrets: Secrets;
-
-  /** Data layer for this context. */
-  readonly dx: Dx;
-
-  /**
-   * Return the project, read from the data layer. Each call
-   * reads it again.
-   */
+  // TODO: this will get cached
+  /** Current project for this context. */
   proj(): Promise<Proj>;
 }

@@ -194,7 +194,7 @@ function readableExts(astrad: Astrad, user: User): readonly Ext[] {
 
 /**
  * The client context, as JSON for the client's ClientContext: only what the
- * client may see. Never the ServerContext itself: it holds the secrets. The
+ * client may see. Never the CoreContext itself: it holds the secrets. The
  * exts are only those `user` can read, so the client loads no others, and
  * needs no access rules of its own.
  */

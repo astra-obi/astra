@@ -11,7 +11,7 @@ import type { Astrad } from "../src/astrad.ts";
 import type { Auth } from "../src/auth.ts";
 import { loadExt } from "../src/ext-load.ts";
 import { RootMod } from "../src/root-mod.ts";
-import type { ServerContext } from "../src/server-context.ts";
+import type { CoreContext } from "../src/core-context.ts";
 import type { User } from "../src/user.ts";
 import { user } from "./test-user.ts";
 
@@ -53,7 +53,7 @@ async function modAs(u: User, failing = false): Promise<RootMod> {
     values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
   };
   const proj = async () => new Proj({ meta, zones: [], spaces: [], assets: [], sources: [], sourceMaps: [] });
-  const cx = { version: "0.0.0", dx, proj } as unknown as ServerContext;
+  const cx = { version: "0.0.0", dx, proj } as unknown as CoreContext;
   const ext = await loadExt(extDir, "demo", cx);
   const astrad = { cx, exts: [ext] } as unknown as Astrad;
   const auth = { currentUser: async () => u, routes: () => [] } as unknown as Auth;

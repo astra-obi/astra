@@ -6,14 +6,10 @@
   "description": "The Astra HTTP server",
   "exports": {
     "./access": "./src/access.ts",
-    "./config": "./src/config.ts",
-    "./dx": "./src/dx.ts",
-    "./env": "./src/env.ts",
     "./ext": "./src/ext.ts",
     "./ext-server": "./src/ext-server.ts",
     "./http-route": "./src/http-route.ts",
     "./log": "./src/log.ts",
-    "./secrets": "./src/secrets.ts",
     "./server-context": "./src/server-context.ts",
     "./internal/*": "./src/*.ts"
   },

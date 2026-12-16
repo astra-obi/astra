@@ -31,7 +31,6 @@ export interface Config {
 }
 
 /**
- * @nodoc
  * What each setting is when astra.json leaves it out.
  */
 export const DEFAULTS: Config = {
@@ -41,7 +40,6 @@ export const DEFAULTS: Config = {
 };
 
 /**
- * @nodoc
  * Read and check astra.json, by default the one where Astra runs. A missing
  * or malformed one is an error, saying where.
  */
@@ -65,7 +63,6 @@ export async function readConfig(path = resolve("astra.json")): Promise<Config> 
 }
 
 /**
- * @nodoc
  * Check a parsed astra.json and fill in defaults. Throws, saying
  * what is wrong and where.
  */

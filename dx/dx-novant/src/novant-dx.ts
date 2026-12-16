@@ -5,8 +5,8 @@
 // Astra dx for Novant, on @novant/sdk
 //
 
-import { Dx } from "@astra-obi/server/dx";
-import type { Secrets } from "@astra-obi/server/secrets";
+import { Dx } from "@astra-obi/server/internal/dx";
+import type { Secrets } from "@astra-obi/server/internal/secrets";
 import type { Asset, PointVal, ProjMeta, Props, Source, SourceMap, Space, Zone } from "@astra-obi/shared/model";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { type EnumState, NovantClient, type Project, type SourceMapPoint, type TypedefList } from "@novant/sdk";

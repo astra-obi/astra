@@ -18,7 +18,6 @@ export interface Secrets {
 }
 
 /**
- * @nodoc
  * Load secrets from env vars and .env file (if exists).
  */
 export async function loadSecrets(

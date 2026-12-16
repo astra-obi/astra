@@ -12,12 +12,12 @@
 import { join, resolve } from "node:path";
 import { NovantDx } from "@astra-obi/dx-novant/novant-dx";
 import { Astrad } from "@astra-obi/server/internal/astrad";
-import { readConfig } from "@astra-obi/server/config";
-import type { Env } from "@astra-obi/server/env";
+import { readConfig } from "@astra-obi/server/internal/config";
+import type { Env } from "@astra-obi/server/internal/env";
 import { Log } from "@astra-obi/server/log";
 import { readProj } from "@astra-obi/server/internal/read-proj";
-import { loadSecrets } from "@astra-obi/server/secrets";
-import type { ServerContext } from "@astra-obi/server/server-context";
+import { loadSecrets } from "@astra-obi/server/internal/secrets";
+import type { CoreContext } from "@astra-obi/server/internal/core-context";
 import pkg from "../package.json" with { type: "json" };
 import { userCmd } from "./user-cmd.ts";
 
@@ -68,7 +68,7 @@ async function start(env: Env): Promise<void> {
     const dx = new NovantDx({ secrets });
 
     // start astrad
-    const cx: ServerContext = { version: pkg.version, env, config, log, secrets, dx, proj: () => readProj(dx) };
+    const cx: CoreContext = { version: pkg.version, env, config, log, secrets, dx, proj: () => readProj(dx) };
     const astrad = new Astrad(cx);
     await astrad.start();
 
