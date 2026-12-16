@@ -1,37 +1,24 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// Ext: Astra extension
-//
-
 import type { ExtServer } from "./ext-server.ts";
 
+//////////////////////////////////////////////////////////////////////////
+// Ext
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Represents an extension loaded by the framework, including its
+ * metadata, client resources, and server-side functionality.
+ */
 export class Ext {
-  /** The unique extension id: lowercase letters, digits, and dashes; its folder is ext-{id}. */
-  readonly id: string;
 
-  /** The extension display name. */
-  readonly name: string;
-
-  /** The ext's version, from ext.json. */
-  readonly version: string;
-
-  /** The ext's folder: where its ext.json is. */
-  readonly dir: string;
-
-  /** The ext's client module, relative to `dir`; undefined for none. */
-  readonly clientJs: string | undefined;
-
-  /** The ext's stylesheets, relative to `dir`, in order; empty for none. */
-  readonly clientCss: readonly string[];
-
-  /** The ext's server side: its ExtServer subclass, or a plain ExtServer. */
-  readonly server: ExtServer;
+//////////////////////////////////////////////////////////////////////////
+// Constructor
+//////////////////////////////////////////////////////////////////////////
 
   /**
-   * @nodoc
-   * Ctor; `makeServer` builds the server side, given this ext.
+   * @nodoc Framework use only.
    */
   constructor(
     id: string,
@@ -50,4 +37,29 @@ export class Ext {
     this.clientCss = clientCss;
     this.server = makeServer(this);
   }
+
+//////////////////////////////////////////////////////////////////////////
+// Fields
+//////////////////////////////////////////////////////////////////////////
+
+  /** Unique extension identifier. May contain letters, digits, and dashes. */
+  readonly id: string;
+
+  /** Extension display name. */
+  readonly name: string;
+
+  /** Extension version. */
+  readonly version: string;
+
+  /** Extension directory containing `ext.json`. */
+  readonly dir: string;
+
+  /** Client module path relative to `dir`, or `undefined` if none. */
+  readonly clientJs: string | undefined;
+
+  /** Client stylesheet paths relative to `dir`, in load order. */
+  readonly clientCss: readonly string[];
+
+  /** Server-side extension instance. */
+  readonly server: ExtServer;
 }

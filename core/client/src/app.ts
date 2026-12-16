@@ -17,7 +17,7 @@ export interface AppOptions {
 
   /** The app's routes, in the order the router tries them. */
   readonly routes: readonly AppRoute[];
-}˝
+}
 
 /**
  * An ext's app: a tab in the shell, and its pages, under
