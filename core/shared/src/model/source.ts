@@ -7,9 +7,13 @@ import type { Entity } from "./entity.ts";
 // Source
 //////////////////////////////////////////////////////////////////////////
 
-/** Source models a data source for live and trend data. */
+/**
+ * Source models a data source for live and trend data.
+ * For sources, the `type` indicates the protocol used
+ * for this source, eg: `"bacnet"`.
+ */
 export interface Source extends Entity {
-  /** Protocl specific network address, eg: "10.0.0.110:47808". */
+  /** Protocol specific network address, eg: "10.0.0.110:47808". */
   addr: string;
 
   /** Whether its points are read. */
