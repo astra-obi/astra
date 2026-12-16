@@ -142,12 +142,15 @@ export class NovantDx extends Dx {
 // Mapping
 //////////////////////////////////////////////////////////////////////////
 
-/** Return an entity's props, keeping only values JSON can carry as they are. */
+/**
+ * Return an entity's props, each value a string: Novant sends
+ * them as strings, but for currency, a number.
+ */
 function props(raw: Record<string, unknown> | undefined): Props {
   const out: Props = {};
   for (const [k, v] of Object.entries(raw ?? {})) {
-    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
-      out[k] = v;
+    if (typeof v === "string" || typeof v === "number") {
+      out[k] = String(v);
     }
   }
   return out;

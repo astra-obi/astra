@@ -1,9 +1,12 @@
 // Copyright (c) The Astra-OBI Authors
 // SPDX-License-Identifier: MIT
 
+//////////////////////////////////////////////////////////////////////////
+// ProjMeta
+//////////////////////////////////////////////////////////////////////////
+
 /**
- * A project's metadata: Novant's record of the project itself,
- * such as its name and time zone, apart from its block model.
+ * Project meta data.
  */
 export interface ProjMeta {
   /** Unique project ID in Novant. */

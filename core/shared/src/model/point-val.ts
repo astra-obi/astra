@@ -1,26 +1,31 @@
 // Copyright (c) The Astra-OBI Authors
 // SPDX-License-Identifier: MIT
 
-/** A point's current value, as last read from its source. */
+//////////////////////////////////////////////////////////////////////////
+// PointVal
+//////////////////////////////////////////////////////////////////////////
+
+/** Live value of a point. */
 export interface PointVal {
-  /** The point's id: "s.1.2". */
+  /** Qualified point id for this value, eg: "s.1.2". */
   id: string;
 
   /**
-   * The value: a number ("bool" is 0 or 1, "enum" a state's
-   * val); "na" if the source gave a value that is not a number;
-   * null if none is known.
+   * Data value for this instance or `null` if unknown. If the
+   * point is in fault or could not be read due to a fault the
+   * value will be the string `"na"`. See  {@link Point.kind}
+   * for details on how boolean and enums are handled.
    */
   val: number | "na" | null;
 
   /**
-   * How the last read went: "ok", "fault" (it failed), or
-   * "unknown".
+   * Status of point read: "ok", "fault", or "unknown".
    */
   status: "ok" | "fault" | "unknown";
 
   /**
-   * Error code from the source, set only when status is "fault".
+   * Error code if point is in "fault".
+   * See [Error Codes](https://docs.novant.io/platform/error-codes).
    */
   errCode?: string;
 }

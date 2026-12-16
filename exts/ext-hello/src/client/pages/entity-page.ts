@@ -122,17 +122,17 @@ function propsTable(proj: Proj, defs: PropDef[], props: Props): Node {
   }
   return fields([
     ...known.map((d): [string, string] => [d.name, propValue(proj, d.type, props[d.id])]),
-    ...unknown.map((k): [string, string] => [k, String(props[k])]),
+    ...unknown.map((k): [string, string] => [k, props[k]]),
   ]);
 }
 
 /** Return a prop's value for display, as its PropDef's type says to read it (see Props). */
-function propValue(proj: Proj, type: string, value: string | number | boolean): string {
+function propValue(proj: Proj, type: string, value: string): string {
   switch (type) {
     case "date": {
-      const [y, m, d] = String(value).split("-").map(Number);
+      const [y, m, d] = value.split("-").map(Number);
       const date = new Date(y, m - 1, d);
-      return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString(undefined, { dateStyle: "medium" });
+      return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { dateStyle: "medium" });
     }
     case "currency": {
       const fmt = new Intl.NumberFormat(undefined, { style: "currency", currency: proj.meta.currency });
@@ -140,9 +140,9 @@ function propValue(proj: Proj, type: string, value: string | number | boolean): 
       return fmt.format(Number(value) / 10 ** digits);
     }
     case "duration":
-      return duration(String(value));
+      return duration(value);
     default:
-      return String(value);
+      return value;
   }
 }
 
