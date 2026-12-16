@@ -22,7 +22,7 @@ const asset: Asset = {
 };
 
 const proj = new Proj({
-  meta: { id: 7, name: "Test", city: "", tz: "New_York", currency: "USD" },
+  meta: { id: 7, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD" },
   zones: [zone], spaces: [space], assets: [asset],
   sources: [source("s.1", "sm.1"), source("s.2", "sm.1"), source("s.3")],
   sourceMaps: [{ id: "sm.1", name: "VAV", points: [

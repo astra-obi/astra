@@ -15,6 +15,12 @@ export interface ProjMeta {
   /** Display name of project. */
   name: string;
 
+  /**
+   * Version of the project's data: it changes whenever its
+   * block model does. Opaque: compare it, never parse it.
+   */
+  version: string;
+
   /** Gross floor area, or `undefined` if unknown. */
   area?: number;
 

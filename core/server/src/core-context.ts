@@ -35,6 +35,6 @@ export interface CoreContext {
   /** The data source: Novant. */
   readonly dx: Dx;
 
-  /** Each project, as last read from `dx`. */
+  /** The project and its type defs, as last read from `dx`. */
   readonly projs: ProjCache;
 }

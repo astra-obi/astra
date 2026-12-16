@@ -2,82 +2,76 @@
 // SPDX-License-Identifier: MIT
 
 import type { Proj } from "@astra-obi/shared/proj";
+import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import type { Dx } from "./dx.ts";
 import type { Log } from "./log.ts";
 import { readProj } from "./read-proj.ts";
 
-/** How old a project may get before it is read again: 15 min. */
-const MAX_AGE = 15 * 60 * 1000;
+/** How old the project may get before it is checked: 5 min. */
+const PROJ_MAX_AGE = 5 * 60 * 1000;
 
-/**
- * How long after a read starts before another may: 30 s. Also
- * how long a refresh is skipped after a read.
- */
+/** How old the type defs may get before they are read: 1 day. */
+const TYPES_MAX_AGE = 24 * 60 * 60 * 1000;
+
+/** How long after a read starts before another may: 30 s. */
 const RETRY_GAP = 30 * 1000;
 
 //////////////////////////////////////////////////////////////////////////
 // ProjCache
 //////////////////////////////////////////////////////////////////////////
 
-/** Each project, as last read from a dx. */
+/**
+ * The project and its type defs, as last read from a dx.
+ *
+ * Once 5 minutes old, the project is checked: only its metadata
+ * is read, and only if its version has changed is the rest read
+ * again, with the type defs. Those are not versioned, so are
+ * also read again once a day.
+ */
 export class ProjCache {
   readonly #dx: Dx;
-  readonly #log: Log;
-  readonly #maxAge: number;
-  readonly #retryGap: number;
-  readonly #now: () => number;
-
-  /** The project, once read. */
-  #proj: Proj | undefined;
-
-  /** When the last good read finished. */
-  #readAt = -Infinity;
-
-  /** When the last read started. */
-  #triedAt = -Infinity;
-
-  /** Why the last read failed, if it did. */
-  #error: unknown;
-
-  /** The read in flight, which every caller shares. */
-  #reading: Promise<Proj> | undefined;
+  readonly #proj: Cached<Proj>;
+  readonly #types: Cached<TypeDefs>;
 
   /** Ctor, reading from `dx`, and logging failures to `log`. */
   constructor(dx: Dx, log: Log, opts: ProjCacheOptions = {}) {
     this.#dx = dx;
-    this.#log = log;
-    this.#maxAge = opts.maxAge ?? MAX_AGE;
-    this.#retryGap = opts.retryGap ?? RETRY_GAP;
-    this.#now = opts.now ?? Date.now;
+    const retryGap = opts.retryGap ?? RETRY_GAP;
+    const now = opts.now ?? Date.now;
+    this.#proj = new Cached({
+      what: "the project",
+      read: () => this.#readProj(),
+      maxAge: opts.projMaxAge ?? PROJ_MAX_AGE,
+      log, retryGap, now,
+    });
+    this.#types = new Cached({
+      what: "the type defs",
+      read: () => dx.typeDefs(),
+      maxAge: opts.typesMaxAge ?? TYPES_MAX_AGE,
+      log, retryGap, now,
+    });
   }
 
   /**
-   * Read the project, at startup. Return it, or undefined if it
-   * cannot be read: that is logged, and the next ask tries
-   * again.
+   * Read the project and type defs, at startup. Return the
+   * project, or undefined if it cannot be read: that is logged,
+   * and the next ask tries again.
    */
   async load(): Promise<Proj | undefined> {
     try {
-      return await this.#read();
+      return await this.#proj.read();
     } catch {
       return undefined;
     }
   }
 
   /**
-   * Return the dx's project, as cached; once older than the max
-   * age, it is read again in the background. Throw
+   * Return the dx's project, as cached; once older than its max
+   * age, it is checked in the background. Throw
    * ProjUnavailableError if it has not been read, and cannot be.
    */
-  async proj(): Promise<Proj> {
-    const proj = this.#proj;
-    if (proj === undefined) {
-      return this.#readOrThrow();
-    }
-    if (this.#now() - this.#readAt >= this.#maxAge && this.#mayRead()) {
-      this.#read().catch(() => {});
-    }
-    return proj;
+  proj(): Promise<Proj> {
+    return this.#proj.get();
   }
 
   /**
@@ -90,79 +84,46 @@ export class ProjCache {
   }
 
   /**
-   * Return project `projId`, read again now: unless a read is in
-   * flight, which it waits for, or one finished within the retry
-   * gap. Undefined if it is not the dx's. Throw
-   * ProjUnavailableError if the read fails.
+   * Return the type defs, as cached; once older than their max
+   * age, they are read again in the background. Throw
+   * ProjUnavailableError if they have not been read, and cannot
+   * be.
    */
-  async refresh(projId: number): Promise<Proj | undefined> {
-    let proj: Proj;
-    if (this.#proj !== undefined && this.#now() - this.#readAt < this.#retryGap && this.#reading === undefined) {
-      proj = this.#proj;
-    } else {
-      try {
-        proj = await this.#read();
-      } catch (err) {
-        throw new ProjUnavailableError(err);
-      }
-    }
-    return proj.meta.id === projId ? proj : undefined;
-  }
-
-  /** Return whether a read may start: none running, gap past. */
-  #mayRead(): boolean {
-    return this.#reading === undefined && this.#now() - this.#triedAt >= this.#retryGap;
+  types(): Promise<TypeDefs> {
+    return this.#types.get();
   }
 
   /**
-   * Return the project, read now, or by the read in flight.
-   * Throw ProjUnavailableError if it fails, or the gap is not
-   * past.
+   * Return the project: the cached one if its version is
+   * unchanged; else read again, with the type defs, so a new
+   * prop comes with its def. The metadata is read first, so a
+   * change during the read shows as a new version next time.
    */
-  async #readOrThrow(): Promise<Proj> {
-    if (this.#reading === undefined && !this.#mayRead()) {
-      throw new ProjUnavailableError(this.#error);
+  async #readProj(): Promise<Proj> {
+    const cur = this.#proj.value;
+    const meta = await this.#dx.projMeta();
+    if (cur !== undefined && meta.version === cur.meta.version) {
+      return cur;
     }
-    try {
-      return await this.#read();
-    } catch (err) {
-      throw new ProjUnavailableError(err);
-    }
-  }
-
-  /**
-   * Return the project, read from the dx: the read in flight, or
-   * a new one.
-   */
-  #read(): Promise<Proj> {
-    this.#reading ??= (async () => {
-      this.#triedAt = this.#now();
-      try {
-        const proj = await readProj(this.#dx);
-        this.#proj = proj;
-        this.#readAt = this.#now();
-        this.#error = undefined;
-        return proj;
-      } catch (err) {
-        this.#error = err;
-        this.#log.warn(`could not read the project: ${err instanceof Error ? err.message : String(err)}`);
-        throw err;
-      } finally {
-        this.#reading = undefined;
-      }
-    })();
-    return this.#reading;
+    const [proj] = await Promise.all([
+      readProj(this.#dx, meta),
+      this.#types.read().catch(() => undefined),
+    ]);
+    return proj;
   }
 }
 
 //////////////////////////////////////////////////////////////////////////
-// ProjCache
+// ProjCacheOptions
 //////////////////////////////////////////////////////////////////////////
 
 /** Options for a ProjCache; tests set them. */
 export interface ProjCacheOptions {
-  /** Max age, in ms, of a project before it is read again. */
-  maxAge?: number;
+  /** Max age, in ms, of the project before it is checked. */
+  projMaxAge?: number;
+
+  /** Max age, in ms, of the type defs before they are read. */
+  typesMaxAge?: number;
 
   /** How long, in ms, after a read starts before another may. */
   retryGap?: number;
@@ -172,10 +133,128 @@ export interface ProjCacheOptions {
 }
 
 //////////////////////////////////////////////////////////////////////////
+// Cached
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * A value, as last read: served while read again in the
+ * background once older than its max age; one read at a time,
+ * shared by every caller; after a failure, the last good value.
+ */
+class Cached<T> {
+  readonly #what: string;
+  readonly #readValue: () => Promise<T>;
+  readonly #log: Log;
+  readonly #maxAge: number;
+  readonly #retryGap: number;
+  readonly #now: () => number;
+
+  /** The value, once read. */
+  #value: T | undefined;
+
+  /** When the last good read finished. */
+  #readAt = -Infinity;
+
+  /** When the last read started. */
+  #triedAt = -Infinity;
+
+  /** Why the last read failed, if it did. */
+  #error: unknown;
+
+  /** The read in flight, which every caller shares. */
+  #reading: Promise<T> | undefined;
+
+  /** Ctor; `what` names the value in the log. */
+  constructor(opts: {
+    what: string;
+    read: () => Promise<T>;
+    log: Log;
+    maxAge: number;
+    retryGap: number;
+    now: () => number;
+  }) {
+    this.#what = opts.what;
+    this.#readValue = opts.read;
+    this.#log = opts.log;
+    this.#maxAge = opts.maxAge;
+    this.#retryGap = opts.retryGap;
+    this.#now = opts.now;
+  }
+
+  /** The value, once read; undefined until then. */
+  get value(): T | undefined {
+    return this.#value;
+  }
+
+  /**
+   * Return the value, as cached; once older than the max age,
+   * it is read again in the background. Throw
+   * ProjUnavailableError if it has not been read, and cannot be.
+   */
+  async get(): Promise<T> {
+    const value = this.#value;
+    if (value === undefined) {
+      return this.#readOrThrow();
+    }
+    if (this.#now() - this.#readAt >= this.#maxAge && this.#mayRead()) {
+      this.read().catch(() => {});
+    }
+    return value;
+  }
+
+  /**
+   * Return the value, read now: the read in flight, or a new
+   * one, whatever the gap.
+   */
+  read(): Promise<T> {
+    this.#reading ??= (async () => {
+      this.#triedAt = this.#now();
+      try {
+        const value = await this.#readValue();
+        this.#value = value;
+        this.#readAt = this.#now();
+        this.#error = undefined;
+        return value;
+      } catch (err) {
+        this.#error = err;
+        this.#log.warn(`could not read ${this.#what}: ${err instanceof Error ? err.message : String(err)}`);
+        throw err;
+      } finally {
+        this.#reading = undefined;
+      }
+    })();
+    return this.#reading;
+  }
+
+  /** Return whether a read may start: none running, gap past. */
+  #mayRead(): boolean {
+    return this.#reading === undefined && this.#now() - this.#triedAt >= this.#retryGap;
+  }
+
+  /**
+   * Return the value, read now, or by the read in flight. Throw
+   * ProjUnavailableError if it fails, or the gap is not past.
+   */
+  async #readOrThrow(): Promise<T> {
+    if (this.#reading === undefined && !this.#mayRead()) {
+      throw new ProjUnavailableError(this.#error);
+    }
+    try {
+      return await this.read();
+    } catch (err) {
+      throw new ProjUnavailableError(err);
+    }
+  }
+}
+
+//////////////////////////////////////////////////////////////////////////
 // ProjUnavailableError
 //////////////////////////////////////////////////////////////////////////
 
-/** The project could not be read, and has not been before. */
+/**
+ * The project, or its type defs, could not be read, and have
+ * not been before.
+ */
 export class ProjUnavailableError extends Error {
   /** Ctor, from the read's error. */
   constructor(cause: unknown) {

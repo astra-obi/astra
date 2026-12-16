@@ -24,11 +24,12 @@ export class NovantDx extends Dx {
   }
 
   async projMeta(): Promise<ProjMeta> {
-    // TODO: drop the cast once @novant/sdk types currency
-    const p = await this.#client.project() as Project & { currency: string };
+    // TODO: drop cast once @novant/sdk types currency, version
+    const p = await this.#client.project() as Project & { currency: string; version: string | number };
     return {
       id: p.proj_id,
       name: p.proj_name,
+      version: String(p.version),
       area: p.area ?? undefined,   // null when unset, though the SDK types it number
       city: p.city,
       tz: p.tz,

@@ -8,7 +8,7 @@ import { readProj } from "../src/read-proj.ts";
 
 test("readProj makes a Proj from the dx's reads", async () => {
   const dx = {
-    projMeta: async () => ({ id: 7, name: "Test", city: "Richmond", tz: "New_York", currency: "USD" }),
+    projMeta: async () => ({ id: 7, name: "Test", version: "1", city: "Richmond", tz: "New_York", currency: "USD" }),
     zones: async () => [{ id: "z.1", name: "HVAC", type: "hvac", feedsSpaceIds: [], fedByAssetIds: [] }],
     spaces: async () => [],
     assets: async () => [],

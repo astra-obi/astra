@@ -14,16 +14,14 @@
 //            GET /data/proj/{proj}/values?source_id={id}
 //                                          Their current values
 //            GET /data/type-defs           The type defs, the same for every project
-//   actions  POST /action/proj/{proj}/refresh
-//                                          Read the project again, now
 //
 //   each ext's routes: GET under /data/proj/{proj}/ext/{id}, POST under
 //   /action/proj/{proj}/ext/{id}
 //
 // A {proj} that is not the dx's project is a 404. The project
-// comes from the cache (proj-cache.ts); while it cannot be read,
-// a project's routes answer 503, with a body saying so:
-// { "error": "proj-unavailable" }.
+// and type defs come from the cache (proj-cache.ts); while they
+// cannot be read, their routes answer 503, with a body saying
+// so: { "error": "proj-unavailable" }.
 //
 // A browser asking for a page (GET, accepting text/html) gets an HTML page
 // for a 404, a 503, or a failure (500): the same Not found,
@@ -67,12 +65,6 @@ export class RootMod extends HttpMod {
     // `handler`, for the project in the URL only: any other is a 404
     const inProj = projCheck(projs);
 
-    // read the project again now; 204 once read
-    const refresh = orUnavailable(async (_req, args) => {
-      const proj = await projs.refresh(projId(args.proj));
-      return proj === undefined ? notFound() : new Response(null, { status: 204 });
-    });
-
     super([
       // public endpoints
       { method: "GET", path: "/static/brand/*", access: "public", handler: staticRouteHandler(clientBrandDir) },
@@ -115,10 +107,7 @@ export class RootMod extends HttpMod {
       // data
       { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async () => Response.json(await projs.proj())) },
       { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(bySource((id) => astrad.cx.dx.values(id))) },
-      { method: "GET", path: "/data/type-defs",          access: "read", handler: async () => Response.json(await astrad.cx.dx.typeDefs()) },
-
-      // actions
-      { method: "POST", path: "/action/proj/{proj}/refresh", access: "read", handler: refresh },
+      { method: "GET", path: "/data/type-defs",          access: "read", handler: orUnavailable(async () => Response.json(await projs.types())) },
 
       // exts
       ...astrad.exts.flatMap((ext) => extRoutes(ext).map((route) => ({ ...route, handler: inProj(route.handler) }))),

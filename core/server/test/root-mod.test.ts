@@ -47,7 +47,7 @@ afterEach(async () => {
  * fails, so every page does.
  */
 async function modAs(u: User, opts: { dxDown?: boolean; authDown?: boolean } = {}): Promise<RootMod> {
-  const meta = { id: 7, name: "Test", city: "Richmond", tz: "America/New_York", currency: "USD" };
+  const meta = { id: 7, name: "Test", version: "1", city: "Richmond", tz: "America/New_York", currency: "USD" };
   const dx = {
     reads: 0,
     projMeta: async () => {
@@ -63,6 +63,12 @@ async function modAs(u: User, opts: { dxDown?: boolean; authDown?: boolean } = {
     sources: async () => [],
     sourceMaps: async () => [],
     values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
+    typeDefs: async () => {
+      if (opts.dxDown) {
+        throw new Error("dx down");
+      }
+      return { zoneTypes: [], spaceTypes: [], spaceProps: [], assetTypes: [], assetProps: [] };
+    },
   };
   mods.set(u, dx);
   const log = { warn: () => {} } as unknown as Log;
@@ -90,10 +96,6 @@ function get(mod: RootMod, path: string, accept?: string): Promise<Response> {
   return mod.service(new Request(`http://astra.test${path}`, { headers }));
 }
 
-/** Return the response `mod` answers POST `path` with. */
-function post(mod: RootMod, path: string): Promise<Response> {
-  return mod.service(new Request(`http://astra.test${path}`, { method: "POST" }));
-}
 
 /** A browser's Accept header when it opens a page. */
 const PAGE = "text/html,application/xhtml+xml,*/*;q=0.8";
@@ -243,24 +245,16 @@ describe("RootMod project cache", () => {
   test("requests share one read of the project", async () => {
     const u = user();
     const mod = await modAs(u);
-    for (const path of ["/", "/proj/7", "/data/proj/7", "/data/proj/7/values?source_id=s.1"]) {
-      await get(mod, path);
+    for (const path of ["/", "/proj/7", "/data/proj/7", "/data/proj/7/values?source_id=s.1", "/data/type-defs"]) {
+      assert.equal((await get(mod, path)).status, path === "/" ? 302 : 200, path);
     }
     assert.equal(mods.get(u)?.reads, 1);
   });
 
-  test("refresh reads it again: 204; another project is a 404", async () => {
-    const u = user();
-    const mod = await modAs(u);
-    await get(mod, "/data/proj/7");
-    assert.equal((await post(mod, "/action/proj/7/refresh")).status, 204);
-    assert.equal(mods.get(u)?.reads, 2);
-    assert.equal((await post(mod, "/action/proj/8/refresh")).status, 404);
-  });
-
-  test("refresh while unavailable is a 503", async () => {
-    const res = await post(await modAs(user(), { dxDown: true }), "/action/proj/7/refresh");
+  test("the type defs, while unavailable, are a 503", async () => {
+    const res = await get(await modAs(user(), { dxDown: true }), "/data/type-defs");
     assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { error: "proj-unavailable" });
   });
 });
 
