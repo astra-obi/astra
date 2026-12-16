@@ -1,4 +1,4 @@
-// Copyright (c) The Astra-OBI Authors
+// Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
 import assert from "node:assert/strict";

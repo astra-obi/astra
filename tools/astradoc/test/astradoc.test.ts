@@ -1,4 +1,4 @@
-// Copyright (c) The Astra-OBI Authors
+// Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
 import assert from "node:assert/strict";
@@ -190,7 +190,7 @@ describe("makeDocs", () => {
 describe("headerDoc", () => {
   test("the // lines after the license, less their marks", () => {
     const src = [
-      "// Copyright (c) The Astra-OBI Authors",
+      "// Copyright (c) Novant, LLC",
       "// SPDX-License-Identifier: MIT",
       "",
       "//",
