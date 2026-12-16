@@ -56,6 +56,9 @@ export interface DocModule {
   /** Import path: "@astra-obi/client/comp". */
   name: string;
 
+  /** Its file, in the repo: "core/client/src/comp.ts". */
+  file: string;
+
   /** The file's header comment. */
   doc: string;
 
@@ -105,6 +108,12 @@ export interface DocType extends DocTypeInfo {
   /** npm name of its package: "@astra-obi/client". */
   package: string;
 
+  /** Its module's file, in the repo. */
+  file: string;
+
+  /** Line it is declared on, in its file, from 1. */
+  line: number;
+
   /** Import paths of other modules exporting it: a barrel. */
   reexportedBy: string[];
 
@@ -142,6 +151,9 @@ export interface DocMember {
 
   /** Its declaration: "load(): Promise<void>". */
   sig: Sig;
+
+  /** Line it is declared on, in its file, from 1. */
+  line: number;
 
   /** Doc comment. */
   doc: string;

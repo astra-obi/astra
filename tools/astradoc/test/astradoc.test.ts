@@ -11,9 +11,19 @@ const PKGS: DocPackageInfo[] = [
   { id: "client", name: "@astra-obi/client", desc: "Client" },
 ];
 
-/** Return a module to document. */
+/**
+ * Return a module to document, its .d.ts mapped line for line to
+ * its file, as if the two were the same.
+ */
 function mod(pkg: string, path: string, dts: string, header = ""): SourceModule {
-  return { pkg, path, dts, header };
+  const lines = dts.split("\n").length;
+  const dtsMap = JSON.stringify({
+    version: 3,
+    sources: [`${path}.ts`],
+    names: [],
+    mappings: ["AAAA", ...Array(lines - 1).fill("AACA")].join(";"),
+  });
+  return { pkg, path, file: `core/${pkg}/src/${path}.ts`, dts, dtsMap, header };
 }
 
 /** Return `sig` as text, each link as [text→ref]. */
@@ -47,9 +57,9 @@ describe("makeDocs", () => {
     const docs = makeDocs(PKGS, MODULES);
     const client = docs.packages[1];
     assert.equal(client.name, "@astra-obi/client");
-    assert.deepEqual(client.modules.map((m) => [m.name, m.doc, m.types]), [
-      ["@astra-obi/client/comp", "Comp: a part of the UI", ["Comp"]],
-      ["@astra-obi/client/app-page", "", ["AppPage"]],
+    assert.deepEqual(client.modules.map((m) => [m.name, m.file, m.doc, m.types]), [
+      ["@astra-obi/client/comp", "core/client/src/comp.ts", "Comp: a part of the UI", ["Comp"]],
+      ["@astra-obi/client/app-page", "core/client/src/app-page.ts", "", ["AppPage"]],
     ]);
     assert.deepEqual(client.types.map((t) => [t.name, t.kind, t.module]), [
       ["AppPage", "class", "@astra-obi/client/app-page"],
@@ -77,6 +87,14 @@ describe("makeDocs", () => {
     assert.equal(text(docs.types.get("client/AppPage")!.sig), "class AppPage extends [Comp→client/Comp]");
     assert.deepEqual(docs.types.get("shared/Point")!.reexportedBy, ["@astra-obi/shared/model"]);
     assert.deepEqual(docs.packages[0].modules[1].reexports, [{ name: "Point", ref: "shared/Point" }]);
+  });
+
+  test("each type, member, and function has its file and line", () => {
+    const docs = makeDocs(PKGS, MODULES);
+    const comp = docs.types.get("client/Comp")!;
+    assert.deepEqual([comp.file, comp.line], ["core/client/src/comp.ts", 3]);
+    assert.deepEqual(comp.members.map((m) => [m.name, m.line]), [["points", 5], ["title", 6]]);
+    assert.equal(docs.packages[1].modules[0].members[0].line, 9);
   });
 
   test("throws if two types in a package share a name", () => {

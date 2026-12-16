@@ -81,6 +81,9 @@ export interface DtsDecl {
 
   /** A class's or interface's members, less private ones. */
   members: DtsMember[];
+
+  /** Where it starts in the .d.ts. */
+  at: DtsPos;
 }
 
 /** What a member is. */
@@ -99,6 +102,18 @@ export interface DtsMember {
 
   /** Doc comment. */
   doc: string;
+
+  /** Where it starts in the .d.ts. */
+  at: DtsPos;
+}
+
+/** A place in a .d.ts, as source maps count: from 0. */
+export interface DtsPos {
+  /** Line, from 0. */
+  line: number;
+
+  /** Column, from 0. */
+  col: number;
 }
 
 /**
@@ -107,9 +122,14 @@ export interface DtsMember {
  */
 export function readDts(text: string): Dts {
   const dts: Dts = { imports: [], reexports: [], decls: [] };
-  for (const s of split(text, true)) {
+  const starts = [0, ...[...text.matchAll(/\n/g)].map((m) => m.index + 1)];
+  const pos = (at: number): DtsPos => {
+    const line = starts.findLastIndex((s) => s <= at);
+    return { line, col: at - starts[line] };
+  };
+  for (const s of split(text, true, 0)) {
     try {
-      readStatement(s, dts);
+      readStatement(s, dts, pos);
     } catch (err) {
       const line = s.text.split("\n")[0];
       throw new Error(`${(err as Error).message}: ${line}`);
@@ -124,8 +144,11 @@ export function readDts(text: string): Dts {
 
 const NAME = String.raw`[A-Za-z_$][\w$]*`;
 
-/** Read statement `s` into `dts`. */
-function readStatement(s: Chunk, dts: Dts): void {
+/**
+ * Read statement `s` into `dts`; `pos` returns where an offset
+ * in the file is.
+ */
+function readStatement(s: Chunk, dts: Dts, pos: (at: number) => DtsPos): void {
   const t = s.text;
   let m: RegExpExecArray | null;
 
@@ -158,6 +181,7 @@ function readStatement(s: Chunk, dts: Dts): void {
   if ((m = new RegExp(`^(?:abstract\\s+)?(class|interface)\\s+(${NAME})`).exec(rest))) {
     const open = bodyStart(rest);
     const head = rest.slice(0, open).trim();
+    const body = s.at + decl[0].length + open + 1;
     dts.decls.push({
       kind: m[1] as "class" | "interface",
       name: m[2],
@@ -165,13 +189,14 @@ function readStatement(s: Chunk, dts: Dts): void {
       head,
       bases: readBases(head.slice(m[0].length)),
       doc: s.doc,
-      members: split(rest.slice(open + 1, -1), false).flatMap(readMember),
+      members: split(rest.slice(open + 1, -1), false, body).flatMap((m) => readMember(m, pos)),
+      at: pos(s.at),
     });
     return;
   }
   if ((m = new RegExp(`^(type|function|const|let|var)\\s+(${NAME})`).exec(rest))) {
     const kind = m[1] === "type" ? "type" : m[1] === "function" ? "function" : "const";
-    dts.decls.push({ kind, name: m[2], exported, head: rest, bases: [], doc: s.doc, members: [] });
+    dts.decls.push({ kind, name: m[2], exported, head: rest, bases: [], doc: s.doc, members: [], at: pos(s.at) });
     return;
   }
   throw new Error("astradoc cannot read this statement");
@@ -260,7 +285,7 @@ function skipAngles(text: string): string {
 const MODIFIERS = /^(private|protected|public|static|abstract|readonly|declare|override|accessor)\s+/;
 
 /** Return member `s`, read; none if it is private. */
-function readMember(s: Chunk): DtsMember[] {
+function readMember(s: Chunk, pos: (at: number) => DtsPos): DtsMember[] {
   let rest = s.text;
   let priv = false;
   let m: RegExpExecArray | null;
@@ -269,7 +294,9 @@ function readMember(s: Chunk): DtsMember[] {
     rest = rest.slice(m[0].length);
   }
   if (priv || rest.startsWith("#")) return [];
-  const member = (kind: DtsMemberKind, name: string): DtsMember[] => [{ kind, name, text: s.text, doc: s.doc }];
+  const member = (kind: DtsMemberKind, name: string): DtsMember[] => [
+    { kind, name, text: s.text, doc: s.doc, at: pos(s.at) },
+  ];
   if (/^constructor\s*\(/.test(rest)) return member("constructor", "constructor");
   if ((m = new RegExp(`^(get|set)\\s+(${NAME})\\s*\\(`).exec(rest))) {
     return member(m[1] === "get" ? "getter" : "setter", m[2]);
@@ -292,22 +319,26 @@ interface Chunk {
 
   /** The doc comment before it, less its comment marks. */
   doc: string;
+
+  /** Its offset in the file. */
+  at: number;
 }
 
 /**
- * Return `text` split into statements (`top`) or class members,
- * each with the doc comment before it. A chunk ends at a `;`
- * outside brackets and strings, or, for a top-level class or
- * interface, at the `}` that closes its body.
+ * Return `text`, at offset `base` in its file, split into
+ * statements (`top`) or class members, each with the doc comment
+ * before it. A chunk ends at a `;` outside brackets and strings,
+ * or, for a top-level class or interface, at the `}` that closes
+ * its body.
  */
-function split(text: string, top: boolean): Chunk[] {
+function split(text: string, top: boolean, base: number): Chunk[] {
   const chunks: Chunk[] = [];
   let doc = "";
   let start = -1;
   let depth = 0;
   const end = (to: number) => {
     const lineStart = text.lastIndexOf("\n", start - 1) + 1;
-    chunks.push({ text: dedent(text.slice(start, to).trim(), start - lineStart), doc });
+    chunks.push({ text: dedent(text.slice(start, to).trim(), start - lineStart), doc, at: base + start });
     doc = "";
     start = -1;
   };

@@ -66,7 +66,10 @@ try {
  */
 function emitDts(config: string, dir: string): void {
   const tsc = join(ROOT, "node_modules/typescript/bin/tsc");
-  const args = ["-p", config, "--noEmit", "false", "--declaration", "--emitDeclarationOnly", "--rootDir", ".", "--outDir", dir];
+  const args = [
+    "-p", config, "--noEmit", "false", "--rootDir", ".", "--outDir", dir,
+    "--declaration", "--declarationMap", "--emitDeclarationOnly",
+  ];
   execFileSync(process.execPath, [tsc, ...args], { cwd: ROOT, stdio: "inherit" });
 }
 
@@ -75,8 +78,11 @@ async function readModules(pkg: string, dir: string): Promise<SourceModule[]> {
   const files = (await readdir(dir, { recursive: true })).filter((f) => f.endsWith(".d.ts")).sort();
   return Promise.all(files.map(async (f) => {
     const path = f.slice(0, -".d.ts".length).split("\\").join("/");
-    const src = await readFile(join(ROOT, "core", pkg, "src", `${path}.ts`), "utf8");
-    return { pkg, path, dts: await readFile(join(dir, f), "utf8"), header: headerDoc(src) };
+    const file = `core/${pkg}/src/${path}.ts`;
+    const src = await readFile(join(ROOT, file), "utf8");
+    const dts = await readFile(join(dir, f), "utf8");
+    const dtsMap = await readFile(join(dir, `${f}.map`), "utf8");
+    return { pkg, path, file, dts, dtsMap, header: headerDoc(src) };
   }));
 }
 

@@ -13,6 +13,7 @@
 // stay text.
 //
 
+import { SourceMap } from "node:module";
 import { posix } from "node:path";
 import type {
   DocMember,
@@ -23,7 +24,7 @@ import type {
   DocTypeKind,
   Sig,
 } from "./doc.ts";
-import { type Dts, type DtsDecl, readDts } from "./dts-reader.ts";
+import { type Dts, type DtsDecl, type DtsPos, readDts } from "./dts-reader.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Inputs and output
@@ -37,8 +38,14 @@ export interface SourceModule {
   /** Path in the package, less its extension: "store/store". */
   path: string;
 
+  /** Its file, in the repo: "core/server/src/store/store.ts". */
+  file: string;
+
   /** Its .d.ts file, as tsc writes it. */
   dts: string;
+
+  /** The .d.ts file's source map, back to its file. */
+  dtsMap: string;
 
   /** Its header comment, as headerDoc() returns it. */
   header: string;
@@ -65,6 +72,7 @@ export function makeDocs(pkgs: DocPackageInfo[], modules: SourceModule[]): Docs 
     for (const mod of linker.modules.filter((m) => m.src.pkg === info.id)) {
       const docMod: DocModule = {
         name: importPath(info, mod.src.path),
+        file: mod.src.file,
         doc: mod.src.header,
         types: [],
         members: [],
@@ -74,7 +82,13 @@ export function makeDocs(pkgs: DocPackageInfo[], modules: SourceModule[]): Docs 
       };
       for (const d of mod.dts.decls.filter((d) => d.exported)) {
         if (d.kind === "function" || d.kind === "const") {
-          docMod.members.push({ name: d.name, kind: d.kind, sig: linker.sig(mod.id, d.head), doc: d.doc });
+          docMod.members.push({
+            name: d.name,
+            kind: d.kind,
+            sig: linker.sig(mod.id, d.head),
+            line: linker.line(mod.id, d.at),
+            doc: d.doc,
+          });
           continue;
         }
         const ref = `${info.id}/${d.name}`;
@@ -113,6 +127,8 @@ function docType(linker: Linker, info: DocPackageInfo, id: string, module: strin
     module,
     doc: d.doc,
     package: info.name,
+    file: linker.file(id),
+    line: linker.line(id, d.at),
     reexportedBy: [],
     sig: linker.sig(id, d.head, d.name),
     bases: d.bases.flatMap((b) => linker.ref(id, b) ?? []),
@@ -120,6 +136,7 @@ function docType(linker: Linker, info: DocPackageInfo, id: string, module: strin
       name: m.name,
       kind: m.kind,
       sig: linker.sig(id, m.text),
+      line: linker.line(id, m.at),
       doc: m.doc,
     })),
   };
@@ -162,6 +179,9 @@ interface Module {
 
   /** Its .d.ts, read. */
   dts: Dts;
+
+  /** Its .d.ts's source map. */
+  map: SourceMap;
 }
 
 /** What each name means in each module, to link signatures. */
@@ -177,7 +197,7 @@ class Linker {
     this.modules = modules.map((src) => {
       const id = `${src.pkg}/${src.path}`;
       try {
-        return { id, src, dts: readDts(src.dts) };
+        return { id, src, dts: readDts(src.dts), map: new SourceMap(JSON.parse(src.dtsMap)) };
       } catch (err) {
         throw new Error(`astradoc: ${id}.d.ts: ${(err as Error).message}`);
       }
@@ -196,6 +216,23 @@ class Linker {
     const imp = mod.dts.imports.find((i) => i.local === name);
     if (imp !== undefined) return this.#exported(this.#resolve(mod, imp.from), imp.name, 0);
     return this.#exported(id, name, 0);
+  }
+
+  /** Return module `id`'s file, in the repo. */
+  file(id: string): string {
+    return this.#byId.get(id)!.src.file;
+  }
+
+  /**
+   * Return the line, from 1, in module `id`'s file, of `at` in
+   * its .d.ts. Throw if the source map does not say.
+   */
+  line(id: string, at: DtsPos): number {
+    const entry = this.#byId.get(id)!.map.findEntry(at.line, at.col);
+    if (!("originalLine" in entry)) {
+      throw new Error(`astradoc: ${id}.d.ts:${at.line + 1}: its source map has no line for this`);
+    }
+    return entry.originalLine + 1;
   }
 
   /**
