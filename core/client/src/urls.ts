@@ -12,7 +12,7 @@
 // Exts never handle a project id: ExtClient builds their URLs from these.
 //
 
-/** Return the project id in `path` ("/proj/{id}/..."), or undefined if it has none. */
+/** @nodoc Return the project id in `path` ("/proj/{id}/..."), or undefined if it has none. */
 export function projIdOf(path: string): string | undefined {
   const [first, id] = path.split("/").filter((s) => s !== "");
   if (first !== "proj" || id === undefined) {
@@ -25,7 +25,7 @@ export function projIdOf(path: string): string | undefined {
   }
 }
 
-/** Return the id of the current project: the one in the page's URL. Throw if it has none. */
+/** @nodoc Return the id of the current project: the one in the page's URL. Throw if it has none. */
 export function currentProjId(): string {
   const id = projIdOf(location.pathname);
   if (id === undefined) {
@@ -34,7 +34,7 @@ export function currentProjId(): string {
   return id;
 }
 
-/** Return the URL of app `app`'s page at `path`, in the current project. */
+/** @nodoc Return the URL of app `app`'s page at `path`, in the current project. */
 export function appUrl(app: string, ...path: string[]): string {
   return join(["proj", currentProjId(), "app", app, ...path]);
 }
@@ -44,7 +44,7 @@ export function projDataUrl(...path: string[]): string {
   return join(["data", "proj", currentProjId(), ...path]);
 }
 
-/** Return the URL of the current project's action at `path`. */
+/** @nodoc Return the URL of the current project's action at `path`. */
 export function projActionUrl(...path: string[]): string {
   return join(["action", "proj", currentProjId(), ...path]);
 }

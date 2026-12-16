@@ -9,7 +9,7 @@
 // constructs it in the browser, before any of the ext's code runs.
 //
 
-import type { AppRoute } from "./app-route.ts";
+import type { App } from "./app.ts";
 import type { ExtInfo } from "./ext-info.ts";
 import { appUrl, projActionUrl, projDataUrl } from "./urls.ts";
 
@@ -56,21 +56,4 @@ export class ExtClient {
   actionUrl(path: string): string {
     return projActionUrl("ext", this.ext.id) + path;
   }
-}
-
-/**
- * An ext's app: a tab in the shell, and its pages, under
- * /proj/{proj}/app/{ext id}.
- */
-export interface App {
-  /** The app's name, on its tab in the shell. */
-  readonly label: string;
-
-  /**
-   * The app's routes. The router matches the URL after
-   * /proj/{proj}/app/{ext id} against each one's path, in order,
-   * and shows the page of the first that matches; if none does,
-   * Astra shows its Not found page.
-   */
-  readonly routes: readonly AppRoute[];
 }

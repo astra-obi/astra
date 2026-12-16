@@ -43,7 +43,7 @@ import { staticRouteHandler } from "./static-handler.ts";
 import type { User } from "./user.ts";
 
 // look up static resource dirs
-const clientJsDir    = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/astra-ui")));
+const clientJsDir    = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/internal/astra-ui")));
 const clientCssDir   = join(clientJsDir, "..", "css");
 const clientBrandDir = join(clientJsDir, "..", "brand");
 const sharedDir      = dirname(fileURLToPath(import.meta.resolve("@astra-obi/shared/proj")));

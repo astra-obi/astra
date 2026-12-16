@@ -134,7 +134,7 @@ export abstract class Comp {
 // Astra's side: how comps are driven; not for exts
 //////////////////////////////////////////////////////////////////////////
 
-/** Where a root comp, a page, shows: the router. */
+/** @nodoc Where a root comp, a page, shows: the router. */
 export interface CompHost {
   /** Called after `comp` renders, before its content is shown. */
   rendered(comp: Comp): void;
@@ -186,6 +186,7 @@ function lifeOf(comp: Comp): Life {
 }
 
 /**
+ * @nodoc
  * Make `comp` a root: it renders into `box`, which the host puts
  * on the screen, and `host` shows its failures.
  */
@@ -196,6 +197,7 @@ export function setRoot(comp: Comp, box: HTMLElement, host: CompHost): void {
 }
 
 /**
+ * @nodoc
  * Render `comp` into its box, mounting its new children, and
  * hide the children of its last render; return whether it
  * rendered. If render() throws, the comp fails, and this returns
@@ -226,6 +228,7 @@ export function renderComp(comp: Comp): boolean {
 }
 
 /**
+ * @nodoc
  * Show `comp`, whose content is on the screen: call its
  * onShow(), then show each child that has rendered. If onShow()
  * throws, the comp fails.
@@ -250,6 +253,7 @@ export function showComp(comp: Comp): void {
 }
 
 /**
+ * @nodoc
  * Hide `comp`: hide its children, stop its timers, and call its
  * onHide() if it was shown. A comp hides once; it may not have
  * shown. onHide() failing is logged: the comp hides anyway.

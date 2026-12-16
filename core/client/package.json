@@ -5,7 +5,16 @@
   "type": "module",
   "description": "The Astra browser UI",
   "exports": {
-    "./*": "./src/*.ts"
+    "./app": "./src/app.ts",
+    "./app-page": "./src/app-page.ts",
+    "./app-route": "./src/app-route.ts",
+    "./comp": "./src/comp.ts",
+    "./dom": "./src/dom.ts",
+    "./ext-client": "./src/ext-client.ts",
+    "./ext-info": "./src/ext-info.ts",
+    "./fetch-json": "./src/fetch-json.ts",
+    "./urls": "./src/urls.ts",
+    "./internal/*": "./src/*.ts"
   },
   "dependencies": {
     "@astra-obi/shared": "0.0.0"

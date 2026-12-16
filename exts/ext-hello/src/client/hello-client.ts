@@ -33,7 +33,8 @@
 
 import { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
-import { type App, ExtClient } from "@astra-obi/client/ext-client";
+import { App } from "@astra-obi/client/app";
+import { ExtClient } from "@astra-obi/client/ext-client";
 import { fetchJson } from "@astra-obi/client/fetch-json";
 import { projDataUrl } from "@astra-obi/client/urls";
 import EntityPage from "./pages/entity-page.ts";
@@ -62,7 +63,7 @@ export default class HelloClient extends ExtClient {
   #data: Promise<Data> | undefined;
 
   override app(): App {
-    return {
+    return new App({
       label: "Hello",
       routes: [
         { path: "/",               page: ProjPage    },
@@ -71,7 +72,7 @@ export default class HelloClient extends ExtClient {
         { path: "/{kind}",         page: ListPage    },
         { path: "/{kind}/{id}",    page: EntityPage  },
       ],
-    };
+    });
   }
 
   /**

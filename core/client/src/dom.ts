@@ -30,7 +30,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-/** Place a popover under its button each time it opens, aligned to the button's left or right edge. */
+/** @nodoc Place a popover under its button each time it opens, aligned to the button's left or right edge. */
 export function placeUnder(popover: HTMLElement, button: HTMLElement, align: "left" | "right"): void {
   popover.addEventListener("toggle", (e) => {
     if ((e as ToggleEvent).newState !== "open") {
