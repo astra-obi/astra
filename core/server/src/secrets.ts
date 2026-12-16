@@ -17,7 +17,10 @@ export interface Secrets {
   require(name: string): string;
 }
 
-/** Load secrets from env vard and .env file (if exists). */
+/**
+ * @nodoc
+ * Load secrets from env vars and .env file (if exists).
+ */
 export async function loadSecrets(
   dir: string,
   env: NodeJS.ProcessEnv = process.env,

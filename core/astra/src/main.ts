@@ -11,7 +11,7 @@
 
 import { join, resolve } from "node:path";
 import { NovantDx } from "@astra-obi/dx-novant/novant-dx";
-import { Astrad } from "@astra-obi/server/astrad";
+import { Astrad } from "@astra-obi/server/internal/astrad";
 import { readConfig } from "@astra-obi/server/config";
 import type { Env } from "@astra-obi/server/env";
 import { Log } from "@astra-obi/server/log";

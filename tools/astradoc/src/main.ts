@@ -19,6 +19,11 @@
 // changes not committed, astradoc warns: their lines are not
 // that commit's.
 //
+// A package's public modules are those its package.json
+// "exports" names, other than under "./internal/": only they are
+// documented. An export's path is its module's path in src/:
+// "./log" is src/log.ts, so a module is named by either.
+//
 // --release makes these errors: a release's docs must be of a
 // tag, matching each package's version, and nothing else.
 //
@@ -50,10 +55,12 @@ const out = resolve(values.out ?? join(ROOT, "doc-json"));
 // each package's info and version
 const infos: DocPackageInfo[] = [];
 const versions = new Map<string, string>();
+const exports = new Map<string, Record<string, string>>();
 for (const p of PACKAGES) {
   const pkgJson = JSON.parse(await readFile(join(ROOT, "core", p.id, "package.json"), "utf8"));
   infos.push({ id: p.id, name: pkgJson.name, desc: pkgJson.description ?? "" });
   versions.set(pkgJson.name, pkgJson.version);
+  exports.set(p.id, pkgJson.exports);
 }
 
 // the commit and tag, and whether the files differ from them:
@@ -83,7 +90,8 @@ try {
   for (const p of PACKAGES) {
     const emitted = join(tmp, p.id);
     emitDts(p.config, emitted);
-    modules.push(...await readModules(p.id, join(emitted, "core", p.id, "src")));
+    const all = await readModules(p.id, join(emitted, "core", p.id, "src"));
+    modules.push(...all.filter((m) => isPublic(exports.get(p.id)!, m.path)));
   }
   const docs = makeDocs(infos, modules);
 
@@ -138,6 +146,28 @@ async function readModules(pkg: string, dir: string): Promise<SourceModule[]> {
     const dtsMap = await readFile(join(dir, `${f}.map`), "utf8");
     return { pkg, path, file, dts, dtsMap, header: headerDoc(src) };
   }));
+}
+
+/**
+ * Return whether module `path` ("store/store") is public by
+ * package `exports`: exported at its own path, other than under
+ * "./internal/". Throw if one is exported at another path, which
+ * the links, by import path, would miss.
+ */
+function isPublic(exports: Record<string, string>, path: string): boolean {
+  const file = `./src/${path}.ts`;
+  for (const [key, target] of Object.entries(exports)) {
+    const [pre, post] = target.split("*");
+    const sub = post === undefined
+      ? (target === file ? "" : undefined)
+      : file.startsWith(pre) && file.endsWith(post) ? file.slice(pre.length, file.length - post.length) : undefined;
+    if (sub === undefined || key.startsWith("./internal/")) continue;
+    if (key.replace("*", sub) !== `./${path}`) {
+      throw new Error(`astradoc: export ${key} is ${file}, at another path`);
+    }
+    return true;
+  }
+  return false;
 }
 
 /**

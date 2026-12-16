@@ -29,7 +29,10 @@ export class Ext {
   /** The ext's server side: its ExtServer subclass, or a plain ExtServer. */
   readonly server: ExtServer;
 
-  /** Ctor; `makeServer` builds the server side, given this ext. */
+  /**
+   * @nodoc
+   * Ctor; `makeServer` builds the server side, given this ext.
+   */
   constructor(
     id: string,
     name: string,

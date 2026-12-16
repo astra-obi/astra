@@ -11,21 +11,22 @@ import type { User } from "./user.ts";
 /** An access level. Each includes the ones before it. */
 export type AccessLevel = "read" | "edit" | "control";
 
-/** The levels, lowest first. */
+/** @nodoc The levels, lowest first. */
 export const accessLevels: readonly AccessLevel[] = ["read", "edit", "control"];
 
-/** Return whether `v` is an access level. */
+/** @nodoc Return whether `v` is an access level. */
 export function isAccessLevel(v: unknown): v is AccessLevel {
   return accessLevels.includes(v as AccessLevel);
 }
 
 /**
+ * @nodoc
  * A user's grant on one app, over their default level: a level, raising or
  * lowering it, or deny, refusing them the app.
  */
 export type AppGrant = AccessLevel | "deny";
 
-/** Return whether `v` is an app grant. */
+/** @nodoc Return whether `v` is an app grant. */
 export function isAppGrant(v: unknown): v is AppGrant {
   return v === "deny" || isAccessLevel(v);
 }
@@ -36,15 +37,16 @@ export function isAppGrant(v: unknown): v is AppGrant {
  */
 export type RouteAccess = "public" | "user" | AccessLevel | "admin";
 
-/** The route accesses, from anyone to admins only. */
+/** @nodoc The route accesses, from anyone to admins only. */
 export const routeAccesses: readonly RouteAccess[] = ["public", "user", ...accessLevels, "admin"];
 
-/** Return whether `v` is a route access. */
+/** @nodoc Return whether `v` is a route access. */
 export function isRouteAccess(v: unknown): v is RouteAccess {
   return routeAccesses.includes(v as RouteAccess);
 }
 
 /**
+ * @nodoc
  * Return whether `user` has at least `level` on `app`: their grant for the
  * app if they have one, else their default level (as for core data, `app`
  * undefined). A grant of deny has no level. An admin has every level on
@@ -58,7 +60,11 @@ export function can(user: User, app: string | undefined, level: AccessLevel): bo
   return has !== "deny" && accessLevels.indexOf(has) >= accessLevels.indexOf(level);
 }
 
-/** Return whether `user` (undefined: not signed in) may call a route that needs `access` on `app`. */
+/**
+ * @nodoc
+ * Return whether `user` (undefined: not signed in) may call a
+ * route that needs `access` on `app`.
+ */
 export function allows(user: User | undefined, app: string | undefined, access: RouteAccess): boolean {
   if (access === "public") {
     return true;

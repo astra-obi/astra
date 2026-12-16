@@ -30,7 +30,10 @@ export interface Config {
   exts: string[];
 }
 
-/** What each setting is when astra.json leaves it out. */
+/**
+ * @nodoc
+ * What each setting is when astra.json leaves it out.
+ */
 export const DEFAULTS: Config = {
   host: "127.0.0.1",
   port: 8080,
@@ -38,6 +41,7 @@ export const DEFAULTS: Config = {
 };
 
 /**
+ * @nodoc
  * Read and check astra.json, by default the one where Astra runs. A missing
  * or malformed one is an error, saying where.
  */
@@ -60,7 +64,11 @@ export async function readConfig(path = resolve("astra.json")): Promise<Config> 
   return checkConfig(json, path);
 }
 
-/** Check a parsed astra.json and fill in defaults. Throws, saying what is wrong and where. */
+/**
+ * @nodoc
+ * Check a parsed astra.json and fill in defaults. Throws, saying
+ * what is wrong and where.
+ */
 export function checkConfig(json: unknown, path: string): Config {
   const bad = (what: string) => new Error(`config ${path}: ${what}`);
   if (typeof json !== "object" || json === null || Array.isArray(json)) {
