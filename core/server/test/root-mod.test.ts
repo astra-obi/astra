@@ -6,12 +6,15 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
-import { Proj } from "@astra-obi/shared/proj";
 import type { Astrad } from "../src/astrad.ts";
 import type { Auth } from "../src/auth.ts";
 import { loadExt } from "../src/ext-load.ts";
 import { RootMod } from "../src/root-mod.ts";
 import type { CoreContext } from "../src/core-context.ts";
+import type { Dx } from "../src/dx.ts";
+import type { Log } from "../src/log.ts";
+import { ProjCache } from "../src/proj-cache.ts";
+import type { ServerContext } from "../src/server-context.ts";
 import type { User } from "../src/user.ts";
 import { user } from "./test-user.ts";
 
@@ -39,31 +42,57 @@ afterEach(async () => {
 
 /**
  * Return a RootMod serving ext "demo", for project 7, with every request
- * from `u`; with `failing`, the dx fails every read.
+ * from `u`. With `dxDown`, the dx fails every read, so the
+ * project is unavailable; with `authDown`, finding the user
+ * fails, so every page does.
  */
-async function modAs(u: User, failing = false): Promise<RootMod> {
+async function modAs(u: User, opts: { dxDown?: boolean; authDown?: boolean } = {}): Promise<RootMod> {
   const meta = { id: 7, name: "Test", city: "Richmond", tz: "America/New_York", currency: "USD" };
   const dx = {
+    reads: 0,
     projMeta: async () => {
-      if (failing) {
+      dx.reads++;
+      if (opts.dxDown) {
         throw new Error("dx down");
       }
       return meta;
     },
+    zones: async () => [],
+    spaces: async () => [],
+    assets: async () => [],
+    sources: async () => [],
+    sourceMaps: async () => [],
     values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
   };
-  const proj = async () => new Proj({ meta, zones: [], spaces: [], assets: [], sources: [], sourceMaps: [] });
-  const cx = { version: "0.0.0", dx, proj } as unknown as CoreContext;
-  const ext = await loadExt(extDir, "demo", cx);
-  const astrad = { cx, exts: [ext] } as unknown as Astrad;
-  const auth = { currentUser: async () => u, routes: () => [] } as unknown as Auth;
+  mods.set(u, dx);
+  const log = { warn: () => {} } as unknown as Log;
+  const projs = new ProjCache(dx as unknown as Dx, log, { retryGap: 0 });
+  const cx = { version: "0.0.0", dx, projs } as unknown as CoreContext;
+  const extCx: ServerContext = { version: "0.0.0", log, proj: () => projs.proj() };
+  const ext = await loadExt(extDir, "demo", extCx);
+  const astrad = { cx, extCx, exts: [ext] } as unknown as Astrad;
+  const currentUser = async () => {
+    if (opts.authDown) {
+      throw new Error("auth down");
+    }
+    return u;
+  };
+  const auth = { currentUser, routes: () => [] } as unknown as Auth;
   return new RootMod(astrad, auth);
 }
+
+/** The fake dx of the last RootMod made for each user. */
+const mods = new Map<User, { reads: number }>();
 
 /** Return the response `mod` answers GET `path` with; `accept` sets the Accept header. */
 function get(mod: RootMod, path: string, accept?: string): Promise<Response> {
   const headers = accept === undefined ? undefined : { accept };
   return mod.service(new Request(`http://astra.test${path}`, { headers }));
+}
+
+/** Return the response `mod` answers POST `path` with. */
+function post(mod: RootMod, path: string): Promise<Response> {
+  return mod.service(new Request(`http://astra.test${path}`, { method: "POST" }));
 }
 
 /** A browser's Accept header when it opens a page. */
@@ -173,15 +202,65 @@ describe("RootMod error pages", () => {
 
   test("a browser opening a page the server fails gets the Error page, with no details", async (t) => {
     t.mock.method(console, "error", () => {});
-    const res = await get(await modAs(user(), true), "/", PAGE);
+    const res = await get(await modAs(user(), { authDown: true }), "/", PAGE);
     assert.equal(res.status, 500);
     const html = await res.text();
     assert.match(html, /<h1>Something went wrong<\/h1>/);
-    assert.doesNotMatch(html, /dx down/);
+    assert.doesNotMatch(html, /auth down/);
   });
 
   test("a fetch the server fails still throws, for httpd to answer 500", async () => {
-    await assert.rejects(get(await modAs(user(), true), "/data/proj/7", "application/json"), /dx down/);
+    await assert.rejects(get(await modAs(user(), { authDown: true }), "/data/proj/7", "application/json"), /auth down/);
+  });
+});
+
+describe("RootMod project unavailable", () => {
+  test("a fetch gets a 503 saying so", async () => {
+    const res = await get(await modAs(user(), { dxDown: true }), "/data/proj/7", "application/json");
+    assert.equal(res.status, 503);
+    assert.equal(res.headers.get("retry-after"), "30");
+    assert.deepEqual(await res.json(), { error: "proj-unavailable" });
+  });
+
+  test("a browser gets the Unavailable page, to try the page again", async () => {
+    const mod = await modAs(user(), { dxDown: true });
+    for (const path of ["/", "/proj/7/app/demo"]) {
+      const res = await get(mod, path, PAGE);
+      assert.equal(res.status, 503, path);
+      const html = await res.text();
+      assert.match(html, /<h1>Project data unavailable<\/h1>/);
+      assert.match(html, new RegExp(`href="${path}">Try again`));
+    }
+  });
+
+  test("a page fetched by a script gets the bare 503", async () => {
+    const res = await get(await modAs(user(), { dxDown: true }), "/proj/7", "application/json");
+    assert.equal(res.status, 503);
+  });
+});
+
+describe("RootMod project cache", () => {
+  test("requests share one read of the project", async () => {
+    const u = user();
+    const mod = await modAs(u);
+    for (const path of ["/", "/proj/7", "/data/proj/7", "/data/proj/7/values?source_id=s.1"]) {
+      await get(mod, path);
+    }
+    assert.equal(mods.get(u)?.reads, 1);
+  });
+
+  test("refresh reads it again: 204; another project is a 404", async () => {
+    const u = user();
+    const mod = await modAs(u);
+    await get(mod, "/data/proj/7");
+    assert.equal((await post(mod, "/action/proj/7/refresh")).status, 204);
+    assert.equal(mods.get(u)?.reads, 2);
+    assert.equal((await post(mod, "/action/proj/8/refresh")).status, 404);
+  });
+
+  test("refresh while unavailable is a 503", async () => {
+    const res = await post(await modAs(user(), { dxDown: true }), "/action/proj/7/refresh");
+    assert.equal(res.status, 503);
   });
 });
 

@@ -12,11 +12,18 @@ export class HttpError extends Error {
   /** The response's HTTP status: 404, 500, ... */
   readonly status: number;
 
+  /**
+   * What went wrong, if the server said, in its JSON body's
+   * "error": "proj-unavailable".
+   */
+  readonly code: string | undefined;
+
   /** Ctor. */
-  constructor(status: number, statusText: string) {
+  constructor(status: number, statusText: string, code?: string) {
     super(`${status} ${statusText}`);
     this.name = "HttpError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -32,7 +39,17 @@ export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> 
     throw new Error("astra: signed out");
   }
   if (!res.ok) {
-    throw new HttpError(res.status, res.statusText);
+    throw new HttpError(res.status, res.statusText, await errorCode(res));
   }
   return res.json();
+}
+
+/** Return the "error" of `res`'s JSON body, if it has one. */
+async function errorCode(res: Response): Promise<string | undefined> {
+  if (!(res.headers.get("content-type") ?? "").includes("application/json")) {
+    return undefined;
+  }
+  const body: unknown = await res.json().catch(() => undefined);
+  const code = typeof body === "object" && body !== null ? (body as { error?: unknown }).error : undefined;
+  return typeof code === "string" ? code : undefined;
 }

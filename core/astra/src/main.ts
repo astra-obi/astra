@@ -15,9 +15,9 @@ import { Astrad } from "@astra-obi/server/internal/astrad";
 import { readConfig } from "@astra-obi/server/internal/config";
 import type { Env } from "@astra-obi/server/internal/env";
 import { Log } from "@astra-obi/server/log";
-import { readProj } from "@astra-obi/server/internal/read-proj";
 import { loadSecrets } from "@astra-obi/server/internal/secrets";
 import type { CoreContext } from "@astra-obi/server/internal/core-context";
+import { ProjCache } from "@astra-obi/server/internal/proj-cache";
 import pkg from "../package.json" with { type: "json" };
 import { userCmd } from "./user-cmd.ts";
 
@@ -68,7 +68,7 @@ async function start(env: Env): Promise<void> {
     const dx = new NovantDx({ secrets });
 
     // start astrad
-    const cx: CoreContext = { version: pkg.version, env, config, log, secrets, dx, proj: () => readProj(dx) };
+    const cx: CoreContext = { version: pkg.version, env, config, log, secrets, dx, projs: new ProjCache(dx, log) };
     const astrad = new Astrad(cx);
     await astrad.start();
 

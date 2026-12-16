@@ -18,7 +18,10 @@ export interface ServerContext {
   /** Log instance. */
   readonly log: Log;
 
-  // TODO: this will get cached
-  /** Current project for this context. */
+  /**
+   * Current project for this context: cached, and read from
+   * Novant again every 15 minutes, or when a user refreshes it.
+   * Throws if it has never been read and cannot be now.
+   */
   proj(): Promise<Proj>;
 }

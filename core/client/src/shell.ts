@@ -13,7 +13,7 @@ import { signout } from "./auth.ts";
 import type { UserInfo } from "./user-info.ts";
 import { type ColorScheme, getColorScheme, setColorScheme } from "./color-scheme.ts";
 import { el, placeUnder } from "./dom.ts";
-import { appUrl } from "./urls.ts";
+import { appUrl, projActionUrl } from "./urls.ts";
 
 /** The app shell, mounted into a root element. Views render into `content`. */
 export class Shell {
@@ -95,7 +95,10 @@ const schemes: { value: ColorScheme; label: string; title: string }[] = [
   { value: "dark", label: "Dark", title: "Always dark" },
 ];
 
-/** The account menu: a button in the header opening a dropdown with the user, Appearance, and Sign out. */
+/**
+ * The account menu: a button in the header opening a dropdown
+ * with the user, Appearance, Refresh project data, and Sign out.
+ */
 function accountMenu(user: UserInfo): HTMLElement {
   const button = el("button", {
     type: "button",
@@ -122,6 +125,20 @@ function accountMenu(user: UserInfo): HTMLElement {
   };
   showScheme(getColorScheme());
 
+  // Refresh project data: the server reads the project again
+  // now, not when its cache next expires; reload to show it
+  const refreshButton = el("button", { type: "button", class: "shell-menu-item" }, "Refresh project data");
+  refreshButton.addEventListener("click", async () => {
+    refreshButton.disabled = true;
+    const res = await fetch(projActionUrl("refresh"), { method: "POST" }).catch(() => undefined);
+    if (res?.ok) {
+      location.reload();
+      return;
+    }
+    refreshButton.textContent = "Could not refresh: try again";
+    refreshButton.disabled = false;
+  });
+
   // Sign out: end the session, then start over at sign-in
   const signoutButton = el("button", { type: "button", class: "shell-menu-item" }, "Sign out");
   signoutButton.addEventListener("click", () => {
@@ -137,6 +154,7 @@ function accountMenu(user: UserInfo): HTMLElement {
     el("div", { class: "shell-menu-label" }, "Appearance"),
     el("div", { class: "shell-segmented", role: "group", "aria-label": "Appearance" }, ...choices),
     el("hr", { class: "shell-menu-divider" }),
+    refreshButton,
     signoutButton,
   );
   placeUnder(menu, button, "right");

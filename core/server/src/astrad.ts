@@ -19,14 +19,21 @@ import { loadExt } from "./ext-load.ts";
 import { type Httpd, serve } from "./httpd.ts";
 import { RootMod } from "./root-mod.ts";
 import type { CoreContext } from "./core-context.ts";
+import type { ServerContext } from "./server-context.ts";
 import { Store } from "./store/store.ts";
 
 /** How often expired sessions are deleted: hourly. A stale cookie is refused anyway. */
 const PRUNE_MS = 60 * 60 * 1000;
 
 export class Astrad {
-  /** What this daemon runs with: env, config, log, secrets, dx. */
+  /** What this daemon runs with: its CoreContext. */
   readonly cx: CoreContext;
+
+  /**
+   * What each ext's server side gets: the context of the dx's
+   * project, the one Astra serves.
+   */
+  readonly extCx: ServerContext;
 
   /** Exts for this daemon, loaded by start(), in astra.json order. */
   get exts(): readonly Ext[] {
@@ -47,6 +54,7 @@ export class Astrad {
   /** Ctor. */
   constructor(cx: CoreContext) {
     this.cx = cx;
+    this.extCx = { version: cx.version, log: cx.log, proj: () => cx.projs.proj() };
   }
 
   /**
@@ -82,10 +90,17 @@ export class Astrad {
       );
     }
 
+    // read the project: if it cannot be read now, Astra still
+    // starts, and says so to whoever asks for it until it can
+    const proj = await this.cx.projs.load();
+    if (proj !== undefined) {
+      log.props("proj", { id: String(proj.meta.id), name: proj.meta.name });
+    }
+
     // load exts
     const exts: Ext[] = [];
     for (const id of config.exts) {
-      exts.push(await loadExt(env.extDir, id, this.cx));
+      exts.push(await loadExt(env.extDir, id, this.extCx));
     }
     this.#exts = exts;
     log.props("exts", Object.fromEntries(exts.map((e) => [e.id, `${e.version}  ${e.name}`])));

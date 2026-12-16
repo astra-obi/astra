@@ -4,26 +4,37 @@
 import type { Config } from "./config.ts";
 import type { Dx } from "./dx.ts";
 import type { Env } from "./env.ts";
+import type { Log } from "./log.ts";
+import type { ProjCache } from "./proj-cache.ts";
 import type { Secrets } from "./secrets.ts";
-import type { ServerContext } from "./server-context.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // CoreContext
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Internal astra context.
+ * Internal astra context: the daemon's, not tied to a project.
+ * An ext gets a ServerContext, pinned to its project.
  */
-export interface CoreContext extends ServerContext {
+export interface CoreContext {
+  /** Astra's version, from its package.json: "0.3.0". */
+  readonly version: string;
+
   /** Where Astra runs: its home, ext, and var folders. */
   readonly env: Env;
 
   /** Settings, from astra.json. */
   readonly config: Config;
 
+  /** The log. */
+  readonly log: Log;
+
   /** Secrets, from env vars and .env. */
   readonly secrets: Secrets;
 
   /** The data source: Novant. */
   readonly dx: Dx;
+
+  /** Each project, as last read from `dx`. */
+  readonly projs: ProjCache;
 }

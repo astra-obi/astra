@@ -14,15 +14,21 @@
 //            GET /data/proj/{proj}/values?source_id={id}
 //                                          Their current values
 //            GET /data/type-defs           The type defs, the same for every project
+//   actions  POST /action/proj/{proj}/refresh
+//                                          Read the project again, now
 //
 //   each ext's routes: GET under /data/proj/{proj}/ext/{id}, POST under
 //   /action/proj/{proj}/ext/{id}
 //
-// A {proj} that is not the dx's project is a 404.
+// A {proj} that is not the dx's project is a 404. The project
+// comes from the cache (proj-cache.ts); while it cannot be read,
+// a project's routes answer 503, with a body saying so:
+// { "error": "proj-unavailable" }.
 //
 // A browser asking for a page (GET, accepting text/html) gets an HTML page
-// for a 404 or a failure (500): the same Not found and Error pages the client
-// shows (error-page.ts). Anything else gets the bare status.
+// for a 404, a 503, or a failure (500): the same Not found,
+// Unavailable, and Error pages the client shows (error-page.ts).
+// Anything else gets the bare status.
 //
 
 import { readdir, stat } from "node:fs/promises";
@@ -34,6 +40,7 @@ import { type Auth, signinUrl } from "./auth.ts";
 import type { Ext } from "./ext.ts";
 import { HttpMod } from "./http-mod.ts";
 import type { HttpRoute, HttpRouteHandler } from "./http-route.ts";
+import { type ProjCache, ProjUnavailableError } from "./proj-cache.ts";
 import { staticRouteHandler } from "./static-handler.ts";
 import type { User } from "./user.ts";
 
@@ -54,10 +61,17 @@ export class RootMod extends HttpMod {
     };
 
     // the home page: on to the project's pages, where the client shows the first app
-    const home = async () => redirect(`/proj/${(await astrad.cx.dx.projMeta()).id}`);
+    const { projs } = astrad.cx;
+    const home = orUnavailable(async () => redirect(`/proj/${(await projs.proj()).meta.id}`));
 
     // `handler`, for the project in the URL only: any other is a 404
-    const inProj = projCheck(astrad);
+    const inProj = projCheck(projs);
+
+    // read the project again now; 204 once read
+    const refresh = orUnavailable(async (_req, args) => {
+      const proj = await projs.refresh(projId(args.proj));
+      return proj === undefined ? notFound() : new Response(null, { status: 204 });
+    });
 
     super([
       // public endpoints
@@ -99,12 +113,12 @@ export class RootMod extends HttpMod {
         }))),
 
       // data
-      { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async () => Response.json(await astrad.cx.proj())) },
+      { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async () => Response.json(await projs.proj())) },
       { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(bySource((id) => astrad.cx.dx.values(id))) },
       { method: "GET", path: "/data/type-defs",          access: "read", handler: async () => Response.json(await astrad.cx.dx.typeDefs()) },
 
       // actions
-      // TODO FIXIT
+      { method: "POST", path: "/action/proj/{proj}/refresh", access: "read", handler: refresh },
 
       // exts
       ...astrad.exts.flatMap((ext) => extRoutes(ext).map((route) => ({ ...route, handler: inProj(route.handler) }))),
@@ -130,7 +144,15 @@ export class RootMod extends HttpMod {
       console.error(err);
       return htmlResponse(errorHtml(), 500);
     }
-    return res.status === 404 ? htmlResponse(notFoundHtml(), 404) : res;
+    if (res.status === 404) {
+      return htmlResponse(notFoundHtml(), 404);
+    }
+    if (res.status === 503) {
+      const page = htmlResponse(unavailableHtml(pathOf(req)), 503);
+      page.headers.set("retry-after", res.headers.get("retry-after") ?? String(RETRY_AFTER));
+      return page;
+    }
+    return res;
   }
 }
 
@@ -173,16 +195,48 @@ function bySource(read: (sourceId: string) => Promise<unknown>): HttpRouteHandle
 
 /**
  * Return a wrapper that runs a route's handler only for the dx's project:
- * the route's {proj} must be its id, else the answer is a 404.
+ * the route's {proj} must be its id, else the answer is a 404;
+ * while the project cannot be read, a 503 (see orUnavailable).
  */
-function projCheck(astrad: Astrad): (handler: HttpRouteHandler) => HttpRouteHandler {
-  return (handler) => async (req, args) => {
-    const meta = await astrad.cx.dx.projMeta();
-    return args.proj === String(meta.id) ? handler(req, args) : new Response("Not found", {
-      status: 404,
-      headers: { "content-type": "text/plain; charset=utf-8" },
-    });
+function projCheck(projs: ProjCache): (handler: HttpRouteHandler) => HttpRouteHandler {
+  return (handler) => orUnavailable(async (req, args) => {
+    const proj = await projs.get(projId(args.proj));
+    return proj === undefined ? notFound() : handler(req, args);
+  });
+}
+
+/**
+ * Return `handler`, answering 503 if it throws
+ * ProjUnavailableError: the project could not be read, so say
+ * so, for the client to show.
+ */
+function orUnavailable(handler: HttpRouteHandler): HttpRouteHandler {
+  return async (req, args) => {
+    try {
+      return await handler(req, args);
+    } catch (err) {
+      if (!(err instanceof ProjUnavailableError)) {
+        throw err;
+      }
+      return Response.json({ error: "proj-unavailable" }, {
+        status: 503,
+        headers: { "retry-after": String(RETRY_AFTER) },
+      });
+    }
   };
+}
+
+/** How long, in seconds, a 503 says to wait before a retry. */
+const RETRY_AFTER = 30;
+
+/** Return the project id URL segment `s` names; NaN if none. */
+function projId(s: string | undefined): number {
+  return s !== undefined && /^[1-9]\d*$/.test(s) ? Number(s) : NaN;
+}
+
+/** Return a bare 404. */
+function notFound(): Response {
+  return new Response("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
 }
 
 // pages
@@ -326,6 +380,17 @@ function notFoundHtml(): string {
 }
 
 /**
+ * Return the Unavailable page, for a page of a project that
+ * cannot be read now: the same as the client's (error-page.ts),
+ * offering to try `path` again.
+ */
+function unavailableHtml(path: string): string {
+  return messageHtml("503", "Project data unavailable",
+    "The project's data cannot be read right now. Try again in a minute, and if it keeps happening, tell your admin.",
+    { href: path, label: "Try again" });
+}
+
+/**
  * Return the Error page for a page the server failed: the same as the
  * client's (error-page.ts), but with no details, which stay in the log.
  */
@@ -334,15 +399,18 @@ function errorHtml(): string {
     "The server could not finish this request. Try again, and if it keeps happening, tell your admin.");
 }
 
-/** Return a message page: a big `code`, a heading, a line of text, and a link home. */
-function messageHtml(code: string, title: string, text: string): string {
+/**
+ * Return a message page: a big `code`, a heading, a line of
+ * text, and a link: home, unless `action` says.
+ */
+function messageHtml(code: string, title: string, text: string, action = { href: "/", label: "Go home" }): string {
   return page(`${title} - Astra`, coreCss, "", `
   <main class="shell-content">
     <div class="astra-error">
       <p class="astra-error-code">${code}</p>
       <h1>${title}</h1>
       <p>${text}</p>
-      <a class="astra-error-action" href="/">Go home</a>
+      <a class="astra-error-action" href="${attr(action.href)}">${action.label}</a>
     </div>
   </main>
 `);
