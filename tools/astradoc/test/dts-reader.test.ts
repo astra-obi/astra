@@ -53,7 +53,7 @@ export declare abstract class Page<C extends Client = Client> extends Comp imple
     assert.equal(cls.name, "Page");
     assert.equal(cls.exported, true);
     assert.equal(cls.head, "abstract class Page<C extends Client = Client> extends Comp implements A, B<C>");
-    assert.deepEqual(cls.bases, ["Comp", "A", "B"]);
+    assert.deepEqual(cls.bases, ["Comp", "A", "B<C>"]);
     assert.equal(cls.doc, "A page.");
     assert.deepEqual(cls.members.map((m) => [m.kind, m.name, m.text, m.doc]), [
       ["field", "client", "readonly client: C", "The client."],

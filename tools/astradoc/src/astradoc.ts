@@ -12,6 +12,11 @@
 // Names of types not documented, such as Node's or the DOM's,
 // stay text.
 //
+// A type lists the members it inherits from each documented
+// base. One built by `Omit` or `Pick` is not a kind of its base,
+// just shaped from it: the members copied are its own, and the
+// base is left out of its signature.
+//
 // A declaration is documented if it is exported, and its doc
 // comment does not start with `@nodoc`: for what must be public
 // to work, such as `toJSON()`, but is not part of the API. Text
@@ -22,6 +27,7 @@
 import { SourceMap } from "node:module";
 import { posix } from "node:path";
 import type {
+  DocInherited,
   DocMember,
   DocModule,
   DocPackage,
@@ -73,6 +79,7 @@ export interface Docs {
 export function makeDocs(pkgs: DocPackageInfo[], modules: SourceModule[]): Docs {
   const linker = new Linker(modules);
   const types = new Map<string, DocType>();
+  const copies = new Map<string, Copy[]>();
   const packages = pkgs.map((info): DocPackage => {
     const pkg: DocPackage = { ...info, modules: [], types: [] };
     for (const mod of linker.modules.filter((m) => m.src.pkg === info.id)) {
@@ -103,7 +110,9 @@ export function makeDocs(pkgs: DocPackageInfo[], modules: SourceModule[]): Docs 
         if (type !== undefined) {
           throw new Error(`astradoc: two types named ${d.name}, in ${type.module} and ${docMod.name}`);
         }
-        types.set(ref, docType(linker, info, mod.id, docMod.name, d));
+        const made = docType(linker, info, mod.id, docMod.name, d);
+        types.set(ref, made.type);
+        copies.set(ref, made.copy);
         docMod.types.push(d.name);
       }
       pkg.modules.push(docMod);
@@ -114,6 +123,7 @@ export function makeDocs(pkgs: DocPackageInfo[], modules: SourceModule[]): Docs 
       .sort((a, b) => a.name.localeCompare(b.name));
     return pkg;
   });
+  resolveBases(types, copies);
 
   // a type's other exporters, such as a barrel
   for (const pkg of packages) {
@@ -126,9 +136,43 @@ export function makeDocs(pkgs: DocPackageInfo[], modules: SourceModule[]): Docs 
   return { packages, types };
 }
 
-/** Return the doc of type `d`, of module `id` (`module`). */
-function docType(linker: Linker, info: DocPackageInfo, id: string, module: string, d: DtsDecl): DocType {
-  return {
+/** Members to copy from type `from`: by `Omit` or `Pick`. */
+interface Copy {
+  /** The type copied from: "shared/Point". */
+  from: string;
+
+  /** Whether to copy only `keys`, or all but them. */
+  pick: boolean;
+
+  /** The member names. */
+  keys: string[];
+}
+
+/**
+ * Return the doc of type `d`, of module `id` (`module`), less
+ * what it inherits; and what its `Omit` and `Pick` bases copy.
+ */
+function docType(
+  linker: Linker,
+  info: DocPackageInfo,
+  id: string,
+  module: string,
+  d: DtsDecl,
+): { type: DocType; copy: Copy[] } {
+  const bases: string[] = [];
+  const copy: Copy[] = [];
+  let head = d.head;
+  for (const b of d.bases) {
+    const c = readCopy(linker, id, b);
+    if (c !== undefined) {
+      copy.push(c);
+      head = dropBase(head, b);
+      continue;
+    }
+    const ref = linker.ref(id, /^[\w$]+/.exec(b)![0]);
+    if (ref !== undefined) bases.push(ref);
+  }
+  const type: DocType = {
     name: d.name,
     kind: d.kind as DocTypeKind,
     module,
@@ -137,8 +181,8 @@ function docType(linker: Linker, info: DocPackageInfo, id: string, module: strin
     file: linker.file(id),
     line: linker.line(id, d.at),
     reexportedBy: [],
-    sig: linker.sig(id, d.head, d.name),
-    bases: d.bases.flatMap((b) => linker.ref(id, b) ?? []),
+    sig: linker.sig(id, head, d.name),
+    bases,
     members: d.members.filter((m) => !isNodoc(m.doc)).map((m): DocMember => ({
       name: m.name,
       kind: m.kind,
@@ -146,7 +190,88 @@ function docType(linker: Linker, info: DocPackageInfo, id: string, module: strin
       line: linker.line(id, m.at),
       doc: m.doc,
     })),
+    inherited: [],
   };
+  return { type, copy };
+}
+
+/**
+ * Return what base `b`, of a type in module `id`, copies, if it
+ * is `Omit` or `Pick` of a documented type by literal keys:
+ * `Omit<Point, "id">`. Undefined otherwise.
+ */
+function readCopy(linker: Linker, id: string, b: string): Copy | undefined {
+  const m = /^(Omit|Pick)<\s*([\w$]+)\s*,(.*)>$/s.exec(b);
+  if (m === null) return undefined;
+  const from = linker.ref(id, m[2]);
+  const keys = m[3].split("|").map((k) => /^\s*(?:"([^"]*)"|'([^']*)')\s*$/.exec(k));
+  if (from === undefined || keys.some((k) => k === null)) return undefined;
+  return { from, pick: m[1] === "Pick", keys: keys.map((k) => k![1] ?? k![2]) };
+}
+
+/** Return type head `head`, less its base `b`. */
+function dropBase(head: string, b: string): string {
+  return head
+    .replace(b, "")
+    .replace(/,\s*,/, ",")
+    .replace(/\b(extends|implements)\s*,\s*/, "$1 ")
+    .replace(/\s*,\s*(?=\s(?:extends|implements)\b|$)/, "")
+    .replace(/\s+(?:extends|implements)\s+(?=(?:extends|implements)\b)/, " ")
+    .replace(/\s+(?:extends|implements)\s*$/, "")
+    .trim();
+}
+
+/**
+ * Fill in each of `types`' members copied by `Omit` or `Pick`
+ * (`copies`, by type), then the members each inherits.
+ */
+function resolveBases(types: Map<string, DocType>, copies: Map<string, Copy[]>): void {
+  // a type's own members, with any copied; each type once
+  const done = new Set<string>();
+  const own = (ref: string): DocType | undefined => {
+    const type = types.get(ref);
+    if (type === undefined || done.has(ref)) return type;
+    done.add(ref);
+    for (const c of copies.get(ref) ?? []) {
+      const src = own(c.from);
+      if (src === undefined) continue;
+      const declared = new Set(type.members.map((m) => m.name));
+      const all = [
+        ...src.members.map((m) => ({ m, file: m.file ?? src.file })),
+        ...inherited(c.from).flatMap((g) => g.members.map((m) => ({ m, file: m.file ?? g.file }))),
+      ];
+      for (const { m, file } of all) {
+        if (m.kind === "constructor" || declared.has(m.name) || c.keys.includes(m.name) !== c.pick) continue;
+        const { file: _, ...rest } = m;
+        type.members.push(file === type.file ? rest : { ...rest, file });
+      }
+    }
+    return type;
+  };
+
+  // the members a type inherits, from its bases, nearest first
+  const inherited = (ref: string): DocInherited[] => {
+    const type = own(ref);
+    if (type === undefined) return [];
+    const seen = new Set(type.members.map((m) => m.name));
+    const visited = new Set([ref]);
+    const groups: DocInherited[] = [];
+    const walk = (base: string) => {
+      if (visited.has(base)) return;
+      visited.add(base);
+      const t = own(base);
+      if (t === undefined) return;
+      const members = t.members.filter((m) => m.kind !== "constructor" && !seen.has(m.name));
+      for (const m of members) seen.add(m.name);
+      if (members.length > 0) groups.push({ from: base, file: t.file, members });
+      for (const b of t.bases) walk(b);
+    };
+    for (const b of type.bases) walk(b);
+    return groups;
+  };
+
+  for (const ref of types.keys()) own(ref);
+  for (const [ref, type] of types) type.inherited = inherited(ref);
 }
 
 /** Return the import path of module `path` of package `info`. */

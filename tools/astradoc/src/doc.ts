@@ -144,7 +144,32 @@ export interface DocType extends DocTypeInfo {
   /** The types it extends or implements, that are documented. */
   bases: string[];
 
-  /** Its members, in order; none for a type alias. */
+  /**
+   * Its members, in order; none for a type alias. Those an
+   * `Omit` or `Pick` base copies are its own, after those it
+   * declares, and the base is left out of `sig` and `bases`.
+   */
+  members: DocMember[];
+
+  /**
+   * The members it inherits, from each documented base, nearest
+   * first: less constructors, and those a nearer type declares.
+   */
+  inherited: DocInherited[];
+}
+
+/** The members a type inherits from one base. */
+export interface DocInherited {
+  /** The base: "shared/Entity". */
+  from: string;
+
+  /**
+   * The base's file, in the repo, which its members' lines are
+   * in.
+   */
+  file: string;
+
+  /** Its members, in order. */
   members: DocMember[];
 }
 
@@ -172,6 +197,12 @@ export interface DocMember {
 
   /** Line it is declared on, in its file, from 1. */
   line: number;
+
+  /**
+   * Its file, if not the one its type or group says: one an
+   * `Omit` or `Pick` base copied from another type's file.
+   */
+  file?: string;
 
   /** Doc comment. */
   doc: string;

@@ -73,7 +73,10 @@ export interface DtsDecl {
    */
   head: string;
 
-  /** Names of the types it extends or implements. */
+  /**
+   * The types it extends or implements, each as written:
+   * "Comp", "B<C>", "Omit<Point, \"id\">".
+   */
   bases: string[];
 
   /** Doc comment. */
@@ -244,9 +247,9 @@ function exportLocal(dts: Dts, name: string): void {
 }
 
 /**
- * Return the names of the types a class or interface head
- * extends or implements: `rest`, the head after its name, such
- * as "<C> extends Comp implements A, B<C>".
+ * Return the types a class or interface head extends or
+ * implements, each as written: `rest`, the head after its name,
+ * such as "<C> extends Comp implements A, B<C>".
  */
 function readBases(rest: string): string[] {
   const clauses = skipAngles(rest).trim();
@@ -256,8 +259,7 @@ function readBases(rest: string): string[] {
   starts.forEach((s, i) => {
     const end = i + 1 < starts.length ? starts[i + 1].index : clauses.length;
     for (const item of splitTop(clauses.slice(s.index + s[0].length, end))) {
-      const m = new RegExp(`^(${NAME})`).exec(item.trim());
-      if (m) bases.push(m[1]);
+      if (new RegExp(`^${NAME}`).test(item.trim())) bases.push(item.trim());
     }
   });
   return bases;

@@ -97,6 +97,54 @@ describe("makeDocs", () => {
     assert.equal(docs.packages[1].modules[0].members[0].line, 9);
   });
 
+  describe("bases", () => {
+    const docs = makeDocs(PKGS, [...MODULES, mod("client", "base", [
+      'import type { Point } from "@astra-obi/shared/model";',
+      "export interface Base {",
+      "    a: string;",
+      "    b: string;",
+      "}",
+      "export interface Mid extends Base {",
+      "    b: string;",
+      "    c: string;",
+      "}",
+      "export interface Leaf extends Mid {",
+      "    d: string;",
+      "}",
+      'export interface Shape extends Omit<Mid, "a" | "c"> {',
+      "    e: string;",
+      "}",
+      'export interface Both extends Base, Pick<Mid, "c"> {',
+      "}",
+      'export interface Pt extends Omit<Point, "x"> {',
+      "}",
+    ].join("\n"))]);
+    const type = (name: string) => docs.types.get(`client/${name}`)!;
+    const groups = (name: string) => type(name).inherited.map((g) => [g.from, g.members.map((m) => m.name)]);
+
+    test("a type inherits along its chain, nearest first, less what is overridden", () => {
+      assert.deepEqual(type("Leaf").members.map((m) => m.name), ["d"]);
+      assert.deepEqual(groups("Leaf"), [["client/Mid", ["b", "c"]], ["client/Base", ["a"]]]);
+      assert.equal(type("Leaf").inherited[0].file, "core/client/src/base.ts");
+    });
+
+    test("Omit and Pick copy members as its own, and leave the signature", () => {
+      assert.equal(text(type("Shape").sig), "interface Shape");
+      assert.deepEqual(type("Shape").bases, []);
+      assert.deepEqual(type("Shape").members.map((m) => m.name), ["e", "b"]);
+      assert.deepEqual(groups("Shape"), []);
+      assert.equal(text(type("Both").sig), "interface Both extends [Base→client/Base]");
+      assert.deepEqual(type("Both").members.map((m) => m.name), ["c"]);
+      assert.deepEqual(groups("Both"), [["client/Base", ["a", "b"]]]);
+    });
+
+    test("a member copied from another file says its file", () => {
+      const [id] = type("Pt").members;
+      assert.deepEqual([id.name, id.file], ["id", "core/shared/src/model/point.ts"]);
+      assert.equal(type("Shape").members[1].file, undefined);
+    });
+  });
+
   test("leaves out what says @nodoc, and does not link to it", () => {
     const docs = makeDocs(PKGS, [mod("client", "hidden", [
       "/** @nodoc Not the API. */",
