@@ -97,6 +97,37 @@ describe("makeDocs", () => {
     assert.equal(docs.packages[1].modules[0].members[0].line, 9);
   });
 
+  test("leaves out what says @nodoc, and does not link to it", () => {
+    const docs = makeDocs(PKGS, [mod("client", "hidden", [
+      "/** @nodoc Not the API. */",
+      "export interface Hidden {",
+      "}",
+      "/** A shown. */",
+      "export declare class Shown {",
+      "    /** @nodoc */",
+      "    toJSON(): Hidden;",
+      "    /** Its other. */",
+      "    other(): Hidden;",
+      "}",
+    ].join("\n"))]);
+    assert.deepEqual(docs.packages[1].modules[0].types, ["Shown"]);
+    const shown = docs.types.get("client/Shown");
+    assert.deepEqual(shown?.members.map((m) => m.name), ["other"]);
+    assert.equal(text(shown?.members[0].sig ?? []), "other(): Hidden");
+    assert.equal(docs.types.has("client/Hidden"), false);
+  });
+
+  test("throws if @nodoc is not first in its doc comment", () => {
+    const late = mod("client", "late", [
+      "/** A late. */",
+      "export interface Late {",
+      "    /** Its name. @nodoc */",
+      "    name: string;",
+      "}",
+    ].join("\n"));
+    assert.throws(() => makeDocs(PKGS, [late]), /core\/client\/src\/late\.ts:4: @nodoc must come first/);
+  });
+
   test("throws if two types in a package share a name", () => {
     const dup = mod("client", "other", "export interface Comp {\n}");
     assert.throws(() => makeDocs(PKGS, [...MODULES, dup]), /two types named Comp/);

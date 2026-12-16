@@ -12,6 +12,12 @@
 // Names of types not documented, such as Node's or the DOM's,
 // stay text.
 //
+// A declaration is documented if it is exported, and its doc
+// comment does not start with `@nodoc`: for what must be public
+// to work, such as `toJSON()`, but is not part of the API. Text
+// may follow, such as why. `@nodoc` anywhere else is an error,
+// so one misplaced is not quietly ignored.
+//
 
 import { SourceMap } from "node:module";
 import { posix } from "node:path";
@@ -80,7 +86,8 @@ export function makeDocs(pkgs: DocPackageInfo[], modules: SourceModule[]): Docs 
           .filter((r) => r.as !== "*")
           .map((r) => ({ name: r.as, ref: linker.ref(mod.id, r.as) })),
       };
-      for (const d of mod.dts.decls.filter((d) => d.exported)) {
+      checkNodoc(linker, mod.id, mod.dts.decls);
+      for (const d of mod.dts.decls.filter((d) => d.exported && !isNodoc(d.doc))) {
         if (d.kind === "function" || d.kind === "const") {
           docMod.members.push({
             name: d.name,
@@ -132,7 +139,7 @@ function docType(linker: Linker, info: DocPackageInfo, id: string, module: strin
     reexportedBy: [],
     sig: linker.sig(id, d.head, d.name),
     bases: d.bases.flatMap((b) => linker.ref(id, b) ?? []),
-    members: d.members.map((m): DocMember => ({
+    members: d.members.filter((m) => !isNodoc(m.doc)).map((m): DocMember => ({
       name: m.name,
       kind: m.kind,
       sig: linker.sig(id, m.text),
@@ -259,9 +266,9 @@ class Linker {
     return sig.filter((p) => p !== "");
   }
 
-  /** Return whether `mod` declares an exported type `name`. */
+  /** Return whether `mod` declares a documented type `name`. */
   #declares(mod: Module, name: string): boolean {
-    return mod.dts.decls.some((d) => d.exported && d.name === name && isType(d));
+    return mod.dts.decls.some((d) => d.exported && !isNodoc(d.doc) && d.name === name && isType(d));
   }
 
   /**
@@ -297,6 +304,24 @@ class Linker {
     }
     id = id.replace(/\.(ts|js)$/, "");
     return this.#byId.has(id) ? id : undefined;
+  }
+}
+
+/** Return whether doc comment `doc` starts with `@nodoc`. */
+function isNodoc(doc: string): boolean {
+  return /^@nodoc(\s|$)/.test(doc);
+}
+
+/**
+ * Throw if a doc comment of `decls`, or of their members, of
+ * module `id`, has `@nodoc` other than first.
+ */
+function checkNodoc(linker: Linker, id: string, decls: DtsDecl[]): void {
+  const docs = decls.flatMap((d) => [d, ...d.members]);
+  for (const { doc, at } of docs) {
+    if (/(^|\s)@nodoc(\s|$)/.test(doc) && !isNodoc(doc)) {
+      throw new Error(`astradoc: ${linker.file(id)}:${linker.line(id, at)}: @nodoc must come first in its doc comment`);
+    }
   }
 }
 
