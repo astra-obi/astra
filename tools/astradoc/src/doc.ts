@@ -22,6 +22,24 @@
 
 /** The packages documented: index.json. */
 export interface DocIndex {
+  /**
+   * The commit the docs are of: link to source lines at it, not
+   * at a branch, whose lines move.
+   */
+  commit: string;
+
+  /**
+   * The tag HEAD was at, "v0.3.0", or null if none: a release's
+   * docs link to source lines at it, others at `commit`.
+   */
+  tag: string | null;
+
+  /**
+   * Whether the files documented had changes not committed, so
+   * some lines are not those at `commit`.
+   */
+  dirty: boolean;
+
   /** Each package, in order. */
   packages: DocPackageInfo[];
 }

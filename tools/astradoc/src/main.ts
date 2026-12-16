@@ -5,13 +5,22 @@
 // astradoc: write the API docs of Astra's packages, as JSON, for
 // a renderer such as the website (see doc.ts)
 //
-//   node tools/astradoc/src/main.ts [--out dir]
+//   node tools/astradoc/src/main.ts [--out dir] [--release]
 //
 // tsc writes each package's .d.ts files to a temp folder, by the
 // package's own config; astradoc reads them, and each module's
 // header comment from its source, and writes doc-json/, or
 // --out. It replaces the folder, so only one it wrote before:
 // one with an index.json, or empty.
+//
+// Each type and member has its source line, at the commit the
+// docs are of, and at its tag if HEAD is at one: a release's
+// docs link to the release. If the files documented have
+// changes not committed, astradoc warns: their lines are not
+// that commit's.
+//
+// --release makes these errors: a release's docs must be of a
+// tag, matching each package's version, and nothing else.
 //
 
 import { execFileSync } from "node:child_process";
@@ -33,16 +42,45 @@ const PACKAGES = [
   { id: "server", config: "tsconfig.server.json" },
 ];
 
-const { values } = parseArgs({ options: { out: { type: "string" } } });
+const { values } = parseArgs({
+  options: { out: { type: "string" }, release: { type: "boolean" } },
+});
 const out = resolve(values.out ?? join(ROOT, "doc-json"));
+
+// each package's info and version
+const infos: DocPackageInfo[] = [];
+const versions = new Map<string, string>();
+for (const p of PACKAGES) {
+  const pkgJson = JSON.parse(await readFile(join(ROOT, "core", p.id, "package.json"), "utf8"));
+  infos.push({ id: p.id, name: pkgJson.name, desc: pkgJson.description ?? "" });
+  versions.set(pkgJson.name, pkgJson.version);
+}
+
+// the commit and tag, and whether the files differ from them:
+// checked first, so --release fails before the slow part
+const commit = git("rev-parse", "HEAD");
+const tag = exactTag();
+const changed = git("status", "--porcelain", "--", ...PACKAGES.map((p) => `core/${p.id}/src`));
+const dirty = changed !== "";
+const problems: string[] = [];
+if (tag === null && values.release) problems.push("HEAD is not at a tag");
+for (const [name, version] of versions) {
+  if (tag !== null && tag !== `v${version}`) problems.push(`tag ${tag} is not ${name}'s version, ${version}`);
+}
+if (dirty) {
+  problems.push("these have changes not committed, so their lines are not those at HEAD:\n"
+    + changed.split("\n").map((l) => `  ${l}`).join("\n"));
+}
+if (values.release && problems.length > 0) {
+  console.error(`astradoc: not a release:\n${problems.map((p) => `- ${p}`).join("\n")}`);
+  process.exit(1);
+}
+for (const p of problems) console.warn(`astradoc: warning: ${p}`);
 
 const tmp = await mkdtemp(join(tmpdir(), "astradoc-"));
 try {
-  const infos: DocPackageInfo[] = [];
   const modules: SourceModule[] = [];
   for (const p of PACKAGES) {
-    const pkgJson = JSON.parse(await readFile(join(ROOT, "core", p.id, "package.json"), "utf8"));
-    infos.push({ id: p.id, name: pkgJson.name, desc: pkgJson.description ?? "" });
     const emitted = join(tmp, p.id);
     emitDts(p.config, emitted);
     modules.push(...await readModules(p.id, join(emitted, "core", p.id, "src")));
@@ -51,13 +89,29 @@ try {
 
   // write
   await clearOut(out);
-  const index: DocIndex = { packages: infos };
+  const index: DocIndex = { commit, tag, dirty, packages: infos };
   await writeJson(join(out, "index.json"), index);
   for (const pkg of docs.packages) await writeJson(join(out, pkg.id, "index.json"), pkg);
   for (const [ref, type] of docs.types) await writeJson(join(out, `${ref}.json`), type);
   console.log(`astradoc: ${docs.types.size} types in ${docs.packages.length} packages, to ${out}`);
 } finally {
   await rm(tmp, { recursive: true, force: true });
+}
+
+/** Return the output of git `args`, trimmed. */
+function git(...args: string[]): string {
+  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
+}
+
+/** Return the tag HEAD is at, or null if it is at none. */
+function exactTag(): string | null {
+  try {
+    return execFileSync("git", ["describe", "--exact-match", "--tags", "HEAD"], {
+      cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
 }
 
 /**
