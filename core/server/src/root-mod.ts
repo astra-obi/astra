@@ -99,7 +99,7 @@ export class RootMod extends HttpMod {
         }))),
 
       // data
-      { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async () => Response.json(await astrad.cx.dx.proj())) },
+      { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async () => Response.json(await astrad.cx.proj())) },
       { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(bySource((id) => astrad.cx.dx.values(id))) },
       { method: "GET", path: "/data/type-defs",          access: "read", handler: async () => Response.json(await astrad.cx.dx.typeDefs()) },
 

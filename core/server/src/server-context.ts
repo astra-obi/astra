@@ -5,6 +5,7 @@
 // ServerContext
 //
 
+import type { Proj } from "@astra-obi/shared/proj";
 import type { Config } from "./config.ts";
 import type { Dx } from "./dx.ts";
 import type { Env } from "./env.ts";
@@ -29,4 +30,10 @@ export interface ServerContext {
 
   /** Data layer for this context. */
   readonly dx: Dx;
+
+  /**
+   * Return the project, read from the data layer. Each call
+   * reads it again.
+   */
+  proj(): Promise<Proj>;
 }

@@ -17,7 +17,7 @@ export default class HelloServer extends ExtServer {
         path: "/status",
         access: "read",
         handler: async () => {
-          const proj = await this.cx.dx.proj();
+          const proj = await this.cx.proj();
           return Response.json({ ext: this.ext.name, proj: proj.name });
         },
       },

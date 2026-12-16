@@ -6,6 +6,7 @@ import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
+import { Proj } from "@astra-obi/shared/proj";
 import type { Astrad } from "../src/astrad.ts";
 import type { Auth } from "../src/auth.ts";
 import { loadExt } from "../src/ext-load.ts";
@@ -49,10 +50,10 @@ async function modAs(u: User, failing = false): Promise<RootMod> {
       }
       return meta;
     },
-    proj: async () => ({ ...meta, zones: [], spaces: [], assets: [], sources: [], sourceMaps: [] }),
     values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
   };
-  const cx = { version: "0.0.0", dx } as unknown as ServerContext;
+  const proj = async () => new Proj({ ...meta, zones: [], spaces: [], assets: [], sources: [], sourceMaps: [] });
+  const cx = { version: "0.0.0", dx, proj } as unknown as ServerContext;
   const ext = await loadExt(extDir, "demo", cx);
   const astrad = { cx, exts: [ext] } as unknown as Astrad;
   const auth = { currentUser: async () => u, routes: () => [] } as unknown as Auth;
