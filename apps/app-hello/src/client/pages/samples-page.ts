@@ -9,7 +9,6 @@ import type { Proj } from "@astra-obi/shared/proj";
 import { Page } from "@astra-obi/client/page";
 import { el } from "@astra-obi/client/dom";
 import type { AppContext } from "@astra-obi/client/app-context";
-import { loadData } from "../hello-app.ts";
 import { breadcrumb, fields } from "../ui.ts";
 
 export default class SamplesPage extends Page {
@@ -18,7 +17,7 @@ export default class SamplesPage extends Page {
 
   override async load(): Promise<void> {
     this.setTitle("Error pages");
-    this.#proj = (await loadData(this.cx)).proj;
+    this.#proj = await this.cx.proj();
   }
 
   render(): HTMLElement {

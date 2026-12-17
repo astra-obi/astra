@@ -1,12 +1,12 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// Hello app, server side: a data route, and one that fails
-//
-
 import { AppServer } from "@astra-obi/server/app-server";
 import type { AppServerRoute } from "@astra-obi/server/app-server-route";
+
+//////////////////////////////////////////////////////////////////////////
+// HelloServer
+//////////////////////////////////////////////////////////////////////////
 
 export default class HelloServer extends AppServer {
   override routes(): AppServerRoute[] {

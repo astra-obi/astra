@@ -7,17 +7,21 @@
 //
 
 import type { Entity, EntityList } from "@astra-obi/shared/model";
+import type { Proj } from "@astra-obi/shared/proj";
+import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import { Page } from "@astra-obi/client/page";
 import { el } from "@astra-obi/client/dom";
-import { type Data, loadData } from "../hello-app.ts";
 import { breadcrumb, entityLink, isKind, kinds, typeName } from "../ui.ts";
 
 export default class ListPage extends Page {
   /** The list's kind, from the path. */
   #kind!: EntityList;
 
-  /** The data. */
-  #data!: Data;
+  /** The project. */
+  #proj!: Proj;
+
+  /** The type defs, for the types' names. */
+  #typeDefs!: TypeDefs;
 
   override async load(): Promise<void> {
     if (!isKind(this.args.kind)) {
@@ -25,11 +29,12 @@ export default class ListPage extends Page {
     }
     this.#kind = this.args.kind;
     this.setTitle(kinds[this.#kind]);
-    this.#data = await loadData(this.cx);
+    [this.#proj, this.#typeDefs] = await Promise.all([this.cx.proj(), this.cx.typeDefs()]);
   }
 
   render(): HTMLElement {
-    const { proj, typeDefs } = this.#data;
+    const proj = this.#proj;
+    const typeDefs = this.#typeDefs;
     const kind = this.#kind;
     const list: Entity[] = proj[kind]().toArray();
     return el("div", {},

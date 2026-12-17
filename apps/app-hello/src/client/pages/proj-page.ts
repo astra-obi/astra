@@ -10,7 +10,6 @@ import type { EntityList } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import { Page } from "@astra-obi/client/page";
 import { el } from "@astra-obi/client/dom";
-import { loadData } from "../hello-app.ts";
 import { entitySize, fields, kinds } from "../ui.ts";
 import { errorSamples } from "./samples-page.ts";
 
@@ -19,7 +18,7 @@ export default class ProjPage extends Page {
   #proj!: Proj;
 
   override async load(): Promise<void> {
-    this.#proj = (await loadData(this.cx)).proj;
+    this.#proj = await this.cx.proj();
   }
 
   render(): HTMLElement {
