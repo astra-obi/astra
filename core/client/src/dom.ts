@@ -6,28 +6,27 @@
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * A value for `html`. In content: a string or number shows as
- * text, a node as itself, and an array as each of its items;
- * `null`, `undefined`, and `false` show nothing, so
- * `${cond && value}` works. In an attribute: a string or
- * number; `null`, `undefined`, or `false` as the whole value
- * drops the attribute.
- */
-export type HtmlValue = string | number | Node | null | undefined | false | readonly HtmlValue[];
-
-/**
  * Return the element the markup describes. Write it as HTML in a
  * template literal, with `${}` for values, which are never read
  * as markup, so they need no escaping:
  *
  *     html`<a class="link" href="${url}">${name}</a>`
  *
- * Values go in content or attribute values only, not in tag or
- * attribute names. Whitespace that spans lines, between tags,
- * is dropped, so the markup can be indented. Throw if the
- * markup is not one element.
+ * In content, a string or number shows as text, a node as
+ * itself, and an array as each of its items; `null`,
+ * `undefined`, and `false` show nothing, so `${cond && value}`
+ * works. In an attribute value, a string or number shows as
+ * text; `null`, `undefined`, or `false` as the whole value
+ * drops the attribute. Values can't be tag or attribute names.
+ *
+ * Whitespace that spans lines, between tags, is dropped, so the
+ * markup can be indented. Throw if the markup is not one
+ * element.
  */
-export function html(strings: TemplateStringsArray, ...values: HtmlValue[]): HTMLElement {
+export function html(
+  strings: TemplateStringsArray,
+  ...values: (Node | string | number | false | null | undefined | readonly (Node | string | number | false | null | undefined)[])[]
+): HTMLElement {
   // join the markup, marking each value: a comment in content, a
   // token in an attribute
   let markup = "";
@@ -55,6 +54,9 @@ export function html(strings: TemplateStringsArray, ...values: HtmlValue[]): HTM
   }
   return frag.firstChild;
 }
+
+/** A value for `html`: in content, arrays may nest. */
+type Value = Node | string | number | false | null | undefined | readonly Value[];
 
 /** Prefix of the marks `html` puts in place of values. */
 const MARK = "astra-html-";
@@ -94,7 +96,7 @@ function dropIndents(frag: DocumentFragment): void {
 }
 
 /** Put values in place of the marks in `frag`'s attributes. */
-function fillAttrs(frag: DocumentFragment, values: HtmlValue[]): void {
+function fillAttrs(frag: DocumentFragment, values: Value[]): void {
   const whole = new RegExp(`^${MARK}(\\d+)-$`);
   const any = new RegExp(`${MARK}(\\d+)-`, "g");
   for (const e of frag.querySelectorAll("*")) {
@@ -117,7 +119,7 @@ function fillAttrs(frag: DocumentFragment, values: HtmlValue[]): void {
 }
 
 /** Return `v` as attribute text; throw if it is a node or array. */
-function attrText(v: HtmlValue): string {
+function attrText(v: Value): string {
   if (v === null || v === undefined || v === false) {
     return "";
   }
@@ -128,7 +130,7 @@ function attrText(v: HtmlValue): string {
 }
 
 /** Put values in place of the marks in `frag`'s content. */
-function fillContent(frag: DocumentFragment, values: HtmlValue[]): void {
+function fillContent(frag: DocumentFragment, values: Value[]): void {
   const walker = document.createTreeWalker(frag, NodeFilter.SHOW_COMMENT);
   const marks: Comment[] = [];
   while (walker.nextNode()) {
@@ -143,7 +145,7 @@ function fillContent(frag: DocumentFragment, values: HtmlValue[]): void {
 }
 
 /** Return the nodes `v` shows as in content. */
-function nodes(v: HtmlValue): Node[] {
+function nodes(v: Value): Node[] {
   if (v === null || v === undefined || v === false) {
     return [];
   }
@@ -153,7 +155,7 @@ function nodes(v: HtmlValue): Node[] {
   if (v instanceof Node) {
     return [v];
   }
-  return (v as readonly HtmlValue[]).flatMap(nodes);
+  return (v as readonly Value[]).flatMap(nodes);
 }
 
 //////////////////////////////////////////////////////////////////////////

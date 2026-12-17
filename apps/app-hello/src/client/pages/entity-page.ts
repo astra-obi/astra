@@ -6,7 +6,7 @@ import type { Proj } from "@astra-obi/shared/proj";
 import type { PropDef } from "@astra-obi/shared/type-defs";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { Page } from "@astra-obi/client/page";
-import { html, type HtmlValue } from "@astra-obi/client/dom";
+import { html } from "@astra-obi/client/dom";
 import { livePoints } from "../live-points.ts";
 import { breadcrumb, fields, findEntity, isKind, kinds, refs, typeName } from "../ui.ts";
 
@@ -62,10 +62,10 @@ export default class EntityPage extends Page {
 /**
  * Return entity `e`'s fields, linking to the entities it names.
  */
-function entityFields(cx: AppContext, kind: EntityList, e: Entity): [string, HtmlValue][] {
+function entityFields(cx: AppContext, kind: EntityList, e: Entity): [string, Node | string][] {
   const proj = cx.proj();
   const ref = (k: EntityList, ids: string | string[] | undefined) => refs(cx, proj, k, ids);
-  const rows: [string, HtmlValue][] = [
+  const rows: [string, Node | string][] = [
     ["Id",   html`<span class="id">${e.id}</span>`],
     ["Type", typeName(cx.typeDefs(), kind, e.type)],
   ];

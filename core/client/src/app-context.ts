@@ -78,6 +78,20 @@ export class AppContext {
   }
 
   /**
+   * Fetch this app's server route at `path`, in the current
+   * project, and return its body as JSON: fetchJson("/status")
+   * for the route "/status". Throw an HttpError if the response
+   * is not ok. A fetch still running when the page hides is
+   * aborted.
+   */
+  fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
+    const signal = init?.signal == null
+      ? this.#abort.signal
+      : AbortSignal.any([init.signal, this.#abort.signal]);
+    return fetchJson<T>(this.serverUrl(path), { ...init, signal });
+  }
+
+  /**
    * Return the current project, read before the page loads, so
    * any page method can call this.
    */
@@ -135,6 +149,7 @@ export class AppContext {
   /** @nodoc End this context: stop everything watched through it. */
   end(): void {
     this.#ended = true;
+    this.#abort.abort();
     for (const w of this.#watches.values()) {
       clearInterval(w.timer);
     }
@@ -145,6 +160,7 @@ export class AppContext {
   readonly #proj: Proj;
   readonly #typeDefs: TypeDefs;
   readonly #watches = new Map<string, Watch>();
+  readonly #abort = new AbortController();
   #ended = false;
 }
 

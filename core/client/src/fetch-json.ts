@@ -28,6 +28,7 @@ export class HttpError extends Error {
 }
 
 /**
+ * @nodoc
  * Fetch `url` and return its body as JSON; throw an HttpError if the
  * response is not ok. A 401 means the session has ended: go to sign in, and
  * come back after.

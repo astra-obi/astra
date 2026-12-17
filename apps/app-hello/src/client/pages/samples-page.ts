@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Page } from "@astra-obi/client/page";
-import { html, type HtmlValue } from "@astra-obi/client/dom";
+import { html } from "@astra-obi/client/dom";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { breadcrumb, fields } from "../ui.ts";
 
@@ -18,7 +18,7 @@ export default class SamplesPage extends Page {
   }
 
   render(): HTMLElement {
-    const samples = errorSamples(this.cx).map(([label, href, what]): [string, HtmlValue] =>
+    const samples = errorSamples(this.cx).map(([label, href, what]): [string, Node | string] =>
       [label, html`<a href="${href}">${what}</a>`]);
 
     return html`
