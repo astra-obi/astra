@@ -27,10 +27,12 @@ export interface ExtServerRoute {
   kind: "data" | "action";
 
   /**
-   * Path for route, relative to its mount:
-   *  - "/status" matches only "/status"
-   *  - "/notes/{id}" matches "/notes/7", with `args.id` "7"
-   *  - "/files/*" matches "/files/a/b", with `args["*"]` "a/b"
+   * Path for route, relative to its mount.
+   *
+   *     /status => /data/proj/{proj}/ext/{id}/status
+   *     /commit => /action/proj/{proj}/ext/{id}/status
+   *
+   * See {@link ExtServerRouteArgs}
    */
   path: string;
 
@@ -59,7 +61,19 @@ export type ExtServerRouteHandler = (
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * The values a route's path matched, by name: each `{name}`, and
- * `*`.
+ * The values matched by a {@link ExtServerRoute}.
+ *
+ * ```
+ * route: /update/{id}/field/{name}
+ *
+ *   /update/3/field/addr    =>  { id: "3", name: "addr" }
+ *   /update/3/field         =>  no match: missing {name}
+ *
+ * route: /notes/{id}/files/*
+ *
+ *   /notes/7/files/a.txt    =>  { id: "7", "*": "a.txt" }
+ *   /notes/7/files/a/b.txt  =>  { id: "7", "*": "a/b.txt" }
+ *   /notes/7/files          =>  no match: * needs a segment
+ * ```
  */
 export type ExtServerRouteArgs = Readonly<Record<string, string>>;

@@ -1,14 +1,19 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// Access: the access levels a user can have on an app, what a route needs,
-// and whether a user has it (see spec/access.md)
-//
-
 import type { User } from "./user.ts";
 
-/** An access level. Each includes the ones before it. */
+//////////////////////////////////////////////////////////////////////////
+// AccessLevel
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Access level for project permissions:
+ *  - `read`: read-only access to data
+ *  - `edit`: read and modify project data
+ *  - `control`: read and modify project data, and change the building: commands,
+ *    overrides, schedules
+ */
 export type AccessLevel = "read" | "edit" | "control";
 
 /** @nodoc The levels, lowest first. */
@@ -18,6 +23,10 @@ export const accessLevels: readonly AccessLevel[] = ["read", "edit", "control"];
 export function isAccessLevel(v: unknown): v is AccessLevel {
   return accessLevels.includes(v as AccessLevel);
 }
+
+//////////////////////////////////////////////////////////////////////////
+// AppGrant
+//////////////////////////////////////////////////////////////////////////
 
 /**
  * @nodoc
@@ -31,9 +40,17 @@ export function isAppGrant(v: unknown): v is AppGrant {
   return v === "deny" || isAccessLevel(v);
 }
 
+//////////////////////////////////////////////////////////////////////////
+// RouteAccess
+//////////////////////////////////////////////////////////////////////////
+
 /**
- * What a route needs: anyone (public), anyone signed in (user), a level on its
- * app, or an admin.
+ * Access required to call a route:
+ *  - `public`: anyone, signed in or not
+ *  - `user`: anyone signed in
+ *  - `read`, `edit`, `control`: that level on the route's app
+ *    (see {@link AccessLevel})
+ *  - `admin`: admins only
  */
 export type RouteAccess = "public" | "user" | AccessLevel | "admin";
 
