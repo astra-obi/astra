@@ -27,6 +27,8 @@
 // ends its context before it shows the next.
 //
 
+import type { Proj } from "@astra-obi/shared/proj";
+import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import { el } from "./dom.ts";
 import { errorPage, loadingPage, type MessagePage, notFoundPage } from "./error-page.ts";
 import type { App } from "./app.ts";
@@ -120,15 +122,18 @@ export class Router {
     }
     this.#shell.setCurrentApp(id);
 
-    // make the page, and load it
+    // read the project and type defs, make the page, and load it
     let page: Page | undefined;
     try {
-      page = this.#pageAt(id, app, segs.slice(4));
+      await this.#whileLoading(shown, async () => {
+        const [proj, typeDefs] = await Promise.all([this.#session.proj(), this.#session.typeDefs()]);
+        page = this.#pageAt(id, app, segs.slice(4), proj, typeDefs);
+        await page?.load();
+      });
       if (page === undefined) {
         this.#renderMessage(notFoundPage());
         return;
       }
-      await this.#load(page, shown);
     } catch (err) {
       if (page !== undefined) {
         page.cx.end();
@@ -165,7 +170,7 @@ export class Router {
    * first of its routes whose path matches; undefined if none
    * does. Throw if one of its routes' paths is malformed.
    */
-  #pageAt(id: string, app: RouterApp, segs: string[]): Page | undefined {
+  #pageAt(id: string, app: RouterApp, segs: string[], proj: Proj, typeDefs: TypeDefs): Page | undefined {
     let routes = this.#routes.get(id);
     if (routes === undefined) {
       routes = app.routes.map(compileRoute);
@@ -174,25 +179,25 @@ export class Router {
     for (const { route, match } of routes) {
       const args = match(segs);
       if (args !== undefined) {
-        return new route.page(new AppContext(this.#session, app.app.info), args);
+        return new route.page(new AppContext(this.#session, app.app.info, proj, typeDefs), args);
       }
     }
     return undefined;
   }
 
   /**
-   * Load `page`, showing "Loading..." if it takes longer than
+   * Run `load`, showing "Loading..." if it takes longer than
    * LOADING_DELAY, and page `shown` is still the one asked for.
-   * Throw if its load() does.
+   * Throw if `load` does.
    */
-  async #load(page: Page, shown: number): Promise<void> {
+  async #whileLoading(shown: number, load: () => Promise<void>): Promise<void> {
     const timer = setTimeout(() => {
       if (shown === this.#shown) {
         this.#renderMessage(loadingPage());
       }
     }, LOADING_DELAY);
     try {
-      await page.load();
+      await load();
     } finally {
       clearTimeout(timer);
     }

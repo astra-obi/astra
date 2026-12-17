@@ -1,23 +1,26 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// SamplePage: an error page sample, samples/{name}; each fails
-// in load(), so it never renders, and Astra shows one of its
-// error pages instead
-//
-//   not-found      no such page: notFound(), so Not found
-//   server-error   the server fails a fetch with a 500, so
-//                  fetchJson rejects with an HttpError: Error
-//   client-error   the page throws in the browser: Error
-//
-// Any other name is not found.
-//
-
 import { Page } from "@astra-obi/client/page";
 import { el } from "@astra-obi/client/dom";
 import { fetchJson } from "@astra-obi/client/fetch-json";
 
+//////////////////////////////////////////////////////////////////////////
+// SamplePage
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * An error page sample, samples/{name}. Each fails in load(),
+ * so it never renders, and Astra shows one of its error pages
+ * instead:
+ *
+ *     not-found      no such page: notFound(), so Not found
+ *     server-error   the server fails a fetch with a 500, so
+ *                    fetchJson rejects with an HttpError: Error
+ *     client-error   the page throws in the browser: Error
+ *
+ * Any other name is not found.
+ */
 export default class SamplePage extends Page {
   override async load(): Promise<void> {
     switch (this.args.name) {

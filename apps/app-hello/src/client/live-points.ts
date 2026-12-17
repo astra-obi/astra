@@ -1,24 +1,23 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// livePoints: a widget: a table of a source's points, with their
-// values, live while the page is on the screen
-//
-// The points come from the project (Proj.points); only their
-// values are read, through the page's context, which reads them
-// again every so often, and stops when the page hides.
-//
-
 import type { Point, PointVal } from "@astra-obi/shared/model";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { el } from "@astra-obi/client/dom";
+
+//////////////////////////////////////////////////////////////////////////
+// livePoints
+//////////////////////////////////////////////////////////////////////////
 
 /**
  * Return a table of `points`, of source `sourceId`, with their
  * values, kept live through `cx`. Each value that changes
  * flashes; if the values cannot be read, the table says so, and
  * keeps the old.
+ *
+ * The points come from the project (Proj.points); only their
+ * values are read, through `cx`, which reads them again every
+ * so often, and stops when the page hides.
  */
 export function livePoints(cx: AppContext, sourceId: string, points: readonly Point[]): HTMLElement {
   if (points.length === 0) {

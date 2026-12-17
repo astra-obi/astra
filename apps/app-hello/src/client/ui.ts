@@ -1,15 +1,15 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// Hello's UI helpers: the lists, and the parts its pages share
-//
-
 import type { Entity, EntityList } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { el } from "@astra-obi/client/dom";
 import type { AppContext } from "@astra-obi/client/app-context";
+
+//////////////////////////////////////////////////////////////////////////
+// UI Helpers
+//////////////////////////////////////////////////////////////////////////
 
 /** The lists' labels, by the Proj method each lists, which is also its path segment. */
 export const kinds: Record<EntityList, string> = {

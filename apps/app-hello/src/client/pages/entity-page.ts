@@ -1,21 +1,24 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// EntityPage: one entity, {kind}/{id}: its fields, linking to
-// the entities it names; its props, for spaces and assets; and a
-// source's points, with their values, live: livePoints()
-//
-
 import type { Asset, Entity, EntityList, Props, Source, Space, Zone } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
-import type { PropDef, TypeDefs } from "@astra-obi/shared/type-defs";
+import type { PropDef } from "@astra-obi/shared/type-defs";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { Page } from "@astra-obi/client/page";
 import { el } from "@astra-obi/client/dom";
 import { livePoints } from "../live-points.ts";
 import { breadcrumb, fields, findEntity, isKind, kinds, refs, typeName } from "../ui.ts";
 
+//////////////////////////////////////////////////////////////////////////
+// EntityPage
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * One entity, {kind}/{id}: its fields, linking to the entities
+ * it names; its props, for spaces and assets; and a source's
+ * points, with their values, live: livePoints().
+ */
 export default class EntityPage extends Page {
   /** The entity's kind, from the path. */
   #kind!: EntityList;
@@ -23,27 +26,20 @@ export default class EntityPage extends Page {
   /** The entity. */
   #entity!: Entity;
 
-  /** The project. */
-  #proj!: Proj;
-
-  /** The type defs, for the names of types and props. */
-  #typeDefs!: TypeDefs;
-
   override async load(): Promise<void> {
     const { kind, id } = this.args;
     if (!isKind(kind)) {
       this.notFound();
     }
     this.#kind = kind;
-    [this.#proj, this.#typeDefs] = await Promise.all([this.cx.proj(), this.cx.typeDefs()]);
-    this.#entity = findEntity(this.#proj, kind, id) ?? this.notFound();
+    this.#entity = findEntity(this.cx.proj(), kind, id) ?? this.notFound();
     this.setTitle(this.#entity.name);
   }
 
   render(): HTMLElement {
-    const body = entityBody(this.cx, this.#proj, this.#typeDefs, this.#kind, this.#entity);
+    const body = entityBody(this.cx, this.#kind, this.#entity);
     if (this.#kind === "sources") {
-      body.push(el("h2", {}, "Points"), livePoints(this.cx, this.#entity.id, this.#proj.points(this.#entity.id)));
+      body.push(el("h2", {}, "Points"), livePoints(this.cx, this.#entity.id, this.cx.proj().points(this.#entity.id)));
     }
     return el("div", {}, ...body);
   }
@@ -53,7 +49,9 @@ export default class EntityPage extends Page {
  * Return entity `e`'s content: its fields, linking to the
  * entities it names; and its props, if it has any.
  */
-function entityBody(cx: AppContext, proj: Proj, typeDefs: TypeDefs, kind: EntityList, e: Entity): Node[] {
+function entityBody(cx: AppContext, kind: EntityList, e: Entity): Node[] {
+  const proj = cx.proj();
+  const typeDefs = cx.typeDefs();
   const crumbs = breadcrumb(cx, proj, el("a", { href: cx.pageUrl(kind) }, kinds[kind]), e.name);
 
   const ref = (k: EntityList, ids: string | string[] | undefined) => refs(cx, proj, k, ids);

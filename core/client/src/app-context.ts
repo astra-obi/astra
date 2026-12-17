@@ -30,9 +30,11 @@ export class AppContext {
 //////////////////////////////////////////////////////////////////////////
 
   /** @nodoc Framework use only.. */
-  constructor(session: Session, app: AppInfo) {
+  constructor(session: Session, app: AppInfo, proj: Proj, typeDefs: TypeDefs) {
     this.#session = session;
     this.app = app;
+    this.#proj = proj;
+    this.#typeDefs = typeDefs;
   }
 
 //////////////////////////////////////////////////////////////////////////
@@ -76,17 +78,16 @@ export class AppContext {
   }
 
   /**
-   * Current project for this page.
+   * Return the current project, read before the page loads, so
+   * any page method can call this.
    */
-  proj(): Promise<Proj> {
-    return this.#session.proj();
+  proj(): Proj {
+    return this.#proj;
   }
 
-  /**
-   * Return the type defs library.
-   */
-  typeDefs(): Promise<TypeDefs> {
-    return this.#session.typeDefs();
+  /** Return the type defs library, read like proj(). */
+  typeDefs(): TypeDefs {
+    return this.#typeDefs;
   }
 
   /**
@@ -141,6 +142,8 @@ export class AppContext {
   }
 
   readonly #session: Session;
+  readonly #proj: Proj;
+  readonly #typeDefs: TypeDefs;
   readonly #watches = new Map<string, Watch>();
   #ended = false;
 }

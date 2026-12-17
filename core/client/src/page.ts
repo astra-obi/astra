@@ -9,7 +9,8 @@ import { HttpError } from "./fetch-json.ts";
  * Base class for a page. Each navigation makes a new page,
  * with its own `cx`, and runs its lifecycle:
  *
- *  - `load()`: read what the page shows
+ *  - `load()`: read anything else the page shows: its project
+ *    and type defs are already on `cx`
  *  - `render()`: return its content: one element, which lays
  *    out the rest
  *
@@ -19,13 +20,10 @@ import { HttpError } from "./fetch-json.ts";
  * Astra shows "Loading..." while a slow `load()` runs, and its
  * Error or Not found page in place of a page that fails.
  *
- *     class ZonePage extends Page {
- *       override async load() {
- *         this.proj = await this.cx.proj();
- *       }
- *
+ *     class ProjPage extends Page {
  *       override render(): HTMLElement {
- *         return el("div", {}, el("h1", {}, this.proj.meta.name));
+ *         const proj = this.cx.proj();
+ *         return el("div", {}, el("h1", {}, proj.meta.name));
  *       }
  *     }
  */

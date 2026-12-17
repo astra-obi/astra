@@ -1,28 +1,24 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// SamplesPage: the error page samples, a link to each
-//
-
-import type { Proj } from "@astra-obi/shared/proj";
 import { Page } from "@astra-obi/client/page";
 import { el } from "@astra-obi/client/dom";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { breadcrumb, fields } from "../ui.ts";
 
-export default class SamplesPage extends Page {
-  /** The project, for the breadcrumb. */
-  #proj!: Proj;
+//////////////////////////////////////////////////////////////////////////
+// SamplesPage
+//////////////////////////////////////////////////////////////////////////
 
+/** The error page samples, a link to each. */
+export default class SamplesPage extends Page {
   override async load(): Promise<void> {
     this.setTitle("Error pages");
-    this.#proj = await this.cx.proj();
   }
 
   render(): HTMLElement {
     return el("div", {},
-      breadcrumb(this.cx, this.#proj, "Error pages"),
+      breadcrumb(this.cx, this.cx.proj(), "Error pages"),
       el("h1", {}, "Error pages"),
       el("p", { class: "none" }, "How a page that is not found, or fails, is shown."),
       fields(errorSamples(this.cx).map(([label, href, what]): [string, Node] => [label, el("a", { href }, what)])),
