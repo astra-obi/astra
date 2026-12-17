@@ -14,7 +14,7 @@
 
 import { Auth } from "./auth.ts";
 import { Crond } from "./crond.ts";
-import type { AppInfo } from "./app-info.ts";
+import type { AppDef } from "./app-def.ts";
 import { loadApp } from "./app-load.ts";
 import { type Httpd, serve } from "./httpd.ts";
 import { RootMod } from "./root-mod.ts";
@@ -29,11 +29,11 @@ export class Astrad {
   readonly cx: CoreContext;
 
   /** Apps for this daemon, loaded by start(), in astra.json order. */
-  get apps(): readonly AppInfo[] {
+  get apps(): readonly AppDef[] {
     return this.#apps;
   }
 
-  #apps: AppInfo[] = [];
+  #apps: AppDef[] = [];
 
   /** Local storage for this daemon (never on cx). */
   #store: Store | undefined;
@@ -90,7 +90,7 @@ export class Astrad {
     }
 
     // load apps
-    const apps: AppInfo[] = [];
+    const apps: AppDef[] = [];
     for (const id of config.apps) {
       apps.push(await loadApp(env.appDir, id, log));
     }

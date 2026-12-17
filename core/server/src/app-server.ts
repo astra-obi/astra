@@ -1,7 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { AppInfo } from "./app-info.ts";
+import type { AppDef } from "./app-def.ts";
 import type { AppServerRoute } from "./app-server-route.ts";
 import type { Log } from "./log.ts";
 
@@ -19,13 +19,13 @@ export class AppServer {
 //////////////////////////////////////////////////////////////////////////
 
   /** Construct a new AppServer instance. */
-  constructor(app: AppInfo, log: Log) {
+  constructor(app: AppDef, log: Log) {
     this.app = app;
     this.log = log;
   }
 
   /** This app's metadata, from its app.json. */
-  readonly app: AppInfo;
+  readonly app: AppDef;
 
   /** Log instance for this app. */
   readonly log: Log;

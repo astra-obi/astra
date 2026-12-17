@@ -50,11 +50,9 @@ describe("loadApp client files", () => {
     assert.deepEqual(app.appCss, ["src/client/demo.css", "src/client/css/more.css"]);
   });
 
-  test("no client files", async () => {
+  test("refuses an app.json without app", async () => {
     await writeApp({});
-    const app = await loadApp(appDir, "demo", log);
-    assert.equal(app.appJs, undefined);
-    assert.deepEqual(app.appCss, []);
+    await assertBad(/app must be a path/);
   });
 
   test("refuses the old client and server fields", async () => {
@@ -66,11 +64,6 @@ describe("loadApp client files", () => {
     await writeApp({ app: "src/client/demo.ts", app_css: "src/client/demo.css" },
       ["src/client/demo.ts", "src/client/demo.css"]);
     await assertBad(/app_css must be a list/);
-  });
-
-  test("refuses app_css without app", async () => {
-    await writeApp({ app_css: ["src/client/demo.css"] }, ["src/client/demo.css"]);
-    await assertBad(/app_css needs an app/);
   });
 
   test("refuses app_css outside the client's folder", async () => {

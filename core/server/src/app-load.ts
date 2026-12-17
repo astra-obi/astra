@@ -8,7 +8,7 @@
 import { access, readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { AppInfo } from "./app-info.ts";
+import { AppDef } from "./app-def.ts";
 import { AppServer } from "./app-server.ts";
 import type { Log } from "./log.ts";
 
@@ -25,7 +25,7 @@ const KNOWN = ["id", "name", "version", "astra", "app", "app_css", "server"];
  * AppServer if it names none. Throw, naming the file, if there is no such app
  * or it is not valid.
  */
-export async function loadApp(appDir: string, id: string, log: Log): Promise<AppInfo> {
+export async function loadApp(appDir: string, id: string, log: Log): Promise<AppDef> {
   // check id first: it becomes part of a path
   if (!isId(id)) {
     throw new Error(`bad app id ${JSON.stringify(id)}: use lowercase letters, digits, and dashes`);
@@ -71,7 +71,7 @@ export async function loadApp(appDir: string, id: string, log: Log): Promise<App
   if (typeof version !== "string" || version === "") {
     throw bad(`version must be a non-empty string, such as "1.0.0"`);
   }
-  if (appJs !== undefined && (typeof appJs !== "string" || !isInside(appJs))) {
+  if (typeof appJs !== "string" || !isInside(appJs)) {
     throw bad(`app must be a path inside the app's folder: ${JSON.stringify(appJs)}`);
   }
   if (!Array.isArray(appCss) || !appCss.every((f) => typeof f === "string" && isInside(f))) {
@@ -84,27 +84,22 @@ export async function loadApp(appDir: string, id: string, log: Log): Promise<App
   // the client module's folder is served to browsers, so it is a folder of
   // its own (never the app's folder itself), holds the app's stylesheets,
   // and holds no server code
-  if (appJs === undefined && appCss.length > 0) {
-    throw bad("app_css needs an app: stylesheets are served from the client's folder");
+  const clientDir = dirname(normalize(appJs));
+  if (clientDir === ".") {
+    throw bad(`app must be in a folder of its own, such as "src/client/": ${JSON.stringify(appJs)}`);
   }
-  if (appJs !== undefined) {
-    const clientDir = dirname(normalize(appJs));
-    if (clientDir === ".") {
-      throw bad(`app must be in a folder of its own, such as "src/client/": ${JSON.stringify(appJs)}`);
+  for (const css of appCss) {
+    if (!isInside(relative(clientDir, normalize(css)))) {
+      throw bad(`app_css must be in the client's folder, ${clientDir}/: ${JSON.stringify(css)}`);
     }
-    for (const css of appCss) {
-      if (!isInside(relative(clientDir, normalize(css)))) {
-        throw bad(`app_css must be in the client's folder, ${clientDir}/: ${JSON.stringify(css)}`);
-      }
-    }
-    if (serverJs !== undefined && isInside(relative(clientDir, normalize(serverJs)))) {
-      throw bad(`server must not be in the client's folder, which is served to browsers: ${JSON.stringify(serverJs)}`);
-    }
+  }
+  if (serverJs !== undefined && isInside(relative(clientDir, normalize(serverJs)))) {
+    throw bad(`server must not be in the client's folder, which is served to browsers: ${JSON.stringify(serverJs)}`);
   }
 
   // the client's files must be there: browsers ask for them later, where a
   // missing one would fail quietly
-  for (const f of [...(appJs === undefined ? [] : [appJs]), ...appCss]) {
+  for (const f of [appJs, ...appCss]) {
     try {
       await access(join(dir, f));
     } catch {
@@ -124,7 +119,7 @@ export async function loadApp(appDir: string, id: string, log: Log): Promise<App
   }
 
   // construct it
-  return new AppInfo(id, name, version, dir, appJs, appCss, (app) => new ServerClass(app, log));
+  return new AppDef(id, name, version, dir, appJs, appCss, (app) => new ServerClass(app, log));
 }
 
 /** Whether `s` is a valid app id: lowercase letters, digits, and dashes. */

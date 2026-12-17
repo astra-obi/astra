@@ -1,11 +1,13 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// AppInfo: the client's view of the server's AppInfo (see spec/overview.md)
-//
+//////////////////////////////////////////////////////////////////////////
+// AppInfo
+//////////////////////////////////////////////////////////////////////////
 
-/** Client side app metadata. */
+/**
+ * Client side app metadata.
+ */
 export interface AppInfo {
 
   /** App id. */
@@ -17,6 +19,6 @@ export interface AppInfo {
   /** App version. */
   readonly version: string;
 
-  /** URL of the app's `app` module; undefined for none. */
-  readonly appJs?: string;
+  /** URL of the app's `app` module. */
+  readonly appJs: string;
 }

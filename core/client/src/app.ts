@@ -1,28 +1,34 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// App: the client side of an app
-//
-// If an app's app.json names an "app" module, that module
-// default-exports a subclass of App, overriding what it needs. The UI
-// constructs it in the browser, before any of the app's code runs.
-//
-
 import type { AppRoute } from "./app-route.ts";
 import type { AppInfo } from "./app-info.ts";
 import { pageUrl, serverUrl } from "./urls.ts";
 
-/** Base class for the client side of an app. */
+//////////////////////////////////////////////////////////////////////////
+// App
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Base class for the client side of an app.
+ */
 export class App {
+
+//////////////////////////////////////////////////////////////////////////
+// Construction
+//////////////////////////////////////////////////////////////////////////
+
+  /** Constructor. */
+  constructor(info: AppInfo) {
+    this.info = info;
+  }
 
   /** This app's metadata, from its app.json. */
   readonly info: AppInfo;
 
-  /** Ctor. */
-  constructor(info: AppInfo) {
-    this.info = info;
-  }
+//////////////////////////////////////////////////////////////////////////
+// Lifecycle
+//////////////////////////////////////////////////////////////////////////
 
   /** Called by the UI once it boots, before it shows anything from this app. */
   async onStart(): Promise<void> {}
@@ -37,6 +43,10 @@ export class App {
   routes(): AppRoute[] {
     return [];
   }
+
+//////////////////////////////////////////////////////////////////////////
+// URL
+//////////////////////////////////////////////////////////////////////////
 
   /**
    * Return the URL of this app's page at `path`, in the

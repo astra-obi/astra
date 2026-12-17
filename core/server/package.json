@@ -6,7 +6,7 @@
   "description": "The Astra HTTP server",
   "exports": {
     "./access": "./src/access.ts",
-    "./app-info": "./src/app-info.ts",
+    "./app-def": "./src/app-def.ts",
     "./app-server": "./src/app-server.ts",
     "./app-server-context": "./src/app-server-context.ts",
     "./app-server-route": "./src/app-server-route.ts",

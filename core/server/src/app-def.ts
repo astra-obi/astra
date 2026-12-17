@@ -4,14 +4,14 @@
 import type { AppServer } from "./app-server.ts";
 
 //////////////////////////////////////////////////////////////////////////
-// AppInfo
+// AppDef
 //////////////////////////////////////////////////////////////////////////
 
 /**
  * Represents an app loaded by the framework, including its
  * metadata, client resources, and server-side functionality.
  */
-export class AppInfo {
+export class AppDef {
 
 //////////////////////////////////////////////////////////////////////////
 // Constructor
@@ -25,9 +25,9 @@ export class AppInfo {
     name: string,
     version: string,
     dir: string,
-    appJs: string | undefined,
+    appJs: string,
     appCss: readonly string[],
-    makeServer: (app: AppInfo) => AppServer,
+    makeServer: (app: AppDef) => AppServer,
   ) {
     this.id = id;
     this.name = name;
@@ -55,10 +55,9 @@ export class AppInfo {
   readonly dir: string;
 
   /**
-   * Path of its app.json `app` module, relative to `dir`;
-   * `undefined` if none.
+   * Path of its app.json `app` module, relative to `dir`.
    */
-  readonly appJs: string | undefined;
+  readonly appJs: string;
 
   /**
    * Paths of its app.json `app_css` stylesheets, relative to

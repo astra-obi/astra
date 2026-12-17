@@ -34,7 +34,7 @@ import { fileURLToPath } from "node:url";
 import { can, isRouteAccess, routeAccesses } from "./access.ts";
 import type { Astrad } from "./astrad.ts";
 import { type Auth, signinUrl } from "./auth.ts";
-import type { AppInfo } from "./app-info.ts";
+import type { AppDef } from "./app-def.ts";
 import type { AppServerContext } from "./app-server-context.ts";
 import { HttpMod } from "./http-mod.ts";
 import type { HttpRoute, HttpRouteArgs, HttpRouteHandler } from "./http-route.ts";
@@ -82,7 +82,6 @@ export class RootMod extends HttpMod {
 
       // app resources (client-side only)
       ...astrad.apps
-        .filter((app) => app.appJs !== undefined)
         .map((app) => ({
           method: "GET" as const,
           path: `/static/app/${app.id}/*`,
@@ -95,7 +94,6 @@ export class RootMod extends HttpMod {
       { method: "GET", path: "/",             access: "user", page: true, handler: home },
       { method: "GET", path: "/proj/{proj}",  access: "user", page: true, handler: inProj(index) },
       ...astrad.apps
-        .filter((app) => app.appJs !== undefined)
         .flatMap((app) => [`/proj/{proj}/app/${app.id}`, `/proj/{proj}/app/${app.id}/*`].map((path) => ({
           method: "GET" as const,
           path,
@@ -159,7 +157,7 @@ const appMethods: readonly string[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
  * /app/{id}/proj/{proj}. Each belongs to the app, for
  * its access check, and its handler gets the request's AppServerContext.
  */
-function appRoutes(app: AppInfo, projs: ProjCache, log: Log): HttpRoute[] {
+function appRoutes(app: AppDef, projs: ProjCache, log: Log): HttpRoute[] {
   return app.server.routes().map((route) => {
     if (!route.path.startsWith("/")) {
       throw new Error(`app ${app.id}: route path must start with "/": ${route.path}`);
@@ -261,7 +259,7 @@ function notFound(): Response {
 // pages
 
 /** Return the apps `user` can read, in astra.json order. */
-function readableApps(astrad: Astrad, user: User): readonly AppInfo[] {
+function readableApps(astrad: Astrad, user: User): readonly AppDef[] {
   return astrad.apps.filter((app) => can(user, app.id, "read"));
 }
 
@@ -279,7 +277,7 @@ function clientContext(astrad: Astrad, user: User) {
       id: app.id,
       name: app.name,
       version: app.version,
-      appJs: app.appJs === undefined ? undefined : clientUrl(app, app.appJs),
+      appJs: clientUrl(app, app.appJs),
     })),
   };
 }
@@ -288,14 +286,14 @@ function clientContext(astrad: Astrad, user: User) {
  * Return the URL of one of an app's client files: `file` is relative to the
  * app's folder, and inside its client folder (loadApp checks).
  */
-function clientUrl(app: AppInfo, file: string): string {
-  const path = relative(dirname(normalize(app.appJs ?? ".")), normalize(file));
+function clientUrl(app: AppDef, file: string): string {
+  const path = relative(dirname(normalize(app.appJs)), normalize(file));
   return `/static/app/${app.id}/${path.split(/[\\/]/).map(encodeURIComponent).join("/")}`;
 }
 
 /** Return the folder holding an app's client module: the only part of the app served to browsers. */
-function clientDir(app: AppInfo): string {
-  return join(app.dir, dirname(app.appJs ?? "."));
+function clientDir(app: AppDef): string {
+  return join(app.dir, dirname(app.appJs));
 }
 
 /**
@@ -323,7 +321,6 @@ async function indexHtml(astrad: Astrad, user: User): Promise<string> {
     ...await versionedUrls(clientCssDir, "/static/css/"),
     ...await versionedUrls(sharedDir, "/static/shared/"),
     ...(await Promise.all(apps
-      .filter((app) => app.appJs !== undefined)
       .map((app) => versionedUrls(clientDir(app), `/static/app/${app.id}/`)))).flatMap((m) => [...m]),
   ]);
   const v: Versioned = (url) => urls.get(url) ?? url;
@@ -341,7 +338,7 @@ async function indexHtml(astrad: Astrad, user: User): Promise<string> {
   ]);
 
   const preloads = apps
-    .flatMap((app) => app.appJs === undefined ? [] : [clientUrl(app, app.appJs)])
+    .map((app) => clientUrl(app, app.appJs))
     .map((url) => `\n  <link rel="modulepreload" href="${attr(v(url))}">`)
     .join("");
   const styles = apps

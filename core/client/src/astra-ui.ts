@@ -1,10 +1,6 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// Astra UI: client side browser entry point
-//
-
 import { Proj } from "@astra-obi/shared/proj";
 import { type ClientContext, readClientContext } from "./client-context.ts";
 import { App } from "./app.ts";
@@ -13,6 +9,10 @@ import { fetchJson } from "./fetch-json.ts";
 import { Router, type RouterApp } from "./router.ts";
 import { Shell } from "./shell.ts";
 import { projDataUrl } from "./urls.ts";
+
+//////////////////////////////////////////////////////////////////////////
+// AppInfo
+//////////////////////////////////////////////////////////////////////////
 
 export const AstraUi = {
   /** Boot Astra user interface. */
@@ -58,9 +58,6 @@ export const AstraUi = {
 async function loadApps(apps: readonly AppInfo[]): Promise<App[]> {
   const clients: App[] = [];
   for (const app of apps) {
-    if (app.appJs === undefined) {
-      continue;
-    }
     try {
       const mod = await import(app.appJs);
       const cls: unknown = mod.default;
@@ -83,8 +80,8 @@ function logBoot(cx: ClientContext, clients: readonly App[]): void {
   const width = Math.max(0, ...cx.apps.map((e) => e.id.length));
   console.group(`Astra ${cx.version}: ${cx.apps.length} apps`);
   for (const app of cx.apps) {
-    const client = app.appJs === undefined ? "no client" : started.has(app.id) ? "client started" : "client failed";
-    console.info(`${app.id.padEnd(width)}  ${app.version}  ${client}`);
+    const status = started.has(app.id) ? "started" : "failed";
+    console.info(`${app.id.padEnd(width)}  ${app.version}  ${status}`);
   }
   console.groupEnd();
 }

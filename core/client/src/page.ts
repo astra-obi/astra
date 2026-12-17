@@ -60,8 +60,8 @@ export abstract class Page<C extends App = App> extends Comp {
 }
 
 /**
- * A Page subclass, as an app's client route names it: Astra
- * makes each page by `new`. Its `client` is `never` so a page of
- * any app's own client type, Page<HelloApp>, fits.
+ * @nodoc A Page subclass, as an app's client route names it:
+ * Astra makes each page by `new`. Its `app` is `never` so a page
+ * of any app's own type, Page<HelloApp>, fits.
  */
 export type PageClass = new (app: never, args: AppRouteArgs) => Page;
