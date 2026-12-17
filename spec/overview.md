@@ -57,7 +57,7 @@ astra user {action}    manage users (see users.md)
 astra help             show usage (also: astra alone)
 ```
 
-`astra start` builds the `ServerContext`, creates the `Astrad` and starts it,
+`astra start` builds the `CoreContext`, creates the `Astrad` and starts it,
 stops it on a signal, and exits on a startup failure. From source, the npm
 scripts run it: `npm run dev` is `astra start`, and `npm run astra {args}` is
 any command, such as `npm run astra user add`.
@@ -67,8 +67,9 @@ any command, such as `npm run astra user add`.
 - `Env`: where things are on disk: `homeDir` (where astra.json is),
   `extDir` (`{homeDir}/exts`), and `varDir` (`{homeDir}/var`).
 - `Config`: what astra.json says.
-- `ServerContext` (`cx`): what the server runs with: version, env, config,
-  log, secrets, dx. Built once at startup and shared by reference.
+- `CoreContext` (`cx`): what the server runs with: version, env, config,
+  log, secrets, dx, and the project cache. Built once at startup and shared
+  by reference; internal: exts never see it.
 - `Astrad`: the Astra daemon. Owns the lifecycle: `start()` opens the
   database, loads and starts the exts, then serves HTTP; `stop()` closes
   HTTP, stops the exts, then closes the database.
@@ -78,7 +79,9 @@ any command, such as `npm run astra user add`.
   by default by routing them to `{method, path, access, handler}` routes
   (see [routes.md](routes.md)).
 - `RootMod`: Astra's routes (see [routes.md](routes.md)).
-- `Ext`, `ExtServer`, `loadExt`: exts on the server (see Exts below).
+- `Ext`, `ExtServer`, `ExtRoute`, `loadExt`: exts on the server (see Exts
+  below). There is one `ExtServer` per ext; what varies per request, the
+  project, is in the `ExtServerContext` each route handler gets.
 - `Dx`: the base class for a data infrastructure layer.
 - `Log`, `Secrets`: terminal output and secret lookup.
 
@@ -179,7 +182,7 @@ fetch gets the bare status. The hello ext's Samples show each one.
 ## Startup
 
 1. `astra start` reads the env, astra.json, and the secrets, builds the dx
-   and the `ServerContext`, and creates the `Astrad`.
+   and the `CoreContext`, and creates the `Astrad`.
 2. `Astrad.start()` opens the database and migrates it, loads the exts
    astra.json lists, calls each one's `onStart`, then serves HTTP.
 3. The index page carries an import map and the `ClientContext`. The client

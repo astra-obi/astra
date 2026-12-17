@@ -10,7 +10,7 @@ import { dirname, isAbsolute, join, normalize, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Ext } from "./ext.ts";
 import { ExtServer } from "./ext-server.ts";
-import type { ServerContext } from "./server-context.ts";
+import type { Log } from "./log.ts";
 
 /**
  * The fields ext.json may have; astra is not used yet. Unprefixed fields are
@@ -24,7 +24,7 @@ const KNOWN = ["id", "name", "version", "astra", "client_js", "client_css", "ser
  * ExtServer if it names none. Throw, naming the file, if there is no such ext
  * or it is not valid.
  */
-export async function loadExt(extDir: string, id: string, cx: ServerContext): Promise<Ext> {
+export async function loadExt(extDir: string, id: string, log: Log): Promise<Ext> {
   // check id first: it becomes part of a path
   if (!isId(id)) {
     throw new Error(`bad ext id ${JSON.stringify(id)}: use lowercase letters, digits, and dashes`);
@@ -123,7 +123,7 @@ export async function loadExt(extDir: string, id: string, cx: ServerContext): Pr
   }
 
   // construct it
-  return new Ext(id, name, version, dir, clientJs, clientCss, (ext) => new ServerClass(ext, cx));
+  return new Ext(id, name, version, dir, clientJs, clientCss, (ext) => new ServerClass(ext, log));
 }
 
 /** Whether `s` is a valid ext id: lowercase letters, digits, and dashes. */

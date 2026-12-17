@@ -36,8 +36,10 @@ import { can, isRouteAccess, routeAccesses } from "./access.ts";
 import type { Astrad } from "./astrad.ts";
 import { type Auth, signinUrl } from "./auth.ts";
 import type { Ext } from "./ext.ts";
+import type { ExtServerContext } from "./ext-server-context.ts";
 import { HttpMod } from "./http-mod.ts";
-import type { HttpRoute, HttpRouteHandler } from "./http-route.ts";
+import type { HttpRoute, HttpRouteArgs, HttpRouteHandler } from "./http-route.ts";
+import type { Log } from "./log.ts";
 import { type ProjCache, ProjUnavailableError } from "./proj-cache.ts";
 import { staticRouteHandler } from "./static-handler.ts";
 import type { User } from "./user.ts";
@@ -110,7 +112,7 @@ export class RootMod extends HttpMod {
       { method: "GET", path: "/data/type-defs",          access: "read", handler: orUnavailable(async () => Response.json(await projs.types())) },
 
       // exts
-      ...astrad.exts.flatMap((ext) => extRoutes(ext).map((route) => ({ ...route, handler: inProj(route.handler) }))),
+      ...astrad.exts.flatMap((ext) => extRoutes(ext, projs, astrad.cx.log).map((route) => ({ ...route, handler: inProj(route.handler) }))),
     ], {
       currentUser: (req) => auth.currentUser(req),
       // a page refused: signed out, go sign in and come back; else, say so
@@ -153,9 +155,9 @@ function wantsPage(req: Request): boolean {
 /**
  * An ext's routes, at their full paths: GET under /data/proj/{proj}/ext/{id},
  * POST under /action/proj/{proj}/ext/{id}. Each belongs to the ext's app, for
- * its access check.
+ * its access check, and its handler gets the request's ExtServerContext.
  */
-function extRoutes(ext: Ext): HttpRoute[] {
+function extRoutes(ext: Ext, projs: ProjCache, log: Log): HttpRoute[] {
   return ext.server.routes().map((route) => {
     if (!route.path.startsWith("/")) {
       throw new Error(`ext ${ext.id}: route path must start with "/": ${route.path}`);
@@ -164,8 +166,32 @@ function extRoutes(ext: Ext): HttpRoute[] {
       throw new Error(`ext ${ext.id}: route ${route.path}: access must be one of ${routeAccesses.join(", ")}`);
     }
     const base = route.method === "GET" ? "data" : "action";
-    return { ...route, app: ext.id, path: `/${base}/proj/{proj}/ext/${ext.id}${route.path}` };
+    return {
+      method: route.method,
+      path: `/${base}/proj/{proj}/ext/${ext.id}${route.path}`,
+      access: route.access,
+      app: ext.id,
+      handler: (req, args) => route.handler(req, args, extContext(projs, log, args)),
+    };
   });
+}
+
+/**
+ * Return the context for a request to an ext's route: the log,
+ * and the project the request's {proj} names.
+ */
+function extContext(projs: ProjCache, log: Log, args: HttpRouteArgs): ExtServerContext {
+  const id = projId(args.proj);
+  return {
+    log,
+    proj: async () => {
+      const proj = await projs.get(id);
+      if (proj === undefined) {
+        throw new Error(`no project ${id}`);
+      }
+      return proj;
+    },
+  };
 }
 
 /**

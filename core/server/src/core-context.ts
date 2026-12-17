@@ -14,7 +14,7 @@ import type { Secrets } from "./secrets.ts";
 
 /**
  * Internal astra context: the daemon's, not tied to a project.
- * An ext gets a ServerContext, pinned to its project.
+ * An ext's route handlers get an ExtServerContext instead.
  */
 export interface CoreContext {
   /** Astra's version, from its package.json: "0.3.0". */

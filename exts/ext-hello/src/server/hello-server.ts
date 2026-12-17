@@ -6,18 +6,18 @@
 //
 
 import { ExtServer } from "@astra-obi/server/ext-server";
-import type { HttpRoute } from "@astra-obi/server/http-route";
+import type { ExtRoute } from "@astra-obi/server/ext-route";
 
 export default class HelloServer extends ExtServer {
-  override routes(): HttpRoute[] {
+  override routes(): ExtRoute[] {
     return [
       // GET /data/proj/{proj}/ext/hello/status
       {
         method: "GET",
         path: "/status",
         access: "read",
-        handler: async () => {
-          const proj = await this.cx.proj();
+        handler: async (req, args, cx) => {
+          const proj = await cx.proj();
           return Response.json({ ext: this.ext.name, proj: proj.meta.name });
         },
       },

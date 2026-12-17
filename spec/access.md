@@ -100,11 +100,10 @@ handler runs only for a user allowed to call it:
 | not signed in, not `public`  | `401 Unauthorized` |
 | signed in, without access    | `403 Forbidden`    |
 
-A handler can check more itself, with the same function the routes use:
-
-```ts
-can(user, app, level): boolean
-```
+Astra decides access, and exts do not: an ext's handler is not given the
+user, so it cannot check access itself, or get it wrong. The finest an ext
+can draw the line is one route at one level, such as a `GET` at `read` and a
+`POST` at `edit`.
 
 ## In the UI
 

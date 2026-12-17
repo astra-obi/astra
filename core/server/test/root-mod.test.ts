@@ -14,7 +14,6 @@ import type { CoreContext } from "../src/core-context.ts";
 import type { Dx } from "../src/dx.ts";
 import type { Log } from "../src/log.ts";
 import { ProjCache } from "../src/proj-cache.ts";
-import type { ServerContext } from "../src/server-context.ts";
 import type { User } from "../src/user.ts";
 import { user } from "./test-user.ts";
 
@@ -30,10 +29,24 @@ beforeEach(async () => {
     version: "1.0.0",
     client_js: "src/client/demo.ts",
     client_css: ["src/client/demo.css", "src/client/css/more.css"],
+    server_js: "src/server/demo-server.ts",
   }));
   await writeFile(join(dir, "src/client/demo.ts"), "export default class {}");
   await writeFile(join(dir, "src/client/demo.css"), "@scope (.ext-demo) { h1 { color: red } }");
   await writeFile(join(dir, "src/client/css/more.css"), "");
+
+  // a server side with one route, answering with its context's project
+  const extServer = import.meta.resolve("../src/ext-server.ts");
+  await mkdir(join(dir, "src/server"), { recursive: true });
+  await writeFile(join(dir, "src/server/demo-server.ts"), [
+    `import { ExtServer } from ${JSON.stringify(extServer)};`,
+    "export default class extends ExtServer {",
+    "  routes() {",
+    "    return [{ method: \"GET\", path: \"/proj-name\", access: \"read\",",
+    "      handler: async (req, args, cx) => Response.json((await cx.proj()).meta.name) }];",
+    "  }",
+    "}",
+  ].join("\n"));
 });
 
 afterEach(async () => {
@@ -73,10 +86,9 @@ async function modAs(u: User, opts: { dxDown?: boolean; authDown?: boolean } = {
   mods.set(u, dx);
   const log = { warn: () => {} } as unknown as Log;
   const projs = new ProjCache(dx as unknown as Dx, log, { retryGap: 0 });
-  const cx = { version: "0.0.0", dx, projs } as unknown as CoreContext;
-  const extCx: ServerContext = { version: "0.0.0", log, proj: () => projs.proj() };
-  const ext = await loadExt(extDir, "demo", extCx);
-  const astrad = { cx, extCx, exts: [ext] } as unknown as Astrad;
+  const cx = { version: "0.0.0", log, dx, projs } as unknown as CoreContext;
+  const ext = await loadExt(extDir, "demo", log);
+  const astrad = { cx, exts: [ext] } as unknown as Astrad;
   const currentUser = async () => {
     if (opts.authDown) {
       throw new Error("auth down");
@@ -172,6 +184,14 @@ describe("RootMod project URLs", () => {
     for (const path of ["/proj/8", "/proj/8/app/demo", "/data/proj/8", "/proj/x/app/demo"]) {
       assert.equal((await get(mod, path)).status, 404, path);
     }
+  });
+
+  test("an ext's route gets the request's project from its context", async () => {
+    const mod = await modAs(user());
+    const res = await get(mod, "/data/proj/7/ext/demo/proj-name");
+    assert.equal(res.status, 200);
+    assert.equal(await res.json(), "Test");
+    assert.equal((await get(mod, "/data/proj/8/ext/demo/proj-name")).status, 404);
   });
 
   test("the old unscoped URLs are gone", async () => {

@@ -7,10 +7,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { loadExt } from "../src/ext-load.ts";
-import type { ServerContext } from "../src/server-context.ts";
+import type { Log } from "../src/log.ts";
 
-// loadExt only hands the context to the ext's ExtServer
-const cx = {} as ServerContext;
+// loadExt only hands the log to the ext's ExtServer
+const log = {} as Log;
 
 let extDir: string;
 
@@ -36,7 +36,7 @@ async function writeExt(fields: Record<string, unknown>, files: string[] = []): 
 
 /** Assert that loading ext "demo" fails with a message matching `re`. */
 async function assertBad(re: RegExp): Promise<void> {
-  await assert.rejects(loadExt(extDir, "demo", cx), re);
+  await assert.rejects(loadExt(extDir, "demo", log), re);
 }
 
 describe("loadExt client files", () => {
@@ -45,14 +45,14 @@ describe("loadExt client files", () => {
       { client_js: "src/client/demo.ts", client_css: ["src/client/demo.css", "src/client/css/more.css"] },
       ["src/client/demo.ts", "src/client/demo.css", "src/client/css/more.css"],
     );
-    const ext = await loadExt(extDir, "demo", cx);
+    const ext = await loadExt(extDir, "demo", log);
     assert.equal(ext.clientJs, "src/client/demo.ts");
     assert.deepEqual(ext.clientCss, ["src/client/demo.css", "src/client/css/more.css"]);
   });
 
   test("no client files", async () => {
     await writeExt({});
-    const ext = await loadExt(extDir, "demo", cx);
+    const ext = await loadExt(extDir, "demo", log);
     assert.equal(ext.clientJs, undefined);
     assert.deepEqual(ext.clientCss, []);
   });
