@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { Ext } from "./ext.ts";
-import type { ExtRoute } from "./ext-route.ts";
+import type { ExtServerRoute } from "./ext-server-route.ts";
 import type { Log } from "./log.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -32,9 +32,9 @@ export class ExtServer {
 
   /**
    * Server routes for this extension.
-   * See {@link ExtRoute}.
+   * See {@link ExtServerRoute}.
    */
-  routes(): ExtRoute[] {
+  routes(): ExtServerRoute[] {
     return [];
   }
 

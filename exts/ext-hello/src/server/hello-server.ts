@@ -6,14 +6,14 @@
 //
 
 import { ExtServer } from "@astra-obi/server/ext-server";
-import type { ExtRoute } from "@astra-obi/server/ext-route";
+import type { ExtServerRoute } from "@astra-obi/server/ext-server-route";
 
 export default class HelloServer extends ExtServer {
-  override routes(): ExtRoute[] {
+  override routes(): ExtServerRoute[] {
     return [
       // GET /data/proj/{proj}/ext/hello/status
       {
-        method: "GET",
+        kind: "data",
         path: "/status",
         access: "read",
         handler: async (req, args, cx) => {
@@ -25,7 +25,7 @@ export default class HelloServer extends ExtServer {
       // GET /data/proj/{proj}/ext/hello/fail: fails, for the client's
       // samples/server-error page, to show how Astra shows a server error
       {
-        method: "GET",
+        kind: "data",
         path: "/fail",
         access: "read",
         handler: () => {

@@ -42,7 +42,7 @@ beforeEach(async () => {
     `import { ExtServer } from ${JSON.stringify(extServer)};`,
     "export default class extends ExtServer {",
     "  routes() {",
-    "    return [{ method: \"GET\", path: \"/proj-name\", access: \"read\",",
+    "    return [{ kind: \"data\", path: \"/proj-name\", access: \"read\",",
     "      handler: async (req, args, cx) => Response.json((await cx.proj()).meta.name) }];",
     "  }",
     "}",
