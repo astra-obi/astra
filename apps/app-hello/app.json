@@ -1,7 +1,7 @@
 {
   "id": "hello",
   "name": "Hello",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "astra": "*",
   "app": "src/client/hello-app.ts",
   "app_css": ["src/client/app-hello.css"],

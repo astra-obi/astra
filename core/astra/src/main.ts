@@ -18,7 +18,7 @@ import { Log } from "@astra-obi/server/log";
 import { loadSecrets } from "@astra-obi/server/internal/secrets";
 import type { CoreContext } from "@astra-obi/server/internal/core-context";
 import { ProjCache } from "@astra-obi/server/internal/proj-cache";
-import pkg from "../package.json" with { type: "json" };
+import pkg from "../../../package.json" with { type: "json" };
 import { userCmd } from "./user-cmd.ts";
 
 const log = new Log("astra");

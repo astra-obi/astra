@@ -1,6 +1,5 @@
 {
   "name": "@astra-obi/server",
-  "version": "0.0.0",
   "private": true,
   "type": "module",
   "description": "The Astra HTTP server",
@@ -14,7 +13,7 @@
     "./internal/*": "./src/*.ts"
   },
   "dependencies": {
-    "@astra-obi/client": "0.0.0",
-    "@astra-obi/shared": "0.0.0"
+    "@astra-obi/client": "*",
+    "@astra-obi/shared": "*"
   }
 }
