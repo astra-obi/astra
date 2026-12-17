@@ -5,7 +5,7 @@
 // DOM helpers for framework-free UI code
 //
 
-/** A child for `el()`. `undefined` and `false` are skipped, so `cond && el(...)` works. */
+/** @nodoc A child for `el()`. `undefined` and `false` are skipped, so `cond && el(...)` works. */
 export type Child = Node | string | undefined | false;
 
 /**

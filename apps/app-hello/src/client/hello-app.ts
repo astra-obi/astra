@@ -19,7 +19,7 @@
 // the routes routes() returns, matched in order, so "samples"
 // comes before "{kind}"; each names its page, a Page in a file of
 // its own in pages/ (see spec/routes.md). Every page extends
-// Page<HelloApp>, so its `app` is a HelloApp.
+// Page, and reads through its `cx`.
 //
 // The pages share the data, which Astra reads once: see
 // loadData().

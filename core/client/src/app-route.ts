@@ -1,7 +1,8 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { PageClass } from "./page.ts";
+import type { AppContext } from "./app-context.ts";
+import type { Page } from "./page.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // AppRoute
@@ -28,7 +29,7 @@ export interface AppRoute {
   /**
    * Page rendered for this route.
    */
-  readonly page: PageClass;
+  readonly page: new (cx: AppContext, args: AppRouteArgs) => Page;
 }
 
 //////////////////////////////////////////////////////////////////////////

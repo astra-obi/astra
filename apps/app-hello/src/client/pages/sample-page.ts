@@ -15,15 +15,14 @@
 //
 
 import { Page } from "@astra-obi/client/page";
-import type { Child } from "@astra-obi/client/dom";
+import { el } from "@astra-obi/client/dom";
 import { fetchJson } from "@astra-obi/client/fetch-json";
-import type HelloApp from "../hello-app.ts";
 
-export default class SamplePage extends Page<HelloApp> {
+export default class SamplePage extends Page {
   override async load(): Promise<void> {
     switch (this.args.name) {
       case "server-error":
-        await fetchJson(this.app.serverUrl("/fail"));
+        await fetchJson(this.cx.serverUrl("/fail"));
         break;
       case "client-error":
         throw new Error("hello: a sample client error");
@@ -31,11 +30,7 @@ export default class SamplePage extends Page<HelloApp> {
     this.notFound();
   }
 
-  title(): string {
-    return "Error sample";
-  }
-
-  render(): Child[] {
-    return [];
+  render(): HTMLElement {
+    return el("div");
   }
 }

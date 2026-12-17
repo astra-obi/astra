@@ -23,8 +23,8 @@
 // A page that is not found, or fails, shows Astra's Not found or
 // Error page (error-page.ts) instead; a page slow to load shows
 // "Loading..." until it is ready. The router drives each page's
-// lifecycle (page.ts): it hides the page on the screen before it
-// shows the next.
+// lifecycle (page.ts): it loads and renders the page once, and
+// ends its context before it shows the next.
 //
 
 import { el } from "./dom.ts";
@@ -33,7 +33,7 @@ import type { App } from "./app.ts";
 import type { AppRoute, AppRouteArgs } from "./app-route.ts";
 import { HttpError } from "./fetch-json.ts";
 import { AppContext } from "./app-context.ts";
-import { hidePage, type Page, type PageHost, renderPage, setHost, showPage } from "./page.ts";
+import type { Page } from "./page.ts";
 import type { Session } from "./session.ts";
 import type { Shell } from "./shell.ts";
 import { pageUrl, projIdOf } from "./urls.ts";
@@ -74,19 +74,6 @@ export class Router {
    * asked for.
    */
   #current: Page | undefined;
-
-  /**
-   * The pages' host: sets the browser tab's title as each renders,
-   * and shows the Error page when one fails.
-   */
-  readonly #host: PageHost = {
-    rendered: (page) => {
-      if (page === this.#current) {
-        document.title = `${page.title()} - Astra`;
-      }
-    },
-    fail: (page, err) => this.#fail(page, err),
-  };
 
   /** Ctor; starts following links and history. */
   constructor(shell: Shell, session: Session, apps: ReadonlyMap<string, RouterApp>) {
@@ -144,7 +131,7 @@ export class Router {
       await this.#load(page, shown);
     } catch (err) {
       if (page !== undefined) {
-        hidePage(page);
+        page.cx.end();
       }
       if (shown === this.#shown) {
         logFailure(id, err);
@@ -153,20 +140,24 @@ export class Router {
       return;
     }
 
-    // show it, unless another page was asked for meanwhile: render
-    // it into its app's div, put that on the screen, and show it
+    // show it, unless another page was asked for meanwhile:
+    // render it into its app's div, and put that on the screen
     if (shown !== this.#shown) {
-      hidePage(page);
+      page.cx.end();
+      return;
+    }
+    let content: HTMLElement;
+    try {
+      content = page.render();
+    } catch (err) {
+      page.cx.end();
+      logFailure(id, err);
+      this.#renderMessage(errorPage(err));
       return;
     }
     this.#current = page;
-    const box = el("div", { class: `app-${id}` });
-    setHost(page, box, this.#host);
-    if (!renderPage(page)) {
-      return;
-    }
-    this.#shell.content.replaceChildren(box);
-    showPage(page);
+    document.title = `${page.title} - Astra`;
+    this.#shell.content.replaceChildren(el("div", { class: `app-${id}` }, content));
   }
 
   /**
@@ -183,7 +174,7 @@ export class Router {
     for (const { route, match } of routes) {
       const args = match(segs);
       if (args !== undefined) {
-        return new route.page(app.app as never, new AppContext(this.#session), args);
+        return new route.page(new AppContext(this.#session, app.app.info), args);
       }
     }
     return undefined;
@@ -207,23 +198,10 @@ export class Router {
     }
   }
 
-  /**
-   * Hide `page`, which failed with `err`, and show the Error
-   * page for it, if it is still the page on the screen.
-   */
-  #fail(page: Page, err: unknown): void {
-    logFailure(page.app.info.id, err);
-    hidePage(page);
-    if (page === this.#current) {
-      this.#current = undefined;
-      this.#renderMessage(errorPage(err));
-    }
-  }
-
   /** Hide the app page on the screen, if any. */
   #hideCurrent(): void {
     if (this.#current !== undefined) {
-      hidePage(this.#current);
+      this.#current.cx.end();
       this.#current = undefined;
     }
   }

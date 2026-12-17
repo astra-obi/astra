@@ -7,7 +7,7 @@ import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import type { AppInfo } from "./app-info.ts";
 import { fetchJson } from "./fetch-json.ts";
 import type { Session } from "./session.ts";
-import { projDataUrl } from "./urls.ts";
+import { pageUrl, projDataUrl, serverUrl } from "./urls.ts";
 import type { UserInfo } from "./user-info.ts";
 
 /** How often watched values are read again, in ms. */
@@ -18,44 +18,72 @@ const VALUES_INTERVAL = 10_000;
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Context for a page: who is signed in, the project, and live
- * values. Astra makes one for each page it shows, as the page's
+ * Context for a page: its app, who is signed in, the project,
+ * and live values. Astra makes one for each page it shows, as the page's
  * `cx`, and ends it when the page hides, which stops everything
  * watched through it.
  */
 export class AppContext {
 
-  /** @nodoc Ctor; made by the router, never by the app. */
-  constructor(session: Session) {
+//////////////////////////////////////////////////////////////////////////
+// Contruction
+//////////////////////////////////////////////////////////////////////////
+
+  /** @nodoc Framework use only.. */
+  constructor(session: Session, app: AppInfo) {
     this.#session = session;
+    this.app = app;
   }
 
-  /** Astra version. */
+//////////////////////////////////////////////////////////////////////////
+// Fields
+//////////////////////////////////////////////////////////////////////////
+
+  /** Astra platform version. */
   get version(): string {
     return this.#session.version;
   }
 
-  /** The signed-in user. */
+  /** Current user. */
   get user(): UserInfo {
     return this.#session.user;
   }
 
-  /** The apps the user can read, in astra.json order. */
+  /** Current app for this page. */
+  readonly app: AppInfo;
+
+  /** Available apps for this user. */
   get apps(): readonly AppInfo[] {
     return this.#session.apps;
   }
 
   /**
-   * Return the current project. It is read from the server once,
-   * and shared by every page.
+   * Return the URL of this app's page at `path`, in the current
+   * project: pageUrl("zones", "z.1") for the page of the route
+   * "/zones/{id}", with id "z.1". Each segment is encoded.
+   */
+  pageUrl(...path: string[]): string {
+    return pageUrl(this.app.id, ...path);
+  }
+
+  /**
+   * Return the URL of this app's server route at `path`, in the
+   * current project: serverUrl("/status") for the route
+   * "/status".
+   */
+  serverUrl(path: string): string {
+    return serverUrl(this.app.id) + path;
+  }
+
+  /**
+   * Current project for this page.
    */
   proj(): Promise<Proj> {
     return this.#session.proj();
   }
 
   /**
-   * Return the type defs: the names of entities' types and
-   * props. Read once, like proj().
+   * Return the type defs library.
    */
   typeDefs(): Promise<TypeDefs> {
     return this.#session.typeDefs();

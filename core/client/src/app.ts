@@ -3,7 +3,6 @@
 
 import type { AppRoute } from "./app-route.ts";
 import type { AppInfo } from "./app-info.ts";
-import { pageUrl, serverUrl } from "./urls.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // App
@@ -42,26 +41,5 @@ export class App {
    */
   routes(): AppRoute[] {
     return [];
-  }
-
-//////////////////////////////////////////////////////////////////////////
-// URL
-//////////////////////////////////////////////////////////////////////////
-
-  /**
-   * Return the URL of this app's page at `path`, in the
-   * current project: pageUrl("zones", "z.1") for the page of the
-   * route "/zones/{id}", with id "z.1". Each segment is encoded.
-   */
-  pageUrl(...path: string[]): string {
-    return pageUrl(this.info.id, ...path);
-  }
-
-  /**
-   * Return the URL of this app's server route at `path`, in the
-   * current project: serverUrl("/status") for the route "/status".
-   */
-  serverUrl(path: string): string {
-    return serverUrl(this.info.id) + path;
   }
 }
