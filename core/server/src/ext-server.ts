@@ -32,7 +32,7 @@ export class ExtServer {
 
   /**
    * Server routes for this extension.
-   * See `{@link ext-route}`.
+   * See {@link ExtRoute}.
    */
   routes(): ExtRoute[] {
     return [];

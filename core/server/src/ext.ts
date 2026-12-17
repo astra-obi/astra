@@ -60,6 +60,9 @@ export class Ext {
   /** Client stylesheet paths relative to `dir`, in load order. */
   readonly clientCss: readonly string[];
 
-  /** Server-side extension instance. */
+  /**
+   * Server-side extension instance.
+   * See {@link ExtServer}.
+   * */
   readonly server: ExtServer;
 }
