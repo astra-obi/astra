@@ -12,7 +12,6 @@
     "./app-info": "./src/app-info.ts",
     "./fetch-json": "./src/fetch-json.ts",
     "./page": "./src/page.ts",
-    "./urls": "./src/urls.ts",
     "./user-info": "./src/user-info.ts",
     "./internal/*": "./src/*.ts"
   },
