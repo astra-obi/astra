@@ -10,9 +10,13 @@ import type { HttpRouteArgs } from "./http-route.ts";
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * A route of an ext's server side. Astra mounts it under the
- * project: a `GET` route under `/data/proj/{proj}/ext/{id}`,
- * a `POST` route under `/action/proj/{proj}/ext/{id}`.
+ * Server side HTTP route for an extension: data and actions,
+ * never pages. Astra mounts ext routes under the project:
+ *  - `GET` routes mount under `/data/proj/{proj}/ext/{id}`,
+ *  - `POST` routes mount under `/action/proj/{proj}/ext/{id}`.
+ *
+ * An ext's UI pages are client side app routes
+ * (See {@link client/AppRoute}), under `/proj/{proj}/app/{id}`.
  */
 export interface ExtRoute {
 
@@ -20,17 +24,14 @@ export interface ExtRoute {
   method: "GET" | "POST";
 
   /**
-   * Path for route, relative to the ext: "/status". A `{name}`
-   * segment matches any one segment; a last segment of `*`
-   * matches the one or more segments left, given to the handler
-   * joined by "/" as `args["*"]`.
+   * Path for route, relative to its mount:
+   *  - "/status" matches only "/status"
+   *  - "/notes/{id}" matches "/notes/7", with `args.id` "7"
+   *  - "/files/*" matches "/files/a/b", with `args["*"]` "a/b"
    */
   path: string;
 
-  /**
-   * Who may call this route, on this ext's app (see
-   * spec/access.md). Astra checks it before the handler runs.
-   */
+  /** Required access level to reach this route. */
   access: RouteAccess;
 
   /** Handler for this route. */
@@ -42,8 +43,7 @@ export interface ExtRoute {
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Handler for an ext's route: given the request, what its path
- * matched, and the request's context.
+ * Handler for an ext route.
  */
 export type ExtRouteHandler = (
   req: Request,

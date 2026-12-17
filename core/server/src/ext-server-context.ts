@@ -15,6 +15,6 @@ export interface ExtServerContext {
   /** Log for this context. */
   readonly log: Log;
 
-  /** Current project fort his context. */
+  /** Current project for this context. */
   proj(): Promise<Proj>;
 }
