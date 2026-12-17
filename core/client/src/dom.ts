@@ -1,34 +1,164 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// DOM helpers for framework-free UI code
-//
-
-/** @nodoc A child for `el()`. `undefined` and `false` are skipped, so `cond && el(...)` works. */
-export type Child = Node | string | undefined | false;
+//////////////////////////////////////////////////////////////////////////
+// html
+//////////////////////////////////////////////////////////////////////////
 
 /**
- * Create an element with attributes and children (the "hyperscript" pattern):
- *
- *   el("a", { class: "astra-button", href: "/" }, "Home")
+ * A value for `html`. In content: a string or number shows as
+ * text, a node as itself, and an array as each of its items;
+ * `null`, `undefined`, and `false` show nothing, so
+ * `${cond && value}` works. In an attribute: a string or
+ * number; `null`, `undefined`, or `false` as the whole value
+ * drops the attribute.
  */
-export function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string> = {},
-  ...children: Child[]
-): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  for (const [name, value] of Object.entries(attrs)) {
-    e.setAttribute(name, value);
-  }
-  for (const child of children) {
-    if (child !== undefined && child !== false) {
-      e.append(child);
+export type HtmlValue = string | number | Node | null | undefined | false | readonly HtmlValue[];
+
+/**
+ * Return the element the markup describes. Write it as HTML in a
+ * template literal, with `${}` for values, which are never read
+ * as markup, so they need no escaping:
+ *
+ *     html`<a class="link" href="${url}">${name}</a>`
+ *
+ * Values go in content or attribute values only, not in tag or
+ * attribute names. Whitespace that spans lines, between tags,
+ * is dropped, so the markup can be indented. Throw if the
+ * markup is not one element.
+ */
+export function html(strings: TemplateStringsArray, ...values: HtmlValue[]): HTMLElement {
+  // join the markup, marking each value: a comment in content, a
+  // token in an attribute
+  let markup = "";
+  let state: ScanState = "text";
+  for (let i = 0; i < strings.length; i++) {
+    const s = strings[i];
+    for (let j = 0; j < s.length; j++) {
+      state = scan(state, s, j);
+    }
+    markup += s;
+    if (i < values.length) {
+      markup += state === "text" ? `<!--${MARK}${i}-->` : `${MARK}${i}-`;
     }
   }
-  return e;
+
+  // parse it, then put each value in place of its mark
+  const template = document.createElement("template");
+  template.innerHTML = markup.trim();
+  const frag = document.importNode(template.content, true);
+  dropIndents(frag);
+  fillAttrs(frag, values);
+  fillContent(frag, values);
+  if (frag.childNodes.length !== 1 || !(frag.firstChild instanceof HTMLElement)) {
+    throw new Error("html: markup must be one element");
+  }
+  return frag.firstChild;
 }
+
+/** Prefix of the marks `html` puts in place of values. */
+const MARK = "astra-html-";
+
+/** Where `html`'s scan is: in content, a tag, or a quoted value. */
+type ScanState = "text" | "tag" | "\"" | "'";
+
+/** Return the scan state after char `j` of `s`. */
+function scan(state: ScanState, s: string, j: number): ScanState {
+  const c = s[j];
+  switch (state) {
+    case "text":
+      return c === "<" && /[A-Za-z/!]/.test(s[j + 1] ?? "") ? "tag" : "text";
+    case "tag":
+      return c === "\"" || c === "'" ? c : c === ">" ? "text" : "tag";
+    default:
+      return c === state ? "tag" : state;
+  }
+}
+
+/**
+ * Drop the text in `frag` that is only whitespace spanning
+ * lines: the markup's indents. Leave `<pre>` and `<textarea>`.
+ */
+function dropIndents(frag: DocumentFragment): void {
+  const walker = document.createTreeWalker(frag, NodeFilter.SHOW_TEXT);
+  const indents: Text[] = [];
+  while (walker.nextNode()) {
+    const t = walker.currentNode as Text;
+    if (/^\s*$/.test(t.data) && t.data.includes("\n") && t.parentElement?.closest("pre, textarea") == null) {
+      indents.push(t);
+    }
+  }
+  for (const t of indents) {
+    t.remove();
+  }
+}
+
+/** Put values in place of the marks in `frag`'s attributes. */
+function fillAttrs(frag: DocumentFragment, values: HtmlValue[]): void {
+  const whole = new RegExp(`^${MARK}(\\d+)-$`);
+  const any = new RegExp(`${MARK}(\\d+)-`, "g");
+  for (const e of frag.querySelectorAll("*")) {
+    for (const attr of [...e.attributes]) {
+      if (attr.name.includes(MARK)) {
+        throw new Error("html: a value can't be an attribute name");
+      }
+      if (!attr.value.includes(MARK)) {
+        continue;
+      }
+      const m = whole.exec(attr.value);
+      const v = m === null ? undefined : values[Number(m[1])];
+      if (m !== null && (v === null || v === undefined || v === false)) {
+        e.removeAttribute(attr.name);
+      } else {
+        attr.value = attr.value.replace(any, (_, n: string) => attrText(values[Number(n)]));
+      }
+    }
+  }
+}
+
+/** Return `v` as attribute text; throw if it is a node or array. */
+function attrText(v: HtmlValue): string {
+  if (v === null || v === undefined || v === false) {
+    return "";
+  }
+  if (typeof v === "string" || typeof v === "number") {
+    return String(v);
+  }
+  throw new Error("html: an attribute value must be a string or number");
+}
+
+/** Put values in place of the marks in `frag`'s content. */
+function fillContent(frag: DocumentFragment, values: HtmlValue[]): void {
+  const walker = document.createTreeWalker(frag, NodeFilter.SHOW_COMMENT);
+  const marks: Comment[] = [];
+  while (walker.nextNode()) {
+    const c = walker.currentNode as Comment;
+    if (c.data.startsWith(MARK)) {
+      marks.push(c);
+    }
+  }
+  for (const c of marks) {
+    c.replaceWith(...nodes(values[Number(c.data.slice(MARK.length))]));
+  }
+}
+
+/** Return the nodes `v` shows as in content. */
+function nodes(v: HtmlValue): Node[] {
+  if (v === null || v === undefined || v === false) {
+    return [];
+  }
+  if (typeof v === "string" || typeof v === "number") {
+    return [document.createTextNode(String(v))];
+  }
+  if (v instanceof Node) {
+    return [v];
+  }
+  return (v as readonly HtmlValue[]).flatMap(nodes);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// placeUnder
+//////////////////////////////////////////////////////////////////////////
 
 /** @nodoc Place a popover under its button each time it opens, aligned to the button's left or right edge. */
 export function placeUnder(popover: HTMLElement, button: HTMLElement, align: "left" | "right"): void {

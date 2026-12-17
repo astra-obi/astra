@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Page } from "@astra-obi/client/page";
-import { el } from "@astra-obi/client/dom";
+import { html } from "@astra-obi/client/dom";
 import { fetchJson } from "@astra-obi/client/fetch-json";
 
 //////////////////////////////////////////////////////////////////////////
@@ -22,6 +22,7 @@ import { fetchJson } from "@astra-obi/client/fetch-json";
  * Any other name is not found.
  */
 export default class SamplePage extends Page {
+
   override async load(): Promise<void> {
     switch (this.args.name) {
       case "server-error":
@@ -34,6 +35,6 @@ export default class SamplePage extends Page {
   }
 
   render(): HTMLElement {
-    return el("div");
+    return html`<div></div>`;
   }
 }

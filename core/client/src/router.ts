@@ -29,7 +29,7 @@
 
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
-import { el } from "./dom.ts";
+import { html } from "./dom.ts";
 import { errorPage, loadingPage, type MessagePage, notFoundPage } from "./error-page.ts";
 import type { App } from "./app.ts";
 import type { AppRoute, AppRouteArgs } from "./app-route.ts";
@@ -162,7 +162,7 @@ export class Router {
     }
     this.#current = page;
     document.title = `${page.title} - Astra`;
-    this.#shell.content.replaceChildren(el("div", { class: `app-${id}` }, content));
+    this.#shell.content.replaceChildren(html`<div class="app-${id}">${content}</div>`);
   }
 
   /**

@@ -12,7 +12,7 @@
 import { signout } from "./auth.ts";
 import type { UserInfo } from "./user-info.ts";
 import { type ColorScheme, getColorScheme, setColorScheme } from "./color-scheme.ts";
-import { el, placeUnder } from "./dom.ts";
+import { html, placeUnder } from "./dom.ts";
 import { pageUrl } from "./urls.ts";
 
 /** The app shell, mounted into a root element. Views render into `content`. */
@@ -36,26 +36,27 @@ export class Shell {
   /** Build the shell for `user`, and mount it into `root`, replacing what it holds. */
   constructor(root: HTMLElement, user: UserInfo) {
     // init proj container; hidden until the name loads
-    this.#projName = el("span", { class: "shell-proj-name" });
-    this.#proj = el("span", { class: "shell-proj", hidden: "" }, this.#projName);
+    this.#projName = html`<span class="shell-proj-name"></span>`;
+    this.#proj = html`<span class="shell-proj" hidden>${this.#projName}</span>`;
     this.#proj.insertAdjacentHTML("afterbegin", buildingIcon);
 
     // init app tabs
-    this.#tabs = el("nav", { class: "shell-tabs", "aria-label": "Apps" });
+    this.#tabs = html`<nav class="shell-tabs" aria-label="Apps"></nav>`;
 
     // init header
-    this.header = el("header", { class: "shell-header" },
-      el("a", { class: "shell-brand", href: "/" },
-        el("img", { class: "shell-logo-light", src: "/static/brand/astra-logo-light.png", alt: "Astra" }),
-        el("img", { class: "shell-logo-dark", src: "/static/brand/astra-logo-dark.png", alt: "Astra" }),
-      ),
-      this.#proj,
-      this.#tabs,
-      accountMenu(user),
-    );
+    this.header = html`
+      <header class="shell-header">
+        <a class="shell-brand" href="/">
+          <img class="shell-logo-light" src="/static/brand/astra-logo-light.png" alt="Astra">
+          <img class="shell-logo-dark" src="/static/brand/astra-logo-dark.png" alt="Astra">
+        </a>
+        ${this.#proj}
+        ${this.#tabs}
+        ${accountMenu(user)}
+      </header>`;
 
     // init content
-    this.content = el("main", { class: "shell-content" });
+    this.content = html`<main class="shell-content"></main>`;
 
     // mount
     root.classList.add("shell");
@@ -72,7 +73,7 @@ export class Shell {
   /** Set the app tabs: one link per app, in order, in the current project. */
   setApps(apps: { id: string; label: string }[]): void {
     this.#tabs.replaceChildren(
-      ...apps.map((app) => el("a", { href: pageUrl(app.id), "data-app": app.id }, el("span", { "data-label": app.label }, app.label))),
+      ...apps.map((app) => html`<a href="${pageUrl(app.id)}" data-app="${app.id}"><span data-label="${app.label}">${app.label}</span></a>`),
     );
   }
 
@@ -100,18 +101,14 @@ const schemes: { value: ColorScheme; label: string; title: string }[] = [
  * with the user, Appearance, and Sign out.
  */
 function accountMenu(user: UserInfo): HTMLElement {
-  const button = el("button", {
-    type: "button",
-    class: "shell-account-button",
-    popovertarget: "shell-account-menu",
-    "aria-label": `Account: ${user.name}`,
-    title: user.name,
-  });
+  const button = html`
+    <button type="button" class="shell-account-button" popovertarget="shell-account-menu"
+            aria-label="Account: ${user.name}" title="${user.name}"></button>`;
   button.innerHTML = userIcon;
 
   // Appearance: one click each; the menu stays open so the change shows at once
   const choices = schemes.map((s) => {
-    const b = el("button", { type: "button", title: s.title }, s.label);
+    const b = html`<button type="button" title="${s.title}">${s.label}</button>`;
     b.addEventListener("click", () => {
       setColorScheme(s.value);
       showScheme(s.value);
@@ -126,25 +123,26 @@ function accountMenu(user: UserInfo): HTMLElement {
   showScheme(getColorScheme());
 
   // Sign out: end the session, then start over at sign-in
-  const signoutButton = el("button", { type: "button", class: "shell-menu-item" }, "Sign out");
+  const signoutButton = html`<button type="button" class="shell-menu-item">Sign out</button>` as HTMLButtonElement;
   signoutButton.addEventListener("click", () => {
     signoutButton.disabled = true;
     signout();
   });
 
-  const menu = el("div", { id: "shell-account-menu", popover: "", class: "shell-menu" },
-    el("div", { class: "shell-menu-user" },
-      el("div", { class: "shell-menu-name" }, user.name),
-      el("div", { class: "shell-menu-username" }, user.username),
-    ),
-    el("div", { class: "shell-menu-label" }, "Appearance"),
-    el("div", { class: "shell-segmented", role: "group", "aria-label": "Appearance" }, ...choices),
-    el("hr", { class: "shell-menu-divider" }),
-    signoutButton,
-  );
+  const menu = html`
+    <div id="shell-account-menu" popover class="shell-menu">
+      <div class="shell-menu-user">
+        <div class="shell-menu-name">${user.name}</div>
+        <div class="shell-menu-username">${user.username}</div>
+      </div>
+      <div class="shell-menu-label">Appearance</div>
+      <div class="shell-segmented" role="group" aria-label="Appearance">${choices}</div>
+      <hr class="shell-menu-divider">
+      ${signoutButton}
+    </div>`;
   placeUnder(menu, button, "right");
 
-  return el("div", { class: "shell-account" }, button, menu);
+  return html`<div class="shell-account">${button}${menu}</div>`;
 }
 
 /** Tabler's "building" icon (MIT), until the client has an icon set. */

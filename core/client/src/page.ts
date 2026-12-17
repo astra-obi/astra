@@ -23,7 +23,7 @@ import { HttpError } from "./fetch-json.ts";
  *     class ProjPage extends Page {
  *       override render(): HTMLElement {
  *         const proj = this.cx.proj();
- *         return el("div", {}, el("h1", {}, proj.meta.name));
+ *         return html`<div><h1>${proj.meta.name}</h1></div>`;
  *       }
  *     }
  */

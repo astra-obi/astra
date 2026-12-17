@@ -4,7 +4,7 @@
 import type { Entity, EntityList } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
-import { el } from "@astra-obi/client/dom";
+import { html, type HtmlValue } from "@astra-obi/client/dom";
 import type { AppContext } from "@astra-obi/client/app-context";
 
 //////////////////////////////////////////////////////////////////////////
@@ -28,20 +28,21 @@ export function isKind(s: string): s is EntityList {
  * Return the breadcrumb for a page below the project's: the project, then
  * `crumbs` in order; the last is the page itself.
  */
-export function breadcrumb(cx: AppContext, proj: Proj, ...crumbs: (Node | string)[]): HTMLElement {
-  const items = [el("a", { href: cx.pageUrl() }, proj.meta.name), ...crumbs];
-  return el("nav", { class: "breadcrumb", "aria-label": "Breadcrumb" },
-    el("ol", {}, ...items.map((item, i) =>
-      i === items.length - 1 ? el("li", { "aria-current": "page" }, item) : el("li", {}, item),
-    )),
-  );
+export function breadcrumb(cx: AppContext, proj: Proj, ...crumbs: HtmlValue[]): HTMLElement {
+  const items = [html`<a href="${cx.pageUrl()}">${proj.meta.name}</a>`, ...crumbs];
+  const last = items.length - 1;
+  return html`
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <ol>${items.map((item, i) => html`<li aria-current="${i === last && "page"}">${item}</li>`)}</ol>
+    </nav>`;
 }
 
 /** Return a table of label and value rows. */
-export function fields(rows: [string, Node | string][]): HTMLTableElement {
-  return el("table", { class: "fields" }, el("tbody", {}, ...rows.map(([label, value]) =>
-    el("tr", {}, el("th", {}, label), el("td", {}, value)),
-  )));
+export function fields(rows: [string, HtmlValue][]): HTMLElement {
+  return html`
+    <table class="fields">
+      <tbody>${rows.map(([label, value]) => html`<tr><th>${label}</th><td>${value}</td></tr>`)}</tbody>
+    </table>`;
 }
 
 /**
@@ -49,7 +50,7 @@ export function fields(rows: [string, Node | string][]): HTMLTableElement {
  * badge: "Variable Air Volume Unit  mech.vav". Sources have no type defs, so
  * just the badge.
  */
-export function typeName(typeDefs: TypeDefs, kind: EntityList, type: string): Node {
+export function typeName(typeDefs: TypeDefs, kind: EntityList, type: string): HTMLElement {
   const types: Record<EntityList, TypeDef[]> = {
     zones:   typeDefs.zoneTypes,
     spaces:  typeDefs.spaceTypes,
@@ -57,8 +58,8 @@ export function typeName(typeDefs: TypeDefs, kind: EntityList, type: string): No
     sources: [],
   };
   const def = types[kind].find((t) => t.id === type);
-  const badge = el("span", { class: "type" }, type);
-  return def === undefined ? badge : el("span", {}, def.name, " ", badge);
+  const badge = html`<span class="type">${type}</span>`;
+  return def === undefined ? badge : html`<span>${def.name} ${badge}</span>`;
 }
 
 /**
@@ -85,20 +86,19 @@ export function entitySize(proj: Proj, kind: EntityList): number {
 }
 
 /** Return a link to an entity's page, named by its name. */
-export function entityLink(cx: AppContext, kind: EntityList, e: Entity): HTMLAnchorElement {
-  return el("a", { href: cx.pageUrl(kind, e.id) }, e.name);
+export function entityLink(cx: AppContext, kind: EntityList, e: Entity): HTMLElement {
+  return html`<a href="${cx.pageUrl(kind, e.id)}">${e.name}</a>`;
 }
 
 /** Return links to the entities of `kind` with these ids, comma-separated; "-" for none. */
-export function refs(cx: AppContext, proj: Proj, kind: EntityList, ids: string | string[] | undefined): Node | string {
+export function refs(cx: AppContext, proj: Proj, kind: EntityList, ids: string | string[] | undefined): HtmlValue {
   const list = ids === undefined ? [] : typeof ids === "string" ? [ids] : ids;
   if (list.length === 0) {
     return "-";
   }
-  const span = el("span");
-  list.forEach((id, i) => {
+  const links = list.map((id) => {
     const e = findEntity(proj, kind, id);
-    span.append(i > 0 ? ", " : "", e === undefined ? id : entityLink(cx, kind, e));
+    return e === undefined ? id : entityLink(cx, kind, e);
   });
-  return span;
+  return html`<span>${links.flatMap((link, i) => (i > 0 ? [", ", link] : [link]))}</span>`;
 }

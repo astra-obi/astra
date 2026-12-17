@@ -3,7 +3,7 @@
 
 import type { Point, PointVal } from "@astra-obi/shared/model";
 import type { AppContext } from "@astra-obi/client/app-context";
-import { el } from "@astra-obi/client/dom";
+import { html } from "@astra-obi/client/dom";
 
 //////////////////////////////////////////////////////////////////////////
 // livePoints
@@ -21,39 +21,40 @@ import { el } from "@astra-obi/client/dom";
  */
 export function livePoints(cx: AppContext, sourceId: string, points: readonly Point[]): HTMLElement {
   if (points.length === 0) {
-    return el("p", { class: "none" }, "None");
+    return html`<p class="none">None</p>`;
   }
-  const cells = new Map(points.map((p) => [p.id, el("td", { class: "val" })]));
-  const status = el("p", { class: "live" }, "Reading values...");
-  const table = el("table", { class: "list" },
-    el("thead", {}, el("tr", {},
-      el("th", {}, "Name"), el("th", {}, "Value"), el("th", {}, "Type"), el("th", {}, "Id"),
-    )),
-    el("tbody", {}, ...points.map((p) =>
-      el("tr", {},
-        el("td", {}, p.name, p.desc ? el("div", { class: "desc" }, p.desc) : undefined),
-        cells.get(p.id) ?? el("td"),
-        el("td", {}, el("span", { class: "type" }, p.type)),
-        el("td", {}, el("span", { class: "id" }, p.id)),
-      ),
-    )),
-  );
+  const cells = new Map(points.map((p) => [p.id, html`<td class="val"></td>`]));
+  const rows = points.map((p) => html`
+    <tr>
+      <td>${p.name}${p.desc && html`<div class="desc">${p.desc}</div>`}</td>
+      ${cells.get(p.id)}
+      <td><span class="type">${p.type}</span></td>
+      <td><span class="id">${p.id}</span></td>
+    </tr>`);
+  const status = html`<p class="live">Reading values...</p>`;
 
   let first = true;
   cx.watchValues(sourceId,
     (vals) => {
       show(points, cells, vals, !first);
       first = false;
-      status.replaceChildren(el("span", { class: "dot" }), `Live, updated ${new Date().toLocaleTimeString()}`);
+      status.replaceChildren(html`<span class="dot"></span>`, `Live, updated ${new Date().toLocaleTimeString()}`);
       status.classList.remove("stale");
     },
     (err) => {
       console.error("hello: could not read values", err);
-      status.replaceChildren(el("span", { class: "dot" }), "Not updating: could not read values; trying again");
+      status.replaceChildren(html`<span class="dot"></span>`, "Not updating: could not read values; trying again");
       status.classList.add("stale");
     },
   );
-  return el("div", {}, status, table);
+  return html`
+    <div>
+      ${status}
+      <table class="list">
+        <thead><tr><th>Name</th><th>Value</th><th>Type</th><th>Id</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
 }
 
 /**

@@ -14,7 +14,7 @@
 // both look alike; shell.css styles them.
 //
 
-import { el } from "./dom.ts";
+import { html } from "./dom.ts";
 import { HttpError } from "./fetch-json.ts";
 
 /** A page Astra shows itself: its title and content. */
@@ -62,16 +62,17 @@ export function errorPage(err: unknown): MessagePage {
       : "This page hit an error in your browser. Try reloading, and if it keeps happening, tell your admin.",
   );
   const message = err instanceof Error ? err.message : String(err);
-  page.body[0].appendChild(el("details", {},
-    el("summary", {}, "Details"),
-    el("pre", {}, message),
-  ));
+  page.body[0].append(html`
+    <details>
+      <summary>Details</summary>
+      <pre>${message}</pre>
+    </details>`);
   return page;
 }
 
 /** Return the page shown while a page loads. */
 export function loadingPage(): MessagePage {
-  return { title: "Loading", body: [el("p", { class: "astra-loading" }, "Loading...")] };
+  return { title: "Loading", body: [html`<p class="astra-loading">Loading...</p>`] };
 }
 
 /**
@@ -86,11 +87,12 @@ function messagePage(
 ): MessagePage & { body: [HTMLElement] } {
   return {
     title,
-    body: [el("div", { class: "astra-error" },
-      el("p", { class: "astra-error-code" }, code),
-      el("h1", {}, title),
-      el("p", {}, text),
-      el("a", { class: "astra-error-action", href: action.href }, action.label),
-    )],
+    body: [html`
+      <div class="astra-error">
+        <p class="astra-error-code">${code}</p>
+        <h1>${title}</h1>
+        <p>${text}</p>
+        <a class="astra-error-action" href="${action.href}">${action.label}</a>
+      </div>`],
   };
 }

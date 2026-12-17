@@ -6,7 +6,7 @@ import type { Proj } from "@astra-obi/shared/proj";
 import type { PropDef } from "@astra-obi/shared/type-defs";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { Page } from "@astra-obi/client/page";
-import { el } from "@astra-obi/client/dom";
+import { html, type HtmlValue } from "@astra-obi/client/dom";
 import { livePoints } from "../live-points.ts";
 import { breadcrumb, fields, findEntity, isKind, kinds, refs, typeName } from "../ui.ts";
 
@@ -20,6 +20,7 @@ import { breadcrumb, fields, findEntity, isKind, kinds, refs, typeName } from ".
  * points, with their values, live: livePoints().
  */
 export default class EntityPage extends Page {
+
   /** The entity's kind, from the path. */
   #kind!: EntityList;
 
@@ -37,27 +38,36 @@ export default class EntityPage extends Page {
   }
 
   render(): HTMLElement {
-    const body = entityBody(this.cx, this.#kind, this.#entity);
-    if (this.#kind === "sources") {
-      body.push(el("h2", {}, "Points"), livePoints(this.cx, this.#entity.id, this.cx.proj().points(this.#entity.id)));
-    }
-    return el("div", {}, ...body);
+    const cx = this.cx;
+    const proj = cx.proj();
+    const typeDefs = cx.typeDefs();
+    const kind = this.#kind;
+    const e = this.#entity;
+
+    const defs = kind === "spaces" ? typeDefs.spaceProps : kind === "assets" ? typeDefs.assetProps : undefined;
+    const props = defs && propsTable(proj, defs, (e as Space | Asset).props);
+    const points = kind === "sources" && livePoints(cx, e.id, proj.points(e.id));
+
+    return html`
+      <div>
+        ${breadcrumb(cx, proj, html`<a href="${cx.pageUrl(kind)}">${kinds[kind]}</a>`, e.name)}
+        <h1>${e.name}</h1>
+        ${fields(entityFields(cx, kind, e))}
+        ${props && [html`<h2>Properties</h2>`, props]}
+        ${points && [html`<h2>Points</h2>`, points]}
+      </div>`;
   }
 }
 
 /**
- * Return entity `e`'s content: its fields, linking to the
- * entities it names; and its props, if it has any.
+ * Return entity `e`'s fields, linking to the entities it names.
  */
-function entityBody(cx: AppContext, kind: EntityList, e: Entity): Node[] {
+function entityFields(cx: AppContext, kind: EntityList, e: Entity): [string, HtmlValue][] {
   const proj = cx.proj();
-  const typeDefs = cx.typeDefs();
-  const crumbs = breadcrumb(cx, proj, el("a", { href: cx.pageUrl(kind) }, kinds[kind]), e.name);
-
   const ref = (k: EntityList, ids: string | string[] | undefined) => refs(cx, proj, k, ids);
-  const rows: [string, Node | string][] = [
-    ["Id",   el("span", { class: "id" }, e.id)],
-    ["Type", typeName(typeDefs, kind, e.type)],
+  const rows: [string, HtmlValue][] = [
+    ["Id",   html`<span class="id">${e.id}</span>`],
+    ["Type", typeName(cx.typeDefs(), kind, e.type)],
   ];
   switch (kind) {
     case "zones": {
@@ -99,23 +109,18 @@ function entityBody(cx: AppContext, kind: EntityList, e: Entity): Node[] {
       break;
     }
   }
-  const page: Node[] = [crumbs, el("h1", {}, e.name), fields(rows)];
-  if (kind === "spaces" || kind === "assets") {
-    const defs = kind === "spaces" ? typeDefs.spaceProps : typeDefs.assetProps;
-    page.push(el("h2", {}, "Properties"), propsTable(proj, defs, (e as Space | Asset).props));
-  }
-  return page;
+  return rows;
 }
 
 /**
  * Return a table of the props set, in the order their PropDefs are in, each
  * shown as its type says; then any without a PropDef, by id, as they are.
  */
-function propsTable(proj: Proj, defs: PropDef[], props: Props): Node {
+function propsTable(proj: Proj, defs: PropDef[], props: Props): HTMLElement {
   const known = defs.filter((d) => Object.hasOwn(props, d.id));
   const unknown = Object.keys(props).filter((k) => !defs.some((d) => d.id === k));
   if (known.length + unknown.length === 0) {
-    return el("p", { class: "none" }, "None set");
+    return html`<p class="none">None set</p>`;
   }
   return fields([
     ...known.map((d): [string, string] => [d.name, propValue(proj, d.type, props[d.id])]),
