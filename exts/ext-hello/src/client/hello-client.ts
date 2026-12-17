@@ -63,16 +63,13 @@ export default class HelloClient extends ExtClient {
   #data: Promise<Data> | undefined;
 
   override app(): App {
-    return new App({
-      label: "Hello",
-      routes: [
-        { path: "/",               page: ProjPage    },
-        { path: "/samples",        page: SamplesPage },
-        { path: "/samples/{name}", page: SamplePage  },
-        { path: "/{kind}",         page: ListPage    },
-        { path: "/{kind}/{id}",    page: EntityPage  },
-      ],
-    });
+    return new App("Hello", [
+      { path: "/",               page: ProjPage    },
+      { path: "/samples",        page: SamplesPage },
+      { path: "/samples/{name}", page: SamplePage  },
+      { path: "/{kind}",         page: ListPage    },
+      { path: "/{kind}/{id}",    page: EntityPage  },
+    ]);
   }
 
   /**
