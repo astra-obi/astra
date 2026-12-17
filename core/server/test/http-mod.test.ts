@@ -11,12 +11,13 @@ import { user } from "./test-user.ts";
 const ok = () => new Response("ok");
 
 const routes: HttpRoute[] = [
-  { method: "GET",  path: "/open",       access: "public",  handler: ok },
-  { method: "GET",  path: "/core",       access: "read",    handler: ok },
-  { method: "GET",  path: "/hello/x",    access: "read",    app: "hello", handler: ok },
-  { method: "POST", path: "/hello/fan",  access: "control", app: "hello", handler: ok },
-  { method: "GET",  path: "/settings",   access: "admin",   handler: ok },
-  { method: "POST", path: "/open",       access: "public",  handler: ok },
+  { method: "GET",    path: "/open",       access: "public",  handler: ok },
+  { method: "GET",    path: "/core",       access: "read",    handler: ok },
+  { method: "GET",    path: "/hello/x",    access: "read",    app: "hello", handler: ok },
+  { method: "POST",   path: "/hello/fan",  access: "control", app: "hello", handler: ok },
+  { method: "GET",    path: "/settings",   access: "admin",   handler: ok },
+  { method: "POST",   path: "/open",       access: "public",  handler: ok },
+  { method: "DELETE", path: "/open",       access: "public",  handler: ok },
 ];
 
 /** Return a mod whose requests are all from `u` (undefined: signed out). */
@@ -87,6 +88,11 @@ describe("HttpMod origin", () => {
   test("a POST from another site's page is 403", async () => {
     assert.equal(await status(mod, "POST", "/open", { origin: "http://evil.test", host: "astra.test" }), 403);
     assert.equal(await status(mod, "POST", "/open", { origin: "null", host: "astra.test" }), 403);
+  });
+
+  test("a DELETE from another site's page is 403 too", async () => {
+    assert.equal(await status(mod, "DELETE", "/open", { origin: "http://evil.test", host: "astra.test" }), 403);
+    assert.equal(await status(mod, "DELETE", "/open", { origin: "http://astra.test", host: "astra.test" }), 200);
   });
 
   test("a GET is not checked", async () => {

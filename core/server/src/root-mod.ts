@@ -15,8 +15,7 @@
 //                                          Their current values
 //            GET /data/type-defs           The type defs, the same for every project
 //
-//   each ext's routes: data (GET) under /data/proj/{proj}/ext/{id},
-//   action (POST) under /action/proj/{proj}/ext/{id}
+//   each ext's routes under /ext/{id}/proj/{proj}
 //
 // A {proj} that is not the dx's project is a 404. The project
 // and type defs come from the cache (proj-cache.ts); while they
@@ -152,10 +151,12 @@ function wantsPage(req: Request): boolean {
   return (req.method === "GET" || req.method === "HEAD") && (req.headers.get("accept") ?? "").includes("text/html");
 }
 
+/** The methods an ext's route may have. */
+const extMethods: readonly string[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
 /**
- * An ext's routes, at their full paths: data, a GET under
- * /data/proj/{proj}/ext/{id}; action, a POST under
- * /action/proj/{proj}/ext/{id}. Each belongs to the ext's app, for
+ * An ext's routes, at their full paths, under
+ * /ext/{id}/proj/{proj}. Each belongs to the ext's app, for
  * its access check, and its handler gets the request's ExtServerContext.
  */
 function extRoutes(ext: Ext, projs: ProjCache, log: Log): HttpRoute[] {
@@ -163,15 +164,15 @@ function extRoutes(ext: Ext, projs: ProjCache, log: Log): HttpRoute[] {
     if (!route.path.startsWith("/")) {
       throw new Error(`ext ${ext.id}: route path must start with "/": ${route.path}`);
     }
-    if (route.kind !== "data" && route.kind !== "action") {
-      throw new Error(`ext ${ext.id}: route ${route.path}: kind must be data or action`);
+    if (!extMethods.includes(route.method)) {
+      throw new Error(`ext ${ext.id}: route ${route.path}: method must be one of ${extMethods.join(", ")}`);
     }
     if (!isRouteAccess(route.access)) {
       throw new Error(`ext ${ext.id}: route ${route.path}: access must be one of ${routeAccesses.join(", ")}`);
     }
     return {
-      method: route.kind === "data" ? "GET" : "POST",
-      path: `/${route.kind}/proj/{proj}/ext/${ext.id}${route.path}`,
+      method: route.method,
+      path: `/ext/${ext.id}/proj/{proj}${route.path}`,
       access: route.access,
       app: ext.id,
       handler: (req, args) => route.handler(req, args, extContext(projs, log, args)),

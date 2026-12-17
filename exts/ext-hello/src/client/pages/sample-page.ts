@@ -23,7 +23,7 @@ export default class SamplePage extends AppPage<HelloClient> {
   override async load(): Promise<void> {
     switch (this.args.name) {
       case "server-error":
-        await fetchJson(this.client.dataUrl("/fail"));
+        await fetchJson(this.client.extUrl("/fail"));
         break;
       case "client-error":
         throw new Error("hello: a sample client error");

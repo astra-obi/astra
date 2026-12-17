@@ -25,7 +25,8 @@ export type RefusedPage = (req: Request, status: 401 | 403) => Response | Promis
  * the user `currentUser` finds: 401 if not signed in, 403 if not allowed.
  * Without `currentUser`, no one is signed in, so only public routes answer.
  * A page route refused is answered by `refusedPage`, if given.
- * A POST from another site's page is refused with 403, whatever its route.
+ * A request other than GET or HEAD from another site's page is refused
+ * with 403, whatever its route.
  */
 export class HttpMod {
   readonly #routes: CompiledHttpRoute[];
@@ -48,7 +49,7 @@ export class HttpMod {
     if (segs === undefined) {
       return text(400, "Bad request");
     }
-    if (req.method === "POST" && !isSameOrigin(req)) {
+    if (req.method !== "GET" && req.method !== "HEAD" && !isSameOrigin(req)) {
       return text(403, "Forbidden");
     }
     const method = req.method === "HEAD" ? "GET" : req.method;

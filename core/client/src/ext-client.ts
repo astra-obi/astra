@@ -11,7 +11,7 @@
 
 import type { App } from "./app.ts";
 import type { ExtInfo } from "./ext-info.ts";
-import { appUrl, projActionUrl, projDataUrl } from "./urls.ts";
+import { appUrl, extUrl } from "./urls.ts";
 
 /** Base class for the client side of an ext. */
 export class ExtClient {
@@ -42,18 +42,10 @@ export class ExtClient {
   }
 
   /**
-   * Return the URL of this ext's GET route at `path`, in the current
-   * project: dataUrl("/status") for the ExtServer route "/status".
+   * Return the URL of this ext's server route at `path`, in the
+   * current project: extUrl("/status") for the route "/status".
    */
-  dataUrl(path: string): string {
-    return projDataUrl("ext", this.ext.id) + path;
-  }
-
-  /**
-   * Return the URL of this ext's POST route at `path`, in the current
-   * project: actionUrl("/ack") for the ExtServer route "/ack".
-   */
-  actionUrl(path: string): string {
-    return projActionUrl("ext", this.ext.id) + path;
+  extUrl(path: string): string {
+    return extUrl(this.ext.id) + path;
   }
 }

@@ -8,7 +8,7 @@ import type { AppRoute } from "./app-route.ts";
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Base class for extension apps.
+ * Base class for client-side extension apps.
  */
 export class App {
 

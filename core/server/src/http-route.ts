@@ -13,7 +13,7 @@ import type { RouteAccess } from "./access.ts";
 export interface HttpRoute {
 
   /** Method for this route. */
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
   /**
    * Path for route, where a `{name}` segment matches any one segment:

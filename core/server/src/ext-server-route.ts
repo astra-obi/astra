@@ -9,10 +9,8 @@ import type { ExtServerContext } from "./ext-server-context.ts";
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Server side HTTP route for an extension: data and actions,
- * never pages. Astra mounts ext routes under the project:
- *  - data routes mount under `/data/proj/{proj}/ext/{id}`,
- *  - action routes mount under `/action/proj/{proj}/ext/{id}`.
+ * Server side HTTP route for an extension, never a page. Astra
+ * mounts ext routes under `/ext/{id}/proj/{proj}`.
  *
  * An ext's UI pages are client side app routes
  * (See {@link client/AppRoute}), under `/proj/{proj}/app/{id}`.
@@ -20,17 +18,15 @@ import type { ExtServerContext } from "./ext-server-context.ts";
 export interface ExtServerRoute {
 
   /**
-   * Kind of route:
-   *  - "data": a `GET` that reads, and never changes anything
-   *  - "action": a `POST` that changes something
+   * HTTP method for this route.
    */
-  kind: "data" | "action";
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
   /**
    * Path for route, relative to its mount.
    *
-   *     /status => /data/proj/{proj}/ext/{id}/status
-   *     /commit => /action/proj/{proj}/ext/{id}/status
+   *     /foo       => /ext/{id}/proj/{proj}/foo
+   *     /foo/{key} => /ext/{id}/proj/{proj}/foo/{bar}
    *
    * See {@link ExtServerRouteArgs}
    */

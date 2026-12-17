@@ -42,7 +42,7 @@ beforeEach(async () => {
     `import { ExtServer } from ${JSON.stringify(extServer)};`,
     "export default class extends ExtServer {",
     "  routes() {",
-    "    return [{ kind: \"data\", path: \"/proj-name\", access: \"read\",",
+    "    return [{ method: \"GET\", path: \"/proj-name\", access: \"read\",",
     "      handler: async (req, args, cx) => Response.json((await cx.proj()).meta.name) }];",
     "  }",
     "}",
@@ -188,10 +188,10 @@ describe("RootMod project URLs", () => {
 
   test("an ext's route gets the request's project from its context", async () => {
     const mod = await modAs(user());
-    const res = await get(mod, "/data/proj/7/ext/demo/proj-name");
+    const res = await get(mod, "/ext/demo/proj/7/proj-name");
     assert.equal(res.status, 200);
     assert.equal(await res.json(), "Test");
-    assert.equal((await get(mod, "/data/proj/8/ext/demo/proj-name")).status, 404);
+    assert.equal((await get(mod, "/ext/demo/proj/8/proj-name")).status, 404);
   });
 
   test("the old unscoped URLs are gone", async () => {
