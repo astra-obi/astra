@@ -2,18 +2,18 @@
 /* SPDX-License-Identifier: MIT */
 
 /*
- * Hello ext styles, named in ext.json's client_css. Every rule is inside
- * @scope (.ext-hello): Astra shows each of hello's pages inside
- * <div class="ext-hello">, so these rules match only there. They cannot touch
- * the shell or another ext's pages, and short names like .list are safe.
+ * Hello app styles, named in app.json's client_css. Every rule is inside
+ * @scope (.app-hello): Astra shows each of hello's pages inside
+ * <div class="app-hello">, so these rules match only there. They cannot touch
+ * the shell or another app's pages, and short names like .list are safe.
  * Colors come from Astra's design tokens (core/client/css/tokens.css), so
  * light and dark both work; the few hello adds are set on :scope below.
  */
 
-@scope (.ext-hello) {
+@scope (.app-hello) {
 
   /*
-   * Hello ext vars. While these vars are scoped to .ext-hello, we
+   * Hello app vars. While these vars are scoped to .app-hello, we
    * still use the --{id}- prefix to keep code readable and avoid
    * shadowing Astra's --astra-* tokens.
    */

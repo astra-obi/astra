@@ -7,13 +7,13 @@
 //
 
 import type { Entity, EntityList } from "@astra-obi/shared/model";
-import { AppPage } from "@astra-obi/client/app-page";
+import { Page } from "@astra-obi/client/page";
 import { type Child, el } from "@astra-obi/client/dom";
-import type HelloClient from "../hello-client.ts";
-import type { Data } from "../hello-client.ts";
+import type HelloApp from "../hello-app.ts";
+import type { Data } from "../hello-app.ts";
 import { breadcrumb, entityLink, isKind, kinds, typeName } from "../ui.ts";
 
-export default class ListPage extends AppPage<HelloClient> {
+export default class ListPage extends Page<HelloApp> {
   /** The list's kind, from the path. */
   #kind!: EntityList;
 
@@ -25,7 +25,7 @@ export default class ListPage extends AppPage<HelloClient> {
       this.notFound();
     }
     this.#kind = this.args.kind;
-    this.#data = await this.client.data();
+    this.#data = await this.app.data();
   }
 
   title(): string {
@@ -37,7 +37,7 @@ export default class ListPage extends AppPage<HelloClient> {
     const kind = this.#kind;
     const list: Entity[] = proj[kind]().toArray();
     return [
-      breadcrumb(this.client, proj, kinds[kind]),
+      breadcrumb(this.app, proj, kinds[kind]),
       el("h1", {}, kinds[kind]),
       list.length === 0
         ? el("p", {}, "None")
@@ -45,7 +45,7 @@ export default class ListPage extends AppPage<HelloClient> {
             el("thead", {}, el("tr", {}, el("th", {}, "Name"), el("th", {}, "Type"), el("th", {}, "Id"))),
             el("tbody", {}, ...list.map((e) =>
               el("tr", {},
-                el("td", {}, entityLink(this.client, kind, e)),
+                el("td", {}, entityLink(this.app, kind, e)),
                 el("td", {}, typeName(typeDefs, kind, e.type)),
                 el("td", {}, el("span", { class: "id" }, e.id)),
               ),

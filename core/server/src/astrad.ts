@@ -4,18 +4,18 @@
 //
 // Astrad server daemon:
 //
-//   start()  open the database, load the exts astra.json lists, start them,
+//   start()  open the database, load the apps astra.json lists, start them,
 //            then serve the root mod over HTTP
 //   stop()   close the httpd, finishing the requests in flight, stop the
-//            exts in reverse order, then close the database
+//            apps in reverse order, then close the database
 //
 // Process concerns (signals, exit codes) stay with the caller.
 //
 
 import { Auth } from "./auth.ts";
 import { Crond } from "./crond.ts";
-import type { Ext } from "./ext.ts";
-import { loadExt } from "./ext-load.ts";
+import type { AppInfo } from "./app-info.ts";
+import { loadApp } from "./app-load.ts";
 import { type Httpd, serve } from "./httpd.ts";
 import { RootMod } from "./root-mod.ts";
 import type { CoreContext } from "./core-context.ts";
@@ -28,12 +28,12 @@ export class Astrad {
   /** What this daemon runs with: its CoreContext. */
   readonly cx: CoreContext;
 
-  /** Exts for this daemon, loaded by start(), in astra.json order. */
-  get exts(): readonly Ext[] {
-    return this.#exts;
+  /** Apps for this daemon, loaded by start(), in astra.json order. */
+  get apps(): readonly AppInfo[] {
+    return this.#apps;
   }
 
-  #exts: Ext[] = [];
+  #apps: AppInfo[] = [];
 
   /** Local storage for this daemon (never on cx). */
   #store: Store | undefined;
@@ -50,8 +50,8 @@ export class Astrad {
   }
 
   /**
-   * Start: load the exts and start them, then serve Astra over HTTP. Resolves
-   * once it is listening; throws if an ext will not load or start.
+   * Start: load the apps and start them, then serve Astra over HTTP. Resolves
+   * once it is listening; throws if an app will not load or start.
    */
   async start(): Promise<void> {
     if (this.#httpd !== undefined) {
@@ -62,7 +62,7 @@ export class Astrad {
     log.props("env", {
       version: this.cx.version,
       homeDir: env.homeDir,
-      extDir: env.extDir,
+      appDir: env.appDir,
       varDir: env.varDir,
     });
 
@@ -89,17 +89,17 @@ export class Astrad {
       log.props("proj", { id: String(proj.meta.id), name: proj.meta.name });
     }
 
-    // load exts
-    const exts: Ext[] = [];
-    for (const id of config.exts) {
-      exts.push(await loadExt(env.extDir, id, log));
+    // load apps
+    const apps: AppInfo[] = [];
+    for (const id of config.apps) {
+      apps.push(await loadApp(env.appDir, id, log));
     }
-    this.#exts = exts;
-    log.props("exts", Object.fromEntries(exts.map((e) => [e.id, `${e.version}  ${e.name}`])));
+    this.#apps = apps;
+    log.props("apps", Object.fromEntries(apps.map((e) => [e.id, `${e.version}  ${e.name}`])));
 
-    // start exts, in order
-    for (const ext of exts) {
-      await ext.server.onStart();
+    // start apps, in order
+    for (const app of apps) {
+      await app.server.onStart();
     }
 
     // setup cron jobs
@@ -112,7 +112,7 @@ export class Astrad {
     log.ok(`listening on http://${host}:${port}`);
   }
 
-  /** Stop: close the httpd, once the requests in flight finish, then stop the exts. */
+  /** Stop: close the httpd, once the requests in flight finish, then stop the apps. */
   async stop(): Promise<void> {
     const httpd = this.#httpd;
     if (httpd === undefined) {
@@ -125,12 +125,12 @@ export class Astrad {
     this.#crond?.stop();
     this.#crond = undefined;
 
-    // stop exts, in reverse: one failing must not keep the others from stopping
-    for (const ext of this.#exts.toReversed()) {
+    // stop apps, in reverse: one failing must not keep the others from stopping
+    for (const app of this.#apps.toReversed()) {
       try {
-        await ext.server.onStop();
+        await app.server.onStop();
       } catch (err) {
-        this.cx.log.err(`ext ${ext.id}: onStop failed`, err);
+        this.cx.log.err(`app ${app.id}: onStop failed`, err);
       }
     }
 

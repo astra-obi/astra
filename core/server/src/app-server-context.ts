@@ -5,13 +5,13 @@ import type { Proj } from "@astra-obi/shared/proj";
 import type { Log } from "./log.ts";
 
 //////////////////////////////////////////////////////////////////////////
-// ExtServerContext
+// AppServerContext
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Server side session context for extensions.
+ * Server side session context for apps.
  */
-export interface ExtServerContext {
+export interface AppServerContext {
   /** Log for this context. */
   readonly log: Log;
 

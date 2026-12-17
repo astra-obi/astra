@@ -31,7 +31,7 @@ export interface HttpRoute {
 
   /**
    * The app this route belongs to, which its access is checked against: set
-   * where an ext's routes are mounted, never by the ext. Undefined for core
+   * where an app's routes are mounted, never by the app. Undefined for core
    * routes, which are checked against the user's default level.
    */
   app?: string;

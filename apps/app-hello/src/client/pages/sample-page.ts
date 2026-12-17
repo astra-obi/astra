@@ -14,16 +14,16 @@
 // Any other name is not found.
 //
 
-import { AppPage } from "@astra-obi/client/app-page";
+import { Page } from "@astra-obi/client/page";
 import type { Child } from "@astra-obi/client/dom";
 import { fetchJson } from "@astra-obi/client/fetch-json";
-import type HelloClient from "../hello-client.ts";
+import type HelloApp from "../hello-app.ts";
 
-export default class SamplePage extends AppPage<HelloClient> {
+export default class SamplePage extends Page<HelloApp> {
   override async load(): Promise<void> {
     switch (this.args.name) {
       case "server-error":
-        await fetchJson(this.client.extUrl("/fail"));
+        await fetchJson(this.app.serverUrl("/fail"));
         break;
       case "client-error":
         throw new Error("hello: a sample client error");

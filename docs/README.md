@@ -55,7 +55,7 @@ description: Install Astra and run it for the first time.
 - `title` is the page's heading: the body starts at `##`.
 - `description` is one sentence, used for search and link previews.
 - Headings are sentence case: "Add a user", not "Add A User".
-- File names are lowercase kebab-case: `ext-json.md`.
+- File names are lowercase kebab-case: `app-json.md`.
 - Prose wraps at 78 columns. Code blocks and tables are exempt.
 - Tables are padded so their columns line up as plain text.
 - Code blocks name their language, and the file when they show one:
@@ -102,5 +102,4 @@ Write what users see in the UI; code names go in `backticks`:
 
 - Equipment, not asset (`asset` in code).
 - Project, not site (`proj` in code).
-- Ext: "extension" the first time on a page, "ext" after. Not plugin,
-  module, or add-on.
+- App, not extension, ext, plugin, module, or add-on.

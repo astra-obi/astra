@@ -7,9 +7,9 @@
 //   my-site/           homeDir
 //     astra.json       public settings
 //     .env             secrets
-//     exts/            extDir: one ext-{id} folder per ext
-//       ext-hello/
-//         ext.json
+//     apps/            appDir: one app-{id} folder per app
+//       app-hello/
+//         app.json
 //         ...
 //     var/             var data
 //       astra.db
@@ -19,8 +19,8 @@ export interface Env {
   /** Path to the root of current installation.  */
   homeDir: string;
 
-  /** Path to extensions dir (`{homeDir}/exts`) */
-  extDir: string;
+  /** Path to apps dir (`{homeDir}/apps`) */
+  appDir: string;
 
   /** Path to the var data dir (`{homeDir}/var`) */
   varDir: string;

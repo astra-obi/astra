@@ -9,7 +9,7 @@ import type { Entity, EntityList } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import { el } from "@astra-obi/client/dom";
-import type { ExtClient } from "@astra-obi/client/ext-client";
+import type { App } from "@astra-obi/client/app";
 
 /** The lists' labels, by the Proj method each lists, which is also its path segment. */
 export const kinds: Record<EntityList, string> = {
@@ -28,8 +28,8 @@ export function isKind(s: string): s is EntityList {
  * Return the breadcrumb for a page below the project's: the project, then
  * `crumbs` in order; the last is the page itself.
  */
-export function breadcrumb(client: ExtClient, proj: Proj, ...crumbs: (Node | string)[]): HTMLElement {
-  const items = [el("a", { href: client.appUrl() }, proj.meta.name), ...crumbs];
+export function breadcrumb(app: App, proj: Proj, ...crumbs: (Node | string)[]): HTMLElement {
+  const items = [el("a", { href: app.pageUrl() }, proj.meta.name), ...crumbs];
   return el("nav", { class: "breadcrumb", "aria-label": "Breadcrumb" },
     el("ol", {}, ...items.map((item, i) =>
       i === items.length - 1 ? el("li", { "aria-current": "page" }, item) : el("li", {}, item),
@@ -85,12 +85,12 @@ export function entitySize(proj: Proj, kind: EntityList): number {
 }
 
 /** Return a link to an entity's page, named by its name. */
-export function entityLink(client: ExtClient, kind: EntityList, e: Entity): HTMLAnchorElement {
-  return el("a", { href: client.appUrl(kind, e.id) }, e.name);
+export function entityLink(app: App, kind: EntityList, e: Entity): HTMLAnchorElement {
+  return el("a", { href: app.pageUrl(kind, e.id) }, e.name);
 }
 
 /** Return links to the entities of `kind` with these ids, comma-separated; "-" for none. */
-export function refs(client: ExtClient, proj: Proj, kind: EntityList, ids: string | string[] | undefined): Node | string {
+export function refs(app: App, proj: Proj, kind: EntityList, ids: string | string[] | undefined): Node | string {
   const list = ids === undefined ? [] : typeof ids === "string" ? [ids] : ids;
   if (list.length === 0) {
     return "-";
@@ -98,7 +98,7 @@ export function refs(client: ExtClient, proj: Proj, kind: EntityList, ids: strin
   const span = el("span");
   list.forEach((id, i) => {
     const e = findEntity(proj, kind, id);
-    span.append(i > 0 ? ", " : "", e === undefined ? id : entityLink(client, kind, e));
+    span.append(i > 0 ? ", " : "", e === undefined ? id : entityLink(app, kind, e));
   });
   return span;
 }

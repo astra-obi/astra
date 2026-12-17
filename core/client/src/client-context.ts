@@ -5,7 +5,7 @@
 // ClientContext
 //
 
-import type { ExtInfo } from "./ext-info.ts";
+import type { AppInfo } from "./app-info.ts";
 import type { UserInfo } from "./user-info.ts";
 
 export interface ClientContext {
@@ -15,8 +15,8 @@ export interface ClientContext {
   /** The signed-in user: the server serves the app only to someone signed in. */
   readonly user: UserInfo;
 
-  /** The exts the user can read, in astra.json order. */
-  readonly exts: readonly ExtInfo[];
+  /** The apps the user can read, in astra.json order. */
+  readonly apps: readonly AppInfo[];
 }
 
 /** Read the ClientContext the server wrote into the page. */

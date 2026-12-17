@@ -1,40 +1,40 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Ext } from "./ext.ts";
-import type { ExtServerRoute } from "./ext-server-route.ts";
+import type { AppInfo } from "./app-info.ts";
+import type { AppServerRoute } from "./app-server-route.ts";
 import type { Log } from "./log.ts";
 
 //////////////////////////////////////////////////////////////////////////
-// ExtServer
+// AppServer
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Base class for the server side of an ext.
+ * Base class for the server side of an app.
  */
-export class ExtServer {
+export class AppServer {
 
 //////////////////////////////////////////////////////////////////////////
 // Construction
 //////////////////////////////////////////////////////////////////////////
 
-  /** Construct a new ExtServer instance. */
-  constructor(ext: Ext, log: Log) {
-    this.ext = ext;
+  /** Construct a new AppServer instance. */
+  constructor(app: AppInfo, log: Log) {
+    this.app = app;
     this.log = log;
   }
 
-  /** Parent extension instance. */
-  readonly ext: Ext;
+  /** This app's metadata, from its app.json. */
+  readonly app: AppInfo;
 
-  /** Log instance for this extension. */
+  /** Log instance for this app. */
   readonly log: Log;
 
   /**
-   * Server routes for this extension.
-   * See {@link ExtServerRoute}.
+   * Server routes for this app.
+   * See {@link AppServerRoute}.
    */
-  routes(): ExtServerRoute[] {
+  routes(): AppServerRoute[] {
     return [];
   }
 

@@ -5,7 +5,7 @@
 // Astra root mod:
 //
 //   static   GET /static/{path}            Static assets: client JS and CSS, shared, brand;
-//                                          an ext's files under /static/ext/{id}
+//                                          an app's files under /static/app/{id}
 //   auth     GET|POST /auth/{name}         Signing in and out (see auth.ts)
 //   home     GET /                         Redirects to the project's pages
 //   pages    GET /proj/{proj}/...          HTML pages; each app's under /proj/{proj}/app/{id}
@@ -15,7 +15,7 @@
 //                                          Their current values
 //            GET /data/type-defs           The type defs, the same for every project
 //
-//   each ext's routes under /ext/{id}/proj/{proj}
+//   each app's routes under /app/{id}/proj/{proj}
 //
 // A {proj} that is not the dx's project is a 404. The project
 // and type defs come from the cache (proj-cache.ts); while they
@@ -34,8 +34,8 @@ import { fileURLToPath } from "node:url";
 import { can, isRouteAccess, routeAccesses } from "./access.ts";
 import type { Astrad } from "./astrad.ts";
 import { type Auth, signinUrl } from "./auth.ts";
-import type { Ext } from "./ext.ts";
-import type { ExtServerContext } from "./ext-server-context.ts";
+import type { AppInfo } from "./app-info.ts";
+import type { AppServerContext } from "./app-server-context.ts";
 import { HttpMod } from "./http-mod.ts";
 import type { HttpRoute, HttpRouteArgs, HttpRouteHandler } from "./http-route.ts";
 import type { Log } from "./log.ts";
@@ -53,7 +53,7 @@ const sharedDir      = dirname(fileURLToPath(import.meta.resolve("@astra-obi/sha
 export class RootMod extends HttpMod {
   constructor(astrad: Astrad, auth: Auth) {
     // the index page, built for each request's user: who is signed in, and
-    // the exts they can read
+    // the apps they can read
     const index = async (req: Request) => {
       const user = await auth.currentUser(req);
       return user === undefined ? redirect(signinUrl(pathOf(req))) : htmlResponse(await indexHtml(astrad, user));
@@ -80,27 +80,27 @@ export class RootMod extends HttpMod {
       { method: "GET", path: "/static/js/*",     access: "user", handler: staticRouteHandler(clientJsDir)  },
       { method: "GET", path: "/static/shared/*", access: "user", handler: staticRouteHandler(sharedDir)    },
 
-      // ext resources (client-side only)
-      ...astrad.exts
-        .filter((ext) => ext.clientJs !== undefined)
-        .map((ext) => ({
+      // app resources (client-side only)
+      ...astrad.apps
+        .filter((app) => app.appJs !== undefined)
+        .map((app) => ({
           method: "GET" as const,
-          path: `/static/ext/${ext.id}/*`,
+          path: `/static/app/${app.id}/*`,
           access: "read" as const,
-          app: ext.id,
-          handler: staticRouteHandler(clientDir(ext)),
+          app: app.id,
+          handler: staticRouteHandler(clientDir(app)),
         })),
 
       // pages
       { method: "GET", path: "/",             access: "user", page: true, handler: home },
       { method: "GET", path: "/proj/{proj}",  access: "user", page: true, handler: inProj(index) },
-      ...astrad.exts
-        .filter((ext) => ext.clientJs !== undefined)
-        .flatMap((ext) => [`/proj/{proj}/app/${ext.id}`, `/proj/{proj}/app/${ext.id}/*`].map((path) => ({
+      ...astrad.apps
+        .filter((app) => app.appJs !== undefined)
+        .flatMap((app) => [`/proj/{proj}/app/${app.id}`, `/proj/{proj}/app/${app.id}/*`].map((path) => ({
           method: "GET" as const,
           path,
           access: "read" as const,
-          app: ext.id,
+          app: app.id,
           page: true,
           handler: inProj(index),
         }))),
@@ -110,8 +110,8 @@ export class RootMod extends HttpMod {
       { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(bySource((id) => astrad.cx.dx.values(id))) },
       { method: "GET", path: "/data/type-defs",          access: "read", handler: orUnavailable(async () => Response.json(await projs.types())) },
 
-      // exts
-      ...astrad.exts.flatMap((ext) => extRoutes(ext, projs, astrad.cx.log).map((route) => ({ ...route, handler: inProj(route.handler) }))),
+      // apps
+      ...astrad.apps.flatMap((app) => appRoutes(app, projs, astrad.cx.log).map((route) => ({ ...route, handler: inProj(route.handler) }))),
     ], {
       currentUser: (req) => auth.currentUser(req),
       // a page refused: signed out, go sign in and come back; else, say so
@@ -151,40 +151,40 @@ function wantsPage(req: Request): boolean {
   return (req.method === "GET" || req.method === "HEAD") && (req.headers.get("accept") ?? "").includes("text/html");
 }
 
-/** The methods an ext's route may have. */
-const extMethods: readonly string[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+/** The methods an app's route may have. */
+const appMethods: readonly string[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 /**
- * An ext's routes, at their full paths, under
- * /ext/{id}/proj/{proj}. Each belongs to the ext's app, for
- * its access check, and its handler gets the request's ExtServerContext.
+ * An app's routes, at their full paths, under
+ * /app/{id}/proj/{proj}. Each belongs to the app, for
+ * its access check, and its handler gets the request's AppServerContext.
  */
-function extRoutes(ext: Ext, projs: ProjCache, log: Log): HttpRoute[] {
-  return ext.server.routes().map((route) => {
+function appRoutes(app: AppInfo, projs: ProjCache, log: Log): HttpRoute[] {
+  return app.server.routes().map((route) => {
     if (!route.path.startsWith("/")) {
-      throw new Error(`ext ${ext.id}: route path must start with "/": ${route.path}`);
+      throw new Error(`app ${app.id}: route path must start with "/": ${route.path}`);
     }
-    if (!extMethods.includes(route.method)) {
-      throw new Error(`ext ${ext.id}: route ${route.path}: method must be one of ${extMethods.join(", ")}`);
+    if (!appMethods.includes(route.method)) {
+      throw new Error(`app ${app.id}: route ${route.path}: method must be one of ${appMethods.join(", ")}`);
     }
     if (!isRouteAccess(route.access)) {
-      throw new Error(`ext ${ext.id}: route ${route.path}: access must be one of ${routeAccesses.join(", ")}`);
+      throw new Error(`app ${app.id}: route ${route.path}: access must be one of ${routeAccesses.join(", ")}`);
     }
     return {
       method: route.method,
-      path: `/ext/${ext.id}/proj/{proj}${route.path}`,
+      path: `/app/${app.id}/proj/{proj}${route.path}`,
       access: route.access,
-      app: ext.id,
-      handler: (req, args) => route.handler(req, args, extContext(projs, log, args)),
+      app: app.id,
+      handler: (req, args) => route.handler(req, args, appContext(projs, log, args)),
     };
   });
 }
 
 /**
- * Return the context for a request to an ext's route: the log,
+ * Return the context for a request to an app's route: the log,
  * and the project the request's {proj} names.
  */
-function extContext(projs: ProjCache, log: Log, args: HttpRouteArgs): ExtServerContext {
+function appContext(projs: ProjCache, log: Log, args: HttpRouteArgs): AppServerContext {
   const id = projId(args.proj);
   return {
     log,
@@ -260,47 +260,47 @@ function notFound(): Response {
 
 // pages
 
-/** Return the exts `user` can read, in astra.json order. */
-function readableExts(astrad: Astrad, user: User): readonly Ext[] {
-  return astrad.exts.filter((ext) => can(user, ext.id, "read"));
+/** Return the apps `user` can read, in astra.json order. */
+function readableApps(astrad: Astrad, user: User): readonly AppInfo[] {
+  return astrad.apps.filter((app) => can(user, app.id, "read"));
 }
 
 /**
  * The client context, as JSON for the client's ClientContext: only what the
  * client may see. Never the CoreContext itself: it holds the secrets. The
- * exts are only those `user` can read, so the client loads no others, and
+ * apps are only those `user` can read, so the client loads no others, and
  * needs no access rules of its own.
  */
 function clientContext(astrad: Astrad, user: User) {
   return {
     version: astrad.cx.version,
     user: { username: user.username, name: user.name, admin: user.admin },
-    exts: readableExts(astrad, user).map((ext) => ({
-      id: ext.id,
-      name: ext.name,
-      version: ext.version,
-      clientJs: ext.clientJs === undefined ? undefined : clientUrl(ext, ext.clientJs),
+    apps: readableApps(astrad, user).map((app) => ({
+      id: app.id,
+      name: app.name,
+      version: app.version,
+      appJs: app.appJs === undefined ? undefined : clientUrl(app, app.appJs),
     })),
   };
 }
 
 /**
- * Return the URL of one of an ext's client files: `file` is relative to the
- * ext's folder, and inside its client folder (loadExt checks).
+ * Return the URL of one of an app's client files: `file` is relative to the
+ * app's folder, and inside its client folder (loadApp checks).
  */
-function clientUrl(ext: Ext, file: string): string {
-  const path = relative(dirname(normalize(ext.clientJs ?? ".")), normalize(file));
-  return `/static/ext/${ext.id}/${path.split(/[\\/]/).map(encodeURIComponent).join("/")}`;
+function clientUrl(app: AppInfo, file: string): string {
+  const path = relative(dirname(normalize(app.appJs ?? ".")), normalize(file));
+  return `/static/app/${app.id}/${path.split(/[\\/]/).map(encodeURIComponent).join("/")}`;
 }
 
-/** Return the folder holding an ext's client module: the only part of the ext served to browsers. */
-function clientDir(ext: Ext): string {
-  return join(ext.dir, dirname(ext.clientJs ?? "."));
+/** Return the folder holding an app's client module: the only part of the app served to browsers. */
+function clientDir(app: AppInfo): string {
+  return join(app.dir, dirname(app.appJs ?? "."));
 }
 
 /**
  * Return the page that loads the client, with its import map and client
- * context, for `user`; and the stylesheets and modules of the exts `user`
+ * context, for `user`; and the stylesheets and modules of the apps `user`
  * can read, so the browser loads them all at once.
  *
  * Versioned URLs: everywhere in Astra a client file has one canonical URL,
@@ -309,22 +309,22 @@ function clientDir(ext: Ext): string {
  * A changed file is then a new URL, which no browser has cached, so it is
  * always fetched. The head's tags carry it: stylesheets and module preloads
  * by their href, and every module by the import map, which browsers apply
- * to each import ("./router.ts", "@astra-obi/client/dom", or an ext's
+ * to each import ("./router.ts", "@astra-obi/client/dom", or an app's
  * client module, imported by its canonical URL). Nothing outside the head
  * needs a version: what else asks for a static file uses the canonical URL,
  * and is checked by its ETag (see static-handler.ts).
  */
 async function indexHtml(astrad: Astrad, user: User): Promise<string> {
-  const exts = readableExts(astrad, user);
+  const apps = readableApps(astrad, user);
 
   // every client file the page may load: its canonical URL, and that with its version
   const urls = new Map([
     ...await versionedUrls(clientJsDir, "/static/js/"),
     ...await versionedUrls(clientCssDir, "/static/css/"),
     ...await versionedUrls(sharedDir, "/static/shared/"),
-    ...(await Promise.all(exts
-      .filter((ext) => ext.clientJs !== undefined)
-      .map((ext) => versionedUrls(clientDir(ext), `/static/ext/${ext.id}/`)))).flatMap((m) => [...m]),
+    ...(await Promise.all(apps
+      .filter((app) => app.appJs !== undefined)
+      .map((app) => versionedUrls(clientDir(app), `/static/app/${app.id}/`)))).flatMap((m) => [...m]),
   ]);
   const v: Versioned = (url) => urls.get(url) ?? url;
 
@@ -340,12 +340,12 @@ async function indexHtml(astrad: Astrad, user: User): Promise<string> {
     ...modules,
   ]);
 
-  const preloads = exts
-    .flatMap((ext) => ext.clientJs === undefined ? [] : [clientUrl(ext, ext.clientJs)])
+  const preloads = apps
+    .flatMap((app) => app.appJs === undefined ? [] : [clientUrl(app, app.appJs)])
     .map((url) => `\n  <link rel="modulepreload" href="${attr(v(url))}">`)
     .join("");
-  const styles = exts
-    .flatMap((ext) => ext.clientCss.map((file) => clientUrl(ext, file)))
+  const styles = apps
+    .flatMap((app) => app.appCss.map((file) => clientUrl(app, file)))
     .map((url) => `\n  <link rel="stylesheet" href="${attr(v(url))}">`)
     .join("");
   return page("Astra", coreCss, `

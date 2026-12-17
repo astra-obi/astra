@@ -11,8 +11,8 @@
     "core/*/test",
     "dx/*/src",
     "dx/*/test",
-    "exts/*/src/server",
-    "exts/*/test",
+    "apps/*/src/server",
+    "apps/*/test",
     "tools/*/src",
     "tools/*/test"
   ]

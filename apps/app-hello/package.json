@@ -1,11 +1,11 @@
 {
-  "name": "@astra-obi/ext-hello",
+  "name": "@astra-obi/app-hello",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Sample example Astra ext and app",
+  "description": "Sample Astra app",
   "exports": {
-    "./ext.json": "./ext.json",
+    "./app.json": "./app.json",
     "./*": "./src/*.ts"
   },
   "dependencies": {

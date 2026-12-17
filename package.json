@@ -5,7 +5,7 @@
   "workspaces": [
     "core/*",
     "dx/*",
-    "exts/*"
+    "apps/*"
   ],
   "engines": {
     "node": ">=24"

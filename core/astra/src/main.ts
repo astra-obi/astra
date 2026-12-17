@@ -92,7 +92,7 @@ function initEnv(homeDir: string): Env {
   const home = resolve(homeDir);
   return {
     homeDir: home,
-    extDir: join(home, "exts"),
+    appDir: join(home, "apps"),
     varDir: join(home, "var"),
   };
 }

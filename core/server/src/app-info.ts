@@ -1,17 +1,17 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { ExtServer } from "./ext-server.ts";
+import type { AppServer } from "./app-server.ts";
 
 //////////////////////////////////////////////////////////////////////////
-// Ext
+// AppInfo
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Represents an extension loaded by the framework, including its
+ * Represents an app loaded by the framework, including its
  * metadata, client resources, and server-side functionality.
  */
-export class Ext {
+export class AppInfo {
 
 //////////////////////////////////////////////////////////////////////////
 // Constructor
@@ -25,16 +25,16 @@ export class Ext {
     name: string,
     version: string,
     dir: string,
-    clientJs: string | undefined,
-    clientCss: readonly string[],
-    makeServer: (ext: Ext) => ExtServer,
+    appJs: string | undefined,
+    appCss: readonly string[],
+    makeServer: (app: AppInfo) => AppServer,
   ) {
     this.id = id;
     this.name = name;
     this.version = version;
     this.dir = dir;
-    this.clientJs = clientJs;
-    this.clientCss = clientCss;
+    this.appJs = appJs;
+    this.appCss = appCss;
     this.server = makeServer(this);
   }
 
@@ -42,27 +42,33 @@ export class Ext {
 // Fields
 //////////////////////////////////////////////////////////////////////////
 
-  /** Unique extension identifier. May contain letters, digits, and dashes. */
+  /** Unique app identifier. May contain letters, digits, and dashes. */
   readonly id: string;
 
-  /** Extension display name. */
+  /** App display name. */
   readonly name: string;
 
-  /** Extension version. */
+  /** App version. */
   readonly version: string;
 
-  /** Extension directory containing `ext.json`. */
+  /** App directory containing `app.json`. */
   readonly dir: string;
 
-  /** Client module path relative to `dir`, or `undefined` if none. */
-  readonly clientJs: string | undefined;
-
-  /** Client stylesheet paths relative to `dir`, in load order. */
-  readonly clientCss: readonly string[];
+  /**
+   * Path of its app.json `app` module, relative to `dir`;
+   * `undefined` if none.
+   */
+  readonly appJs: string | undefined;
 
   /**
-   * Server-side extension instance.
-   * See {@link ExtServer}.
+   * Paths of its app.json `app_css` stylesheets, relative to
+   * `dir`, in load order.
+   */
+  readonly appCss: readonly string[];
+
+  /**
+   * Server-side app instance.
+   * See {@link AppServer}.
    * */
-  readonly server: ExtServer;
+  readonly server: AppServer;
 }

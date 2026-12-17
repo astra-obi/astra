@@ -6,9 +6,9 @@
 //
 //   /proj/{id}/app/{app}/{path}       an app's page
 //   /data/proj/{id}                   the project, as JSON
-//   /ext/{ext}/proj/{id}/...          an ext's server routes
+//   /app/{app}/proj/{id}/...          an app's server routes
 //
-// Exts never handle a project id: ExtClient builds their URLs from these.
+// Apps never handle a project id: App builds their URLs from these.
 //
 
 /** @nodoc Return the project id in `path` ("/proj/{id}/..."), or undefined if it has none. */
@@ -34,7 +34,7 @@ export function currentProjId(): string {
 }
 
 /** @nodoc Return the URL of app `app`'s page at `path`, in the current project. */
-export function appUrl(app: string, ...path: string[]): string {
+export function pageUrl(app: string, ...path: string[]): string {
   return join(["proj", currentProjId(), "app", app, ...path]);
 }
 
@@ -44,11 +44,11 @@ export function projDataUrl(...path: string[]): string {
 }
 
 /**
- * @nodoc Return the URL of ext `ext`'s server routes, in the
+ * @nodoc Return the URL of app `app`'s server routes, in the
  * current project; a route's path goes after it.
  */
-export function extUrl(ext: string): string {
-  return join(["ext", ext, "proj", currentProjId()]);
+export function serverUrl(app: string): string {
+  return join(["app", app, "proj", currentProjId()]);
 }
 
 /** @nodoc Return the URL of the current project's action at `path`. */

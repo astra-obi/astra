@@ -19,7 +19,7 @@ let store: Store;
 
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), "astra-test-"));
-  const env: Env = { homeDir: home, extDir: join(home, "exts"), varDir: join(home, "var") };
+  const env: Env = { homeDir: home, appDir: join(home, "apps"), varDir: join(home, "var") };
   store = Store.open(env);
 });
 

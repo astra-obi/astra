@@ -20,7 +20,7 @@ let mod: HttpMod;
 
 beforeEach(async () => {
   home = mkdtempSync(join(tmpdir(), "astra-test-"));
-  store = Store.open({ homeDir: home, extDir: join(home, "exts"), varDir: join(home, "var") });
+  store = Store.open({ homeDir: home, appDir: join(home, "apps"), varDir: join(home, "var") });
   await store.users.add({ username: "Alice", name: "Alice", password: PW, admin: true });
   auth = new Auth(store, { delayMs: DELAY_MS });
   mod = new HttpMod(auth.routes());

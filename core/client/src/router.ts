@@ -9,16 +9,16 @@
 //
 // For an app's page, the router takes off /proj/{proj}/app/{id},
 // picks app {id}, and matches the rest, {path}, against the
-// app's routes (App.routes), in order; the first that matches
-// makes the page. See spec/routes.md.
+// app's client routes (App.routes), in order; the first
+// that matches makes the page. See spec/routes.md.
 //
 // The server redirects / to /proj/{proj}. Links within the current project
 // are followed in the page, without a reload; Back and Forward work through
 // the browser's history. A link to another project loads the page anew, so
 // nothing from one project is left in the next.
 //
-// Each app's page is shown inside <div class="ext-{id}">, so an ext's CSS
-// can put its rules inside @scope (.ext-{id}) and style only its own pages.
+// Each app's page is shown inside <div class="app-{id}">, so an app's CSS
+// can put its rules inside @scope (.app-{id}) and style only its own pages.
 //
 // A page that is not found, or fails, shows Astra's Not found or
 // Error page (error-page.ts) instead; a page slow to load shows
@@ -27,16 +27,15 @@
 // shows the next.
 //
 
-import type { AppPage } from "./app-page.ts";
-import type { AppRoute, AppRouteArgs } from "./app-route.ts";
 import { type CompHost, hideComp, renderComp, setRoot, showComp } from "./comp.ts";
 import { el } from "./dom.ts";
 import { errorPage, loadingPage, type MessagePage, notFoundPage } from "./error-page.ts";
 import type { App } from "./app.ts";
-import type { ExtClient } from "./ext-client.ts";
+import type { AppRoute, AppRouteArgs } from "./app-route.ts";
 import { HttpError } from "./fetch-json.ts";
+import type { Page } from "./page.ts";
 import type { Shell } from "./shell.ts";
-import { appUrl, projIdOf } from "./urls.ts";
+import { pageUrl, projIdOf } from "./urls.ts";
 
 /**
  * How long a page may load before the router shows "Loading...",
@@ -44,33 +43,33 @@ import { appUrl, projIdOf } from "./urls.ts";
  */
 const LOADING_DELAY = 200;
 
-/** An app, and its ext's client side, which its pages get. */
+/** An app with pages: its client side, which its pages get, and its routes. */
 export interface RouterApp {
-  /** The ext's client side. */
-  readonly client: ExtClient;
-
-  /** Its app. */
+  /** The app's client side. */
   readonly app: App;
+
+  /** Its routes, as `app.routes()` gave them at startup. */
+  readonly routes: readonly AppRoute[];
 }
 
 export class Router {
   /** The shell the pages show in. */
   readonly #shell: Shell;
 
-  /** The apps, by ext id, in astra.json order. */
+  /** The apps, by app id, in astra.json order. */
   readonly #apps: ReadonlyMap<string, RouterApp>;
 
   /** Count of pages asked for: a page that loads shows only if none was asked for since. */
   #shown = 0;
 
-  /** Each app's routes, compiled on first use, by ext id. */
-  readonly #routes = new Map<string, CompiledAppRoute[]>();
+  /** Each app's routes, compiled on first use, by app id. */
+  readonly #routes = new Map<string, CompiledRoute[]>();
 
   /**
    * The app page on the screen, if any: hidden when the next is
    * asked for.
    */
-  #current: AppPage | undefined;
+  #current: Page | undefined;
 
   /**
    * The pages' host: sets the browser tab's title as each renders,
@@ -79,10 +78,10 @@ export class Router {
   readonly #host: CompHost = {
     rendered: (page) => {
       if (page === this.#current) {
-        document.title = `${(page as AppPage).title()} - Astra`;
+        document.title = `${(page as Page).title()} - Astra`;
       }
     },
-    fail: (page, err) => this.#fail(page as AppPage, err),
+    fail: (page, err) => this.#fail(page as Page, err),
   };
 
   /** Ctor; starts following links and history. */
@@ -116,7 +115,7 @@ export class Router {
         this.#renderMessage({ title: "Astra", body: [document.createTextNode("No apps")] });
         return;
       }
-      history.replaceState(null, "", appUrl(first.value));
+      history.replaceState(null, "", pageUrl(first.value));
       return this.show();
     }
 
@@ -130,7 +129,7 @@ export class Router {
     this.#shell.setCurrentApp(id);
 
     // make the page, and load it
-    let page: AppPage | undefined;
+    let page: Page | undefined;
     try {
       page = this.#pageAt(id, app, segs.slice(4));
       if (page === undefined) {
@@ -156,7 +155,7 @@ export class Router {
       return;
     }
     this.#current = page;
-    const box = el("div", { class: `ext-${id}` });
+    const box = el("div", { class: `app-${id}` });
     setRoot(page, box, this.#host);
     if (!renderComp(page)) {
       return;
@@ -166,20 +165,20 @@ export class Router {
   }
 
   /**
-   * Return a new page for `segs` of app `app`, ext `id`: of the
+   * Return a new page for `segs` of app `id`: of the
    * first of its routes whose path matches; undefined if none
    * does. Throw if one of its routes' paths is malformed.
    */
-  #pageAt(id: string, app: RouterApp, segs: string[]): AppPage | undefined {
+  #pageAt(id: string, app: RouterApp, segs: string[]): Page | undefined {
     let routes = this.#routes.get(id);
     if (routes === undefined) {
-      routes = app.app.routes.map(compileRoute);
+      routes = app.routes.map(compileRoute);
       this.#routes.set(id, routes);
     }
     for (const { route, match } of routes) {
       const args = match(segs);
       if (args !== undefined) {
-        return new route.page(app.client as never, args);
+        return new route.page(app.app as never, args);
       }
     }
     return undefined;
@@ -190,7 +189,7 @@ export class Router {
    * LOADING_DELAY, and page `shown` is still the one asked for.
    * Throw if its load() does.
    */
-  async #load(page: AppPage, shown: number): Promise<void> {
+  async #load(page: Page, shown: number): Promise<void> {
     const timer = setTimeout(() => {
       if (shown === this.#shown) {
         this.#renderMessage(loadingPage());
@@ -207,8 +206,8 @@ export class Router {
    * Hide `page`, which failed with `err`, and show the Error
    * page for it, if it is still the page on the screen.
    */
-  #fail(page: AppPage, err: unknown): void {
-    logFailure(page.client.ext.id, err);
+  #fail(page: Page, err: unknown): void {
+    logFailure(page.app.info.id, err);
     hideComp(page);
     if (page === this.#current) {
       this.#current = undefined;
@@ -250,7 +249,7 @@ export class Router {
 }
 
 /** An app's route, ready to match against a URL's segments. */
-interface CompiledAppRoute {
+interface CompiledRoute {
   /** The route, as the app gave it. */
   readonly route: AppRoute;
 
@@ -265,7 +264,7 @@ interface CompiledAppRoute {
  * Return `route` compiled for matching. Throw if its path is
  * malformed.
  */
-function compileRoute(route: AppRoute): CompiledAppRoute {
+function compileRoute(route: AppRoute): CompiledRoute {
   const pattern = splitPath(route.path);
   if (pattern === undefined) {
     throw new Error(`bad route path: ${route.path}`);

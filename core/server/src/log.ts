@@ -11,7 +11,7 @@
 import { styleText } from "node:util";
 
 export class Log {
-  /** The name each line starts with, such as "astra" or an ext's id. */
+  /** The name each line starts with, such as "astra" or an app's id. */
   readonly name: string;
 
   constructor(name: string) {

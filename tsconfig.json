@@ -3,9 +3,9 @@
   // configs, each with only the globals its code may use:
   //
   //   tsconfig.server.json   Node: the server, the astra
-  //                          command, dxs, exts' servers,
+  //                          command, dxs, apps' servers,
   //                          tools, and the tests
-  //   tsconfig.client.json   the browser: the client, exts'
+  //   tsconfig.client.json   the browser: the client, apps'
   //                          clients
   //   tsconfig.shared.json   both: shared, so neither Node's nor
   //                          the browser's

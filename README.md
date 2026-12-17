@@ -26,14 +26,14 @@ npm run astra start
 
 Then open http://127.0.0.1:8080.
 
-`astra.json` sets where Astra listens and which exts to load. Adjust it
+`astra.json` sets where Astra listens and which apps to load. Adjust it
 as needed:
 
 ```json
 {
   "host": "127.0.0.1",
   "port": 8080,
-  "exts": ["hello"]
+  "apps": ["hello"]
 }
 ```
 

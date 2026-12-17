@@ -8,18 +8,18 @@
 
 import type { EntityList } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
-import { AppPage } from "@astra-obi/client/app-page";
+import { Page } from "@astra-obi/client/page";
 import { type Child, el } from "@astra-obi/client/dom";
-import type HelloClient from "../hello-client.ts";
+import type HelloApp from "../hello-app.ts";
 import { entitySize, fields, kinds } from "../ui.ts";
 import { errorSamples } from "./samples-page.ts";
 
-export default class ProjPage extends AppPage<HelloClient> {
+export default class ProjPage extends Page<HelloApp> {
   /** The project. */
   #proj!: Proj;
 
   override async load(): Promise<void> {
-    this.#proj = (await this.client.data()).proj;
+    this.#proj = (await this.app.data()).proj;
   }
 
   title(): string {
@@ -38,9 +38,9 @@ export default class ProjPage extends AppPage<HelloClient> {
         ["Time zone", meta.tz],
         ...Object.entries(kinds).map(([kind, label]): [string, Node] => [
           label,
-          el("a", { href: this.client.appUrl(kind) }, `${entitySize(proj, kind as EntityList)} ${label.toLowerCase()}`),
+          el("a", { href: this.app.pageUrl(kind) }, `${entitySize(proj, kind as EntityList)} ${label.toLowerCase()}`),
         ]),
-        ["Error pages", el("a", { href: this.client.appUrl("samples") }, `${errorSamples(this.client).length} samples`)],
+        ["Error pages", el("a", { href: this.app.pageUrl("samples") }, `${errorSamples(this.app).length} samples`)],
       ]),
     ];
   }

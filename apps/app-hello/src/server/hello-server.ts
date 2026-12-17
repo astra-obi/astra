@@ -2,27 +2,27 @@
 // SPDX-License-Identifier: MIT
 
 //
-// Hello ext, server side: a data route, and one that fails
+// Hello app, server side: a data route, and one that fails
 //
 
-import { ExtServer } from "@astra-obi/server/ext-server";
-import type { ExtServerRoute } from "@astra-obi/server/ext-server-route";
+import { AppServer } from "@astra-obi/server/app-server";
+import type { AppServerRoute } from "@astra-obi/server/app-server-route";
 
-export default class HelloServer extends ExtServer {
-  override routes(): ExtServerRoute[] {
+export default class HelloServer extends AppServer {
+  override routes(): AppServerRoute[] {
     return [
-      // GET /ext/hello/proj/{proj}/status
+      // GET /app/hello/proj/{proj}/status
       {
         method: "GET",
         path: "/status",
         access: "read",
         handler: async (req, args, cx) => {
           const proj = await cx.proj();
-          return Response.json({ ext: this.ext.name, proj: proj.meta.name });
+          return Response.json({ app: this.app.name, proj: proj.meta.name });
         },
       },
 
-      // GET /ext/hello/proj/{proj}/fail: fails, for the client's
+      // GET /app/hello/proj/{proj}/fail: fails, for the client's
       // samples/server-error page, to show how Astra shows a server error
       {
         method: "GET",

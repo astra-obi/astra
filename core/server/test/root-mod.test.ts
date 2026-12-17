@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import type { Astrad } from "../src/astrad.ts";
 import type { Auth } from "../src/auth.ts";
-import { loadExt } from "../src/ext-load.ts";
+import { loadApp } from "../src/app-load.ts";
 import { RootMod } from "../src/root-mod.ts";
 import type { CoreContext } from "../src/core-context.ts";
 import type { Dx } from "../src/dx.ts";
@@ -17,30 +17,30 @@ import { ProjCache } from "../src/proj-cache.ts";
 import type { User } from "../src/user.ts";
 import { user } from "./test-user.ts";
 
-let extDir: string;
+let appDir: string;
 
 beforeEach(async () => {
-  extDir = await mkdtemp(join(tmpdir(), "astra-root-mod-"));
-  const dir = join(extDir, "ext-demo");
+  appDir = await mkdtemp(join(tmpdir(), "astra-root-mod-"));
+  const dir = join(appDir, "app-demo");
   await mkdir(join(dir, "src/client/css"), { recursive: true });
-  await writeFile(join(dir, "ext.json"), JSON.stringify({
+  await writeFile(join(dir, "app.json"), JSON.stringify({
     id: "demo",
     name: "Demo",
     version: "1.0.0",
-    client_js: "src/client/demo.ts",
-    client_css: ["src/client/demo.css", "src/client/css/more.css"],
-    server_js: "src/server/demo-server.ts",
+    app: "src/client/demo.ts",
+    app_css: ["src/client/demo.css", "src/client/css/more.css"],
+    server: "src/server/demo-server.ts",
   }));
   await writeFile(join(dir, "src/client/demo.ts"), "export default class {}");
-  await writeFile(join(dir, "src/client/demo.css"), "@scope (.ext-demo) { h1 { color: red } }");
+  await writeFile(join(dir, "src/client/demo.css"), "@scope (.app-demo) { h1 { color: red } }");
   await writeFile(join(dir, "src/client/css/more.css"), "");
 
   // a server side with one route, answering with its context's project
-  const extServer = import.meta.resolve("../src/ext-server.ts");
+  const appServer = import.meta.resolve("../src/app-server.ts");
   await mkdir(join(dir, "src/server"), { recursive: true });
   await writeFile(join(dir, "src/server/demo-server.ts"), [
-    `import { ExtServer } from ${JSON.stringify(extServer)};`,
-    "export default class extends ExtServer {",
+    `import { AppServer } from ${JSON.stringify(appServer)};`,
+    "export default class extends AppServer {",
     "  routes() {",
     "    return [{ method: \"GET\", path: \"/proj-name\", access: \"read\",",
     "      handler: async (req, args, cx) => Response.json((await cx.proj()).meta.name) }];",
@@ -50,11 +50,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await rm(extDir, { recursive: true, force: true });
+  await rm(appDir, { recursive: true, force: true });
 });
 
 /**
- * Return a RootMod serving ext "demo", for project 7, with every request
+ * Return a RootMod serving app "demo", for project 7, with every request
  * from `u`. With `dxDown`, the dx fails every read, so the
  * project is unavailable; with `authDown`, finding the user
  * fails, so every page does.
@@ -87,8 +87,8 @@ async function modAs(u: User, opts: { dxDown?: boolean; authDown?: boolean } = {
   const log = { warn: () => {} } as unknown as Log;
   const projs = new ProjCache(dx as unknown as Dx, log, { retryGap: 0 });
   const cx = { version: "0.0.0", log, dx, projs } as unknown as CoreContext;
-  const ext = await loadExt(extDir, "demo", log);
-  const astrad = { cx, exts: [ext] } as unknown as Astrad;
+  const app = await loadApp(appDir, "demo", log);
+  const astrad = { cx, apps: [app] } as unknown as Astrad;
   const currentUser = async () => {
     if (opts.authDown) {
       throw new Error("auth down");
@@ -112,19 +112,19 @@ function get(mod: RootMod, path: string, accept?: string): Promise<Response> {
 /** A browser's Accept header when it opens a page. */
 const PAGE = "text/html,application/xhtml+xml,*/*;q=0.8";
 
-describe("RootMod ext client files", () => {
-  test("the index page links each stylesheet of an ext the user can read", async () => {
+describe("RootMod app client files", () => {
+  test("the index page links each stylesheet of an app the user can read", async () => {
     const html = await (await get(await modAs(user()), "/proj/7/app/demo")).text();
-    assert.match(html, /<link rel="modulepreload" href="\/static\/ext\/demo\/demo.ts\?v=[\w-]+">/);
-    assert.match(html, /<link rel="stylesheet" href="\/static\/ext\/demo\/demo.css\?v=[\w-]+">/);
-    assert.match(html, /<link rel="stylesheet" href="\/static\/ext\/demo\/css\/more.css\?v=[\w-]+">/);
-    assert.match(html, /"clientJs":"\/static\/ext\/demo\/demo.ts"/);
+    assert.match(html, /<link rel="modulepreload" href="\/static\/app\/demo\/demo.ts\?v=[\w-]+">/);
+    assert.match(html, /<link rel="stylesheet" href="\/static\/app\/demo\/demo.css\?v=[\w-]+">/);
+    assert.match(html, /<link rel="stylesheet" href="\/static\/app\/demo\/css\/more.css\?v=[\w-]+">/);
+    assert.match(html, /"appJs":"\/static\/app\/demo\/demo.ts"/);
   });
 
-  test("the index page leaves out the stylesheets of an ext the user cannot read", async () => {
+  test("the index page leaves out the stylesheets of an app the user cannot read", async () => {
     const mod = await modAs(user({ grants: { demo: "deny" } }));
     const html = await (await get(mod, "/proj/7")).text();
-    assert.doesNotMatch(html, /\/static\/ext\/demo\//);
+    assert.doesNotMatch(html, /\/static\/app\/demo\//);
   });
 
   test("the head's tags carry each file's version, which changes with the file", async () => {
@@ -133,11 +133,11 @@ describe("RootMod ext client files", () => {
     assert.match(before, /<script type="module">import "\/static\/js\/astra-ui.ts";<\/script>/);
     assert.match(before, /<link rel="stylesheet" href="\/static\/css\/shell.css\?v=[\w-]+">/);
 
-    const css = join(extDir, "ext-demo/src/client/demo.css");
+    const css = join(appDir, "app-demo/src/client/demo.css");
     await writeFile(css, "/* changed */");
     await utimes(css, new Date(), new Date(Date.now() + 5000));
     const after = await (await get(mod, "/proj/7")).text();
-    const url = (html: string) => html.match(/href="(\/static\/ext\/demo\/demo.css\?v=[^"]+)"/)?.[1];
+    const url = (html: string) => html.match(/href="(\/static\/app\/demo\/demo.css\?v=[^"]+)"/)?.[1];
     assert.ok(url(before));
     assert.notEqual(url(after), url(before));
   });
@@ -151,15 +151,15 @@ describe("RootMod ext client files", () => {
     assert.match(imports["@astra-obi/shared/proj"], /^\/static\/shared\/proj.ts\?v=[\w-]+$/);
     assert.equal(imports["/static/shared/proj.ts"], imports["@astra-obi/shared/proj"]);
     assert.match(imports["/static/js/astra-ui.ts"], /^\/static\/js\/astra-ui.ts\?v=[\w-]+$/);
-    assert.match(imports["/static/ext/demo/demo.ts"], /^\/static\/ext\/demo\/demo.ts\?v=[\w-]+$/);
-    assert.equal(imports["/static/ext/demo/demo.css"], undefined);
+    assert.match(imports["/static/app/demo/demo.ts"], /^\/static\/app\/demo\/demo.ts\?v=[\w-]+$/);
+    assert.equal(imports["/static/app/demo/demo.css"], undefined);
   });
 
   test("a stylesheet is served as CSS", async () => {
-    const res = await get(await modAs(user()), "/static/ext/demo/demo.css");
+    const res = await get(await modAs(user()), "/static/app/demo/demo.css");
     assert.equal(res.status, 200);
     assert.match(res.headers.get("content-type") ?? "", /^text\/css/);
-    assert.match(await res.text(), /@scope \(\.ext-demo\)/);
+    assert.match(await res.text(), /@scope \(\.app-demo\)/);
   });
 });
 
@@ -186,12 +186,12 @@ describe("RootMod project URLs", () => {
     }
   });
 
-  test("an ext's route gets the request's project from its context", async () => {
+  test("an app's route gets the request's project from its context", async () => {
     const mod = await modAs(user());
-    const res = await get(mod, "/ext/demo/proj/7/proj-name");
+    const res = await get(mod, "/app/demo/proj/7/proj-name");
     assert.equal(res.status, 200);
     assert.equal(await res.json(), "Test");
-    assert.equal((await get(mod, "/ext/demo/proj/8/proj-name")).status, 404);
+    assert.equal((await get(mod, "/app/demo/proj/8/proj-name")).status, 404);
   });
 
   test("the old unscoped URLs are gone", async () => {

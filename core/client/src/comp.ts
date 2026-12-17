@@ -16,7 +16,7 @@
 // when it renders again, the children of its last render hide.
 //
 // A child that fails shows an error in its box, and the rest of
-// the page carries on. A comp at the root, an AppPage, has a host
+// the page carries on. A comp at the root, a Page, has a host
 // instead, the router, which shows the whole page's error.
 //
 
@@ -131,7 +131,7 @@ export abstract class Comp {
 }
 
 //////////////////////////////////////////////////////////////////////////
-// Astra's side: how comps are driven; not for exts
+// Astra's side: how comps are driven; not for apps
 //////////////////////////////////////////////////////////////////////////
 
 /** @nodoc Where a root comp, a page, shows: the router. */

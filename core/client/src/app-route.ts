@@ -1,27 +1,25 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { AppPageClass } from "./app-page.ts";
+import type { PageClass } from "./page.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // AppRoute
 //////////////////////////////////////////////////////////////////////////
 
-/*
- * Client side HTTP routes for an extension app. App routes
- * are mounted under the current project:
+/**
+ * Client side route for an app: a path, and the page it
+ * shows. Astra mounts app client routes under
+ * `/proj/{proj}/app/{id}`.
  *
- *     /foo     => /proj/{proj_id}/app/{app_id}/foo
- *     /foo/bar => /proj/{proj_id}/app/{app_id}/foo/bar
- *
- * See {@link ExtServerRoute} for server side routes
+ * See {@link server/AppServerRoute} for server side routes.
  */
 export interface AppRoute {
   /**
    * Path for route, relative to its mount.
    *
-   *     /foo       => /proj/{proj_id}/app/{app_id}/foo
-   *     /foo/{key} => /proj/{proj_id}/app/{app_id}/foo/{key}
+   *     /foo       => /proj/{proj}/app/{id}/foo
+   *     /foo/{key} => /proj/{proj}/app/{id}/foo/{key}
    *
    * See {@link AppRouteArgs}
    */
@@ -30,7 +28,7 @@ export interface AppRoute {
   /**
    * Page rendered for this route.
    */
-  readonly page: AppPageClass;
+  readonly page: PageClass;
 }
 
 //////////////////////////////////////////////////////////////////////////

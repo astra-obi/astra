@@ -136,8 +136,8 @@ export interface DocType extends DocTypeInfo {
   reexportedBy: string[];
 
   /**
-   * Its declaration, less its body: "abstract class AppPage<C
-   * extends ExtClient = ExtClient> extends Comp".
+   * Its declaration, less its body: "abstract class Page<C
+   * extends App = App> extends Comp".
    */
   sig: Sig;
 

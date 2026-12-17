@@ -14,13 +14,13 @@ import type { Secrets } from "./secrets.ts";
 
 /**
  * Internal astra context: the daemon's, not tied to a project.
- * An ext's route handlers get an ExtServerContext instead.
+ * An app's route handlers get an AppServerContext instead.
  */
 export interface CoreContext {
   /** Astra's version, from its package.json: "0.3.0". */
   readonly version: string;
 
-  /** Where Astra runs: its home, ext, and var folders. */
+  /** Where Astra runs: its home, app, and var folders. */
   readonly env: Env;
 
   /** Settings, from astra.json. */

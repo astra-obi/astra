@@ -10,14 +10,14 @@
 import type { Asset, Entity, EntityList, Props, Source, Space, Zone } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import type { PropDef } from "@astra-obi/shared/type-defs";
-import { AppPage } from "@astra-obi/client/app-page";
+import { Page } from "@astra-obi/client/page";
 import { type Child, el } from "@astra-obi/client/dom";
-import type HelloClient from "../hello-client.ts";
-import type { Data } from "../hello-client.ts";
+import type HelloApp from "../hello-app.ts";
+import type { Data } from "../hello-app.ts";
 import { LivePoints } from "../live-points.ts";
 import { breadcrumb, fields, findEntity, isKind, kinds, refs, typeName } from "../ui.ts";
 
-export default class EntityPage extends AppPage<HelloClient> {
+export default class EntityPage extends Page<HelloApp> {
   /** The entity's kind, from the path. */
   #kind!: EntityList;
 
@@ -33,7 +33,7 @@ export default class EntityPage extends AppPage<HelloClient> {
       this.notFound();
     }
     this.#kind = kind;
-    this.#data = await this.client.data();
+    this.#data = await this.app.data();
     this.#entity = findEntity(this.#data.proj, kind, id) ?? this.notFound();
   }
 
@@ -42,7 +42,7 @@ export default class EntityPage extends AppPage<HelloClient> {
   }
 
   render(): Child[] {
-    const body = entityBody(this.client, this.#data, this.#kind, this.#entity);
+    const body = entityBody(this.app, this.#data, this.#kind, this.#entity);
     if (this.#kind === "sources") {
       body.push(el("h2", {}, "Points"), this.mount(new LivePoints(this.#entity.id, this.#data.proj.points(this.#entity.id))));
     }
@@ -54,10 +54,10 @@ export default class EntityPage extends AppPage<HelloClient> {
  * Return entity `e`'s content: its fields, linking to the
  * entities it names; and its props, if it has any.
  */
-function entityBody(client: HelloClient, { proj, typeDefs }: Data, kind: EntityList, e: Entity): Node[] {
-  const crumbs = breadcrumb(client, proj, el("a", { href: client.appUrl(kind) }, kinds[kind]), e.name);
+function entityBody(app: HelloApp, { proj, typeDefs }: Data, kind: EntityList, e: Entity): Node[] {
+  const crumbs = breadcrumb(app, proj, el("a", { href: app.pageUrl(kind) }, kinds[kind]), e.name);
 
-  const ref = (k: EntityList, ids: string | string[] | undefined) => refs(client, proj, k, ids);
+  const ref = (k: EntityList, ids: string | string[] | undefined) => refs(app, proj, k, ids);
   const rows: [string, Node | string][] = [
     ["Id",   el("span", { class: "id" }, e.id)],
     ["Type", typeName(typeDefs, kind, e.type)],

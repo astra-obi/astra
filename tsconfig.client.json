@@ -5,5 +5,5 @@
     "lib": ["esnext", "dom", "dom.iterable"],
     "types": []
   },
-  "include": ["core/client/src", "exts/*/src/client"]
+  "include": ["core/client/src", "apps/*/src/client"]
 }

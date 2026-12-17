@@ -1,16 +1,16 @@
 ---
 title: Configure
-description: Set where Astra listens and which exts it loads.
+description: Set where Astra listens and which apps it loads.
 ---
 
 `astra.json`, in the folder you run Astra from, sets where Astra listens and
-which exts to load:
+which apps to load:
 
 ```json title="astra.json"
 {
   "host": "127.0.0.1",
   "port": 8080,
-  "exts": ["hello"]
+  "apps": ["hello"]
 }
 ```
 
@@ -25,6 +25,6 @@ reach Astra from other machines. Defaults to `127.0.0.1`.
 
 The port to listen on for HTTP. Defaults to `8080`.
 
-## exts
+## apps
 
-The ids of the exts to load, in order. Defaults to none.
+The ids of the apps to load, in order. Defaults to none.

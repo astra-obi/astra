@@ -7,7 +7,7 @@
 //   {
 //     "host": "127.0.0.1",
 //     "port": 8080,
-//     "exts": ["hello"]
+//     "apps": ["hello"]
 //   }
 //
 // Public settings only: secrets come from env vars or .env (server/secrets).
@@ -26,8 +26,8 @@ export interface Config {
   /** Port number to listen on for HTTP requests. */
   port: number;
 
-  /** The ids of the exts to load, in order. */
-  exts: string[];
+  /** The ids of the apps to load, in order. */
+  apps: string[];
 }
 
 /**
@@ -36,7 +36,7 @@ export interface Config {
 export const DEFAULTS: Config = {
   host: "127.0.0.1",
   port: 8080,
-  exts: [],
+  apps: [],
 };
 
 /**
@@ -77,21 +77,21 @@ export function checkConfig(json: unknown, path: string): Config {
       throw bad(`unknown setting "${key}" (known: ${known.join(", ")})`);
     }
   }
-  const { host, port, exts } = { ...DEFAULTS, ...(json as Record<string, unknown>) };
+  const { host, port, apps } = { ...DEFAULTS, ...(json as Record<string, unknown>) };
   if (typeof host !== "string") {
     throw bad('host must be a string, such as "127.0.0.1"');
   }
   if (typeof port !== "number" || !Number.isInteger(port) || port < 0 || port > 65535) {
     throw bad("port must be a whole number from 0 to 65535");
   }
-  if (!Array.isArray(exts) || !exts.every((e) => typeof e === "string")) {
-    throw bad('exts must be a list of ext ids, such as ["hello"]');
+  if (!Array.isArray(apps) || !apps.every((e) => typeof e === "string")) {
+    throw bad('apps must be a list of app ids, such as ["hello"]');
   }
-  const dup = exts.find((e, i) => exts.indexOf(e) !== i);
+  const dup = apps.find((e, i) => apps.indexOf(e) !== i);
   if (dup !== undefined) {
-    throw bad(`exts lists "${dup}" twice`);
+    throw bad(`apps lists "${dup}" twice`);
   }
-  return { host, port, exts };
+  return { host, port, apps };
 }
 
 function message(err: unknown): string {

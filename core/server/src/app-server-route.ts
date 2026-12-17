@@ -2,19 +2,19 @@
 // SPDX-License-Identifier: MIT
 
 import type { RouteAccess } from "./access.ts";
-import type { ExtServerContext } from "./ext-server-context.ts";
+import type { AppServerContext } from "./app-server-context.ts";
 
 //////////////////////////////////////////////////////////////////////////
-// ExtServerRoute
+// AppServerRoute
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Server side HTTP route for an extension, never a page. Astra
- * mounts ext routes under `/ext/{ext_id}/proj/{proj_id}`.
+ * Server side HTTP route for an app, never a page. Astra
+ * mounts app routes under `/app/{id}/proj/{proj}`.
  *
  * See {@link client/AppRoute} for UI page routes.
  */
-export interface ExtServerRoute {
+export interface AppServerRoute {
 
   /**
    * HTTP method for this route.
@@ -24,10 +24,10 @@ export interface ExtServerRoute {
   /**
    * Path for route, relative to its mount.
    *
-   *     /foo       => /ext/{id}/proj/{proj}/foo
-   *     /foo/{key} => /ext/{id}/proj/{proj}/foo/{bar}
+   *     /foo       => /app/{id}/proj/{proj}/foo
+   *     /foo/{key} => /app/{id}/proj/{proj}/foo/{key}
    *
-   * See {@link ExtServerRouteArgs}
+   * See {@link AppServerRouteArgs}
    */
   path: string;
 
@@ -35,28 +35,28 @@ export interface ExtServerRoute {
   access: RouteAccess;
 
   /** Handler for this route. */
-  handler: ExtServerRouteHandler;
+  handler: AppServerRouteHandler;
 }
 
 //////////////////////////////////////////////////////////////////////////
-// ExtServerRouteHandler
+// AppServerRouteHandler
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Handler for an ext route.
+ * Handler for an app's server route.
  */
-export type ExtServerRouteHandler = (
+export type AppServerRouteHandler = (
   req: Request,
-  args: ExtServerRouteArgs,
-  cx: ExtServerContext,
+  args: AppServerRouteArgs,
+  cx: AppServerContext,
 ) => Response | Promise<Response>;
 
 //////////////////////////////////////////////////////////////////////////
-// ExtServerRouteArgs
+// AppServerRouteArgs
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * The values matched by a {@link ExtServerRoute}.
+ * The values matched by a {@link AppServerRoute}.
  *
  * ```
  * route: /update/{id}/field/{name}
@@ -71,4 +71,4 @@ export type ExtServerRouteHandler = (
  *   /notes/7/files          =>  no match: * needs a segment
  * ```
  */
-export type ExtServerRouteArgs = Readonly<Record<string, string>>;
+export type AppServerRouteArgs = Readonly<Record<string, string>>;
