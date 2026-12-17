@@ -137,7 +137,7 @@ export interface DocType extends DocTypeInfo {
 
   /**
    * Its declaration, less its body: "abstract class Page<C
-   * extends App = App> extends Comp".
+   * extends App = App>".
    */
   sig: Sig;
 

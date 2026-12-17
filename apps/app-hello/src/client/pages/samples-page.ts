@@ -10,6 +10,7 @@ import { Page } from "@astra-obi/client/page";
 import { type Child, el } from "@astra-obi/client/dom";
 import type { App } from "@astra-obi/client/app";
 import type HelloApp from "../hello-app.ts";
+import { loadData } from "../hello-app.ts";
 import { breadcrumb, fields } from "../ui.ts";
 
 export default class SamplesPage extends Page<HelloApp> {
@@ -17,7 +18,7 @@ export default class SamplesPage extends Page<HelloApp> {
   #proj!: Proj;
 
   override async load(): Promise<void> {
-    this.#proj = (await this.app.data()).proj;
+    this.#proj = (await loadData(this.cx)).proj;
   }
 
   title(): string {

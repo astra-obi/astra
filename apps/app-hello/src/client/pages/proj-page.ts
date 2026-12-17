@@ -11,6 +11,7 @@ import type { Proj } from "@astra-obi/shared/proj";
 import { Page } from "@astra-obi/client/page";
 import { type Child, el } from "@astra-obi/client/dom";
 import type HelloApp from "../hello-app.ts";
+import { loadData } from "../hello-app.ts";
 import { entitySize, fields, kinds } from "../ui.ts";
 import { errorSamples } from "./samples-page.ts";
 
@@ -19,7 +20,7 @@ export default class ProjPage extends Page<HelloApp> {
   #proj!: Proj;
 
   override async load(): Promise<void> {
-    this.#proj = (await this.app.data()).proj;
+    this.#proj = (await loadData(this.cx)).proj;
   }
 
   title(): string {

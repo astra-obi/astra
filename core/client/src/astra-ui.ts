@@ -1,14 +1,11 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import { Proj } from "@astra-obi/shared/proj";
-import { type ClientContext, readClientContext } from "./client-context.ts";
 import { App } from "./app.ts";
 import type { AppInfo } from "./app-info.ts";
-import { fetchJson } from "./fetch-json.ts";
 import { Router, type RouterApp } from "./router.ts";
+import { Session } from "./session.ts";
 import { Shell } from "./shell.ts";
-import { projDataUrl } from "./urls.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // AppInfo
@@ -18,19 +15,19 @@ export const AstraUi = {
   /** Boot Astra user interface. */
   async boot(root: HTMLElement): Promise<void> {
 
-    // read the client context the server wrote into the page
-    const cx = readClientContext();
+    // read the session the server wrote into the page
+    const session = Session.read();
 
     // init shell; the proj name fills in once it loads in the background
-    const shell = new Shell(root, cx.user);
-    loadProj().then(
+    const shell = new Shell(root, session.user);
+    session.proj().then(
       (proj) => shell.setProjName(proj.meta.name),
       (err) => console.error("astra: could not load the project", err),
     );
 
     // load and start each app's client side
-    const clients = await loadApps(cx.apps);
-    logBoot(cx, clients);
+    const clients = await loadApps(session.apps);
+    logBoot(session, clients);
 
     // the apps, by app id
     const apps = new Map<string, RouterApp>();
@@ -47,7 +44,7 @@ export const AstraUi = {
     shell.setApps([...apps].map(([id, { app }]) => ({ id, label: app.info.name })));
 
     // show the page for the URL
-    new Router(shell, apps).show();
+    new Router(shell, session, apps).show();
   },
 };
 
@@ -75,20 +72,16 @@ async function loadApps(apps: readonly AppInfo[]): Promise<App[]> {
 }
 
 /** Log Astra's version and its apps to the console: nothing sensitive, all of it is in the page. */
-function logBoot(cx: ClientContext, clients: readonly App[]): void {
+function logBoot(session: Session, clients: readonly App[]): void {
   const started = new Set(clients.map((c) => c.info.id));
-  const width = Math.max(0, ...cx.apps.map((e) => e.id.length));
-  console.group(`Astra ${cx.version}: ${cx.apps.length} apps`);
-  for (const app of cx.apps) {
+  const width = Math.max(0, ...session.apps.map((e) => e.id.length));
+  console.group(`Astra ${session.version}: ${session.apps.length} apps`);
+  for (const app of session.apps) {
     const status = started.has(app.id) ? "started" : "failed";
     console.info(`${app.id.padEnd(width)}  ${app.version}  ${status}`);
   }
   console.groupEnd();
 }
 
-/** Read the current proj from the server. */
-async function loadProj(): Promise<Proj> {
-  return new Proj(await fetchJson(projDataUrl()));
-}
 
 await AstraUi.boot(document.body);

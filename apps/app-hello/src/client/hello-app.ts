@@ -21,8 +21,8 @@
 // its own in pages/ (see spec/routes.md). Every page extends
 // Page<HelloApp>, so its `app` is a HelloApp.
 //
-// The pages share the data, which HelloApp reads once: see
-// data().
+// The pages share the data, which Astra reads once: see
+// loadData().
 //
 // Its styles are in app-hello.css, next to this file, named in
 // app.json's app_css. Astra shows each page inside
@@ -31,12 +31,11 @@
 // else.
 //
 
-import { Proj } from "@astra-obi/shared/proj";
+import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import { App } from "@astra-obi/client/app";
+import type { AppContext } from "@astra-obi/client/app-context";
 import type { AppRoute } from "@astra-obi/client/app-route";
-import { fetchJson } from "@astra-obi/client/fetch-json";
-import { projDataUrl } from "@astra-obi/client/urls";
 import EntityPage from "./pages/entity-page.ts";
 import ListPage from "./pages/list-page.ts";
 import ProjPage from "./pages/proj-page.ts";
@@ -56,12 +55,6 @@ export interface Data {
 }
 
 export default class HelloApp extends App {
-  /**
-   * The data, read on first use; cleared on a failure, so the
-   * next page tries again.
-   */
-  #data: Promise<Data> | undefined;
-
   override routes(): AppRoute[] {
     return [
       { path: "/",               page: ProjPage    },
@@ -71,27 +64,13 @@ export default class HelloApp extends App {
       { path: "/{kind}/{id}",    page: EntityPage  },
     ];
   }
-
-  /**
-   * Return the data, reading it from the server the first time,
-   * for every page to share.
-   */
-  data(): Promise<Data> {
-    if (this.#data === undefined) {
-      this.#data = readData();
-      this.#data.catch(() => { this.#data = undefined; });
-    }
-    return this.#data;
-  }
 }
 
-/** Return the data, read from the server. */
-async function readData(): Promise<Data> {
-  const [proj, typeDefs] = await Promise.all([readProj(), fetchJson<TypeDefs>("/data/type-defs")]);
+/**
+ * Return the data, through `cx`, which reads the project and
+ * type defs once and shares them with every page.
+ */
+export async function loadData(cx: AppContext): Promise<Data> {
+  const [proj, typeDefs] = await Promise.all([cx.proj(), cx.typeDefs()]);
   return { proj, typeDefs };
-}
-
-/** Return the project, a Proj made from the server's JSON. */
-async function readProj(): Promise<Proj> {
-  return new Proj(await fetchJson(projDataUrl()));
 }

@@ -10,7 +10,7 @@ import type { Entity, EntityList } from "@astra-obi/shared/model";
 import { Page } from "@astra-obi/client/page";
 import { type Child, el } from "@astra-obi/client/dom";
 import type HelloApp from "../hello-app.ts";
-import type { Data } from "../hello-app.ts";
+import { type Data, loadData } from "../hello-app.ts";
 import { breadcrumb, entityLink, isKind, kinds, typeName } from "../ui.ts";
 
 export default class ListPage extends Page<HelloApp> {
@@ -25,7 +25,7 @@ export default class ListPage extends Page<HelloApp> {
       this.notFound();
     }
     this.#kind = this.args.kind;
-    this.#data = await this.app.data();
+    this.#data = await loadData(this.cx);
   }
 
   title(): string {

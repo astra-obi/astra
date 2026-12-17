@@ -299,35 +299,6 @@ body {
   color: var(--astra-color-fg-muted);
 }
 
-/* a comp that failed: its error, in its own box (comp.ts) */
-.astra-comp-error {
-  padding: 12px 14px;
-  border: 1px solid var(--astra-color-border);
-  border-radius: 8px;
-}
-
-.astra-comp-error p {
-  margin: 0;
-  color: var(--astra-color-fg-muted);
-}
-
-.astra-comp-error summary {
-  margin-top: 8px;
-  color: var(--astra-color-fg-muted);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.astra-comp-error pre {
-  margin: 8px 0 0;
-  padding: 12px;
-  overflow: auto;
-  border-radius: 8px;
-  background: var(--astra-color-hover);
-  font-size: 12px;
-  white-space: pre-wrap;
-}
-
 .astra-error {
   max-width: 520px;
   margin: 72px auto;

@@ -264,7 +264,7 @@ function readableApps(astrad: Astrad, user: User): readonly AppDef[] {
 }
 
 /**
- * The client context, as JSON for the client's ClientContext: only what the
+ * The client context, as JSON for the client's Session: only what the
  * client may see. Never the CoreContext itself: it holds the secrets. The
  * apps are only those `user` can read, so the client loads no others, and
  * needs no access rules of its own.

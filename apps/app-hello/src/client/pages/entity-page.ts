@@ -4,7 +4,7 @@
 //
 // EntityPage: one entity, {kind}/{id}: its fields, linking to
 // the entities it names; its props, for spaces and assets; and a
-// source's points, with their values, live: a LivePoints comp
+// source's points, with their values, live: livePoints()
 //
 
 import type { Asset, Entity, EntityList, Props, Source, Space, Zone } from "@astra-obi/shared/model";
@@ -13,8 +13,8 @@ import type { PropDef } from "@astra-obi/shared/type-defs";
 import { Page } from "@astra-obi/client/page";
 import { type Child, el } from "@astra-obi/client/dom";
 import type HelloApp from "../hello-app.ts";
-import type { Data } from "../hello-app.ts";
-import { LivePoints } from "../live-points.ts";
+import { type Data, loadData } from "../hello-app.ts";
+import { livePoints } from "../live-points.ts";
 import { breadcrumb, fields, findEntity, isKind, kinds, refs, typeName } from "../ui.ts";
 
 export default class EntityPage extends Page<HelloApp> {
@@ -33,7 +33,7 @@ export default class EntityPage extends Page<HelloApp> {
       this.notFound();
     }
     this.#kind = kind;
-    this.#data = await this.app.data();
+    this.#data = await loadData(this.cx);
     this.#entity = findEntity(this.#data.proj, kind, id) ?? this.notFound();
   }
 
@@ -44,7 +44,7 @@ export default class EntityPage extends Page<HelloApp> {
   render(): Child[] {
     const body = entityBody(this.app, this.#data, this.#kind, this.#entity);
     if (this.#kind === "sources") {
-      body.push(el("h2", {}, "Points"), this.mount(new LivePoints(this.#entity.id, this.#data.proj.points(this.#entity.id))));
+      body.push(el("h2", {}, "Points"), livePoints(this.cx, this.#entity.id, this.#data.proj.points(this.#entity.id)));
     }
     return body;
   }

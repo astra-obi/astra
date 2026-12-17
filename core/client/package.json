@@ -5,14 +5,15 @@
   "type": "module",
   "description": "The Astra browser UI",
   "exports": {
-    "./comp": "./src/comp.ts",
     "./dom": "./src/dom.ts",
     "./app": "./src/app.ts",
+    "./app-context": "./src/app-context.ts",
     "./app-route": "./src/app-route.ts",
     "./app-info": "./src/app-info.ts",
     "./fetch-json": "./src/fetch-json.ts",
     "./page": "./src/page.ts",
     "./urls": "./src/urls.ts",
+    "./user-info": "./src/user-info.ts",
     "./internal/*": "./src/*.ts"
   },
   "dependencies": {

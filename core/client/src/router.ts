@@ -23,17 +23,18 @@
 // A page that is not found, or fails, shows Astra's Not found or
 // Error page (error-page.ts) instead; a page slow to load shows
 // "Loading..." until it is ready. The router drives each page's
-// lifecycle (comp.ts): it hides the page on the screen before it
+// lifecycle (page.ts): it hides the page on the screen before it
 // shows the next.
 //
 
-import { type CompHost, hideComp, renderComp, setRoot, showComp } from "./comp.ts";
 import { el } from "./dom.ts";
 import { errorPage, loadingPage, type MessagePage, notFoundPage } from "./error-page.ts";
 import type { App } from "./app.ts";
 import type { AppRoute, AppRouteArgs } from "./app-route.ts";
 import { HttpError } from "./fetch-json.ts";
-import type { Page } from "./page.ts";
+import { AppContext } from "./app-context.ts";
+import { hidePage, type Page, type PageHost, renderPage, setHost, showPage } from "./page.ts";
+import type { Session } from "./session.ts";
 import type { Shell } from "./shell.ts";
 import { pageUrl, projIdOf } from "./urls.ts";
 
@@ -56,6 +57,9 @@ export class Router {
   /** The shell the pages show in. */
   readonly #shell: Shell;
 
+  /** What the UI shares across pages, for each page's context. */
+  readonly #session: Session;
+
   /** The apps, by app id, in astra.json order. */
   readonly #apps: ReadonlyMap<string, RouterApp>;
 
@@ -75,18 +79,19 @@ export class Router {
    * The pages' host: sets the browser tab's title as each renders,
    * and shows the Error page when one fails.
    */
-  readonly #host: CompHost = {
+  readonly #host: PageHost = {
     rendered: (page) => {
       if (page === this.#current) {
-        document.title = `${(page as Page).title()} - Astra`;
+        document.title = `${page.title()} - Astra`;
       }
     },
-    fail: (page, err) => this.#fail(page as Page, err),
+    fail: (page, err) => this.#fail(page, err),
   };
 
   /** Ctor; starts following links and history. */
-  constructor(shell: Shell, apps: ReadonlyMap<string, RouterApp>) {
+  constructor(shell: Shell, session: Session, apps: ReadonlyMap<string, RouterApp>) {
     this.#shell = shell;
+    this.#session = session;
     this.#apps = apps;
     document.addEventListener("click", this.#onClick);
     window.addEventListener("popstate", () => void this.show());
@@ -139,7 +144,7 @@ export class Router {
       await this.#load(page, shown);
     } catch (err) {
       if (page !== undefined) {
-        hideComp(page);
+        hidePage(page);
       }
       if (shown === this.#shown) {
         logFailure(id, err);
@@ -151,17 +156,17 @@ export class Router {
     // show it, unless another page was asked for meanwhile: render
     // it into its app's div, put that on the screen, and show it
     if (shown !== this.#shown) {
-      hideComp(page);
+      hidePage(page);
       return;
     }
     this.#current = page;
     const box = el("div", { class: `app-${id}` });
-    setRoot(page, box, this.#host);
-    if (!renderComp(page)) {
+    setHost(page, box, this.#host);
+    if (!renderPage(page)) {
       return;
     }
     this.#shell.content.replaceChildren(box);
-    showComp(page);
+    showPage(page);
   }
 
   /**
@@ -178,7 +183,7 @@ export class Router {
     for (const { route, match } of routes) {
       const args = match(segs);
       if (args !== undefined) {
-        return new route.page(app.app as never, args);
+        return new route.page(app.app as never, new AppContext(this.#session), args);
       }
     }
     return undefined;
@@ -208,7 +213,7 @@ export class Router {
    */
   #fail(page: Page, err: unknown): void {
     logFailure(page.app.info.id, err);
-    hideComp(page);
+    hidePage(page);
     if (page === this.#current) {
       this.#current = undefined;
       this.#renderMessage(errorPage(err));
@@ -218,7 +223,7 @@ export class Router {
   /** Hide the app page on the screen, if any. */
   #hideCurrent(): void {
     if (this.#current !== undefined) {
-      hideComp(this.#current);
+      hidePage(this.#current);
       this.#current = undefined;
     }
   }
