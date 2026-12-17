@@ -10,10 +10,9 @@ import type { ExtServerContext } from "./ext-server-context.ts";
 
 /**
  * Server side HTTP route for an extension, never a page. Astra
- * mounts ext routes under `/ext/{id}/proj/{proj}`.
+ * mounts ext routes under `/ext/{ext_id}/proj/{proj_id}`.
  *
- * An ext's UI pages are client side app routes
- * (See {@link client/AppRoute}), under `/proj/{proj}/app/{id}`.
+ * See {@link client/AppRoute} for UI page routes.
  */
 export interface ExtServerRoute {
 
