@@ -3,5 +3,6 @@
   "name": "Equipment",
   "version": "0.1.0",
   "astra": "*",
-  "app": "src/client/equip-app.ts"
+  "app": "src/client/equip-app.ts",
+  "app_css": ["src/client/app-equip.css"]
 }

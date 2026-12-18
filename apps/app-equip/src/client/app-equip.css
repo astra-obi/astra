@@ -1,0 +1,107 @@
+/* Copyright (c) Novant, LLC */
+/* SPDX-License-Identifier: MIT */
+
+/*
+ * Equipment app styles. Every rule is inside @scope (.app-equip),
+ * which wraps the app's pages and its sidebar, so short names
+ * like .tree are safe.
+ */
+
+@scope (.app-equip) {
+
+  /* tree (tree-view.ts) */
+
+  .tree,
+  .tree ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tree {
+    font-size: 14px;
+  }
+
+  /* the focus ring is on the row, not the li, which holds its
+     children too */
+  [role="treeitem"]:focus {
+    outline: none;
+  }
+
+  /* indent by level; the chevron column lines up children's
+     labels with their parent's */
+  .tree-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 28px;
+    padding-left: calc((var(--tree-level) - 1) * 16px);
+    padding-right: 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .tree-row:hover {
+    background: var(--astra-color-hover);
+  }
+
+  [role="treeitem"][aria-selected="true"] > .tree-row {
+    background: var(--astra-color-selected);
+  }
+
+  [role="treeitem"]:focus-visible > .tree-row {
+    outline: 2px solid var(--astra-color-accent);
+    outline-offset: -2px;
+  }
+
+  .tree-toggle {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    color: var(--astra-color-fg-muted);
+  }
+
+  .tree-toggle:not(:empty):hover {
+    background: var(--astra-color-border);
+  }
+
+  .tree-toggle svg {
+    transition: transform 0.1s;
+  }
+
+  [aria-expanded="true"] > .tree-row > .tree-toggle svg {
+    transform: rotate(90deg);
+  }
+
+  .tree-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .tree-group > .tree-row > .tree-label {
+    font-weight: 600;
+  }
+
+  .tree-count {
+    flex: none;
+    margin-left: 8px;
+    color: var(--astra-color-fg-muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* sidebar */
+
+  .sidebar-empty {
+    color: var(--astra-color-fg-muted);
+    font-size: 14px;
+  }
+}

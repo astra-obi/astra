@@ -1,0 +1,456 @@
+// Copyright (c) Novant, LLC
+// SPDX-License-Identifier: MIT
+
+import { html } from "@astra-obi/client/dom";
+
+//////////////////////////////////////////////////////////////////////////
+// TreeView
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * An expandable tree, for a sidebar: the WAI-ARIA tree pattern,
+ * single select. One item at a time is in the tab order, and
+ * the keys move between items:
+ *
+ *   Down, Up      next, previous item shown
+ *   Right         expand; if expanded, first child
+ *   Left          collapse; if collapsed, parent
+ *   Home, End     first, last item shown
+ *   Enter, Space  select; a group also expands or collapses
+ *   a letter      next item whose label starts with what is typed
+ *
+ * A click on an item selects it, and on its chevron expands or
+ * collapses it. An item's children are rendered the first time
+ * it expands, so a large tree starts quickly.
+ */
+export class TreeView {
+
+//////////////////////////////////////////////////////////////////////////
+// Construction
+//////////////////////////////////////////////////////////////////////////
+
+  /** Make the tree of `items`, with nothing selected. */
+  constructor(items: readonly TreeItem[], opts: TreeViewOpts) {
+    this.#items = items;
+    this.#opts = opts;
+
+    // index every item, with its parent and level
+    const index = (list: readonly TreeItem[], parent: string | undefined, level: number) => {
+      for (const item of list) {
+        this.#nodes.set(item.id, { item, parent, level });
+        index(item.children, item.id, level + 1);
+      }
+    };
+    index(items, undefined, 1);
+    for (const id of opts.expanded ?? []) {
+      if ((this.#nodes.get(id)?.item.children.length ?? 0) > 0) {
+        this.#expanded.add(id);
+      }
+    }
+
+    // render the top level; the first item is the one in the
+    // tab order until another is focused
+    this.elem = html`
+      <ul class="tree" role="tree" aria-label="${opts.label}">
+        ${items.map((item) => this.#renderItem(item))}
+      </ul>`;
+    this.#focusId = items[0]?.id;
+    if (this.#focusId !== undefined) {
+      this.#lis.get(this.#focusId)?.setAttribute("tabindex", "0");
+    }
+    this.elem.addEventListener("click", this.#onClick);
+    this.elem.addEventListener("keydown", this.#onKeyDown);
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Access
+//////////////////////////////////////////////////////////////////////////
+
+  /** The tree's element, a `ul`, for the caller to place. */
+  readonly elem: HTMLElement;
+
+  /** Id of the selected item, or `undefined` if none is. */
+  get selected(): string | undefined {
+    return this.#selectedId;
+  }
+
+  /**
+   * Select item `id`, expanding its parents to show it, and
+   * scroll it into view; or select nothing if `id` is undefined
+   * or not in the tree. Does not call `onSelect`, and leaves the
+   * keyboard focus where it is; if it is not in the tree, the
+   * item becomes the one in the tab order.
+   */
+  select(id: string | undefined): void {
+    if (this.#selectedId !== undefined) {
+      this.#lis.get(this.#selectedId)?.removeAttribute("aria-selected");
+    }
+    this.#selectedId = undefined;
+    if (id === undefined || !this.#nodes.has(id)) {
+      return;
+    }
+    this.#reveal(id);
+    const li = this.#lis.get(id);
+    li?.setAttribute("aria-selected", "true");
+    li?.querySelector(":scope > .tree-row")?.scrollIntoView({ block: "nearest" });
+    this.#selectedId = id;
+    if (!this.elem.contains(document.activeElement)) {
+      this.#setFocusId(id);
+    }
+  }
+
+  /** Whether item `id` is expanded. */
+  isExpanded(id: string): boolean {
+    return this.#expanded.has(id);
+  }
+
+  /**
+   * Expand item `id`, or collapse it if `open` is false: if it
+   * has children. Calls `onExpand` if that changes it.
+   */
+  expand(id: string, open = true): void {
+    const node = this.#nodes.get(id);
+    if (node === undefined || node.item.children.length === 0 || this.#expanded.has(id) === open) {
+      return;
+    }
+    if (open) {
+      this.#expanded.add(id);
+    } else {
+      this.#expanded.delete(id);
+    }
+
+    // show or hide its children, rendering them the first time
+    const li = this.#lis.get(id);
+    if (li !== undefined) {
+      li.setAttribute("aria-expanded", String(open));
+      let group = li.querySelector<HTMLElement>(":scope > ul");
+      if (group === null && open) {
+        group = this.#renderGroup(node.item);
+        li.append(group);
+      }
+      if (group !== null) {
+        group.hidden = !open;
+      }
+    }
+
+    // focus inside what collapsed moves up to it
+    if (!open && this.#focusId !== undefined && this.#isInside(this.#focusId, id)) {
+      this.#setFocusId(id);
+      if (this.elem.contains(document.activeElement)) {
+        this.#lis.get(id)?.focus();
+      }
+    }
+    this.#opts.onExpand?.(this.#expanded);
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Render
+//////////////////////////////////////////////////////////////////////////
+
+  /** Return the `li` for `item`, with its children if expanded. */
+  #renderItem(item: TreeItem): HTMLLIElement {
+    const node = this.#nodes.get(item.id)!;
+    const parent = item.children.length > 0;
+    const open = this.#expanded.has(item.id);
+    const toggle = html`<span class="tree-toggle" aria-hidden="true"></span>`;
+    if (parent) {
+      toggle.innerHTML = chevronIcon;
+    }
+    const li = html`
+      <li role="treeitem" tabindex="-1" aria-level="${node.level}"
+          aria-expanded="${parent && String(open)}" data-id="${item.id}">
+        <div class="tree-row" style="--tree-level: ${node.level}">
+          ${toggle}
+          <span class="tree-label" title="${item.label}">${item.label}</span>
+          ${item.group && html`<span class="tree-count">${item.children.length}</span>`}
+        </div>
+      </li>` as HTMLLIElement;
+    if (item.group) {
+      li.classList.add("tree-group");
+    }
+    if (open) {
+      li.append(this.#renderGroup(item));
+    }
+    this.#lis.set(item.id, li);
+    return li;
+  }
+
+  /** Return the `ul` of `item`'s children. */
+  #renderGroup(item: TreeItem): HTMLElement {
+    return html`<ul role="group">${item.children.map((c) => this.#renderItem(c))}</ul>`;
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Events
+//////////////////////////////////////////////////////////////////////////
+
+  /**
+   * Expand or collapse on a chevron; else select, and expand or
+   * collapse a group.
+   */
+  #onClick = (e: MouseEvent): void => {
+    const target = e.target instanceof Element ? e.target : null;
+    const li = target?.closest<HTMLLIElement>("[role=treeitem]");
+    const id = li?.dataset.id;
+    if (id === undefined) {
+      return;
+    }
+    this.#setFocusId(id);
+    li!.focus({ preventScroll: true });
+    if (target!.closest(".tree-toggle") !== null) {
+      this.expand(id, !this.#expanded.has(id));
+    } else {
+      this.#activate(id);
+    }
+  };
+
+  /** Move, expand, collapse, or select by the key; see the class doc. */
+  #onKeyDown = (e: KeyboardEvent): void => {
+    const id = this.#focusId;
+    if (id === undefined || e.ctrlKey || e.metaKey || e.altKey) {
+      return;
+    }
+    const node = this.#nodes.get(id)!;
+    const shown = this.#shownIds();
+    const at = shown.indexOf(id);
+    switch (e.key) {
+      case "ArrowDown":
+        this.#focus(shown[Math.min(at + 1, shown.length - 1)]);
+        break;
+      case "ArrowUp":
+        this.#focus(shown[Math.max(at - 1, 0)]);
+        break;
+      case "ArrowRight":
+        if (node.item.children.length === 0) {
+          break;
+        }
+        if (this.#expanded.has(id)) {
+          this.#focus(node.item.children[0].id);
+        } else {
+          this.expand(id);
+        }
+        break;
+      case "ArrowLeft":
+        if (this.#expanded.has(id)) {
+          this.expand(id, false);
+        } else if (node.parent !== undefined) {
+          this.#focus(node.parent);
+        }
+        break;
+      case "Home":
+        this.#focus(shown[0]);
+        break;
+      case "End":
+        this.#focus(shown[shown.length - 1]);
+        break;
+      case "Enter":
+        this.#activate(id);
+        break;
+      case " ":
+        if (this.#typed === "") {
+          this.#activate(id);
+        } else {
+          this.#typeAhead(e.key, shown, at);
+        }
+        break;
+      default:
+        if (e.key.length !== 1) {
+          return;
+        }
+        this.#typeAhead(e.key, shown, at);
+    }
+    e.preventDefault();
+  };
+
+  /**
+   * Select item `id`, calling `onSelect`; and expand or collapse
+   * it if it is a group.
+   */
+  #activate(id: string): void {
+    const item = this.#nodes.get(id)!.item;
+    if (item.group) {
+      this.expand(id, !this.#expanded.has(id));
+    }
+    if (this.#selectedId !== id) {
+      this.select(id);
+      this.#opts.onSelect?.(item);
+    }
+  }
+
+  /**
+   * Focus the next item shown after index `at` whose label
+   * starts with what was typed: `char`, added to what was typed
+   * just before. Stay if none does.
+   */
+  #typeAhead(char: string, shown: readonly string[], at: number): void {
+    clearTimeout(this.#typedTimer);
+    this.#typedTimer = setTimeout(() => (this.#typed = ""), TYPE_AHEAD_MS);
+    this.#typed += char.toLowerCase();
+
+    // a new search starts after the focused item; a longer one
+    // may still match it
+    const from = this.#typed.length === 1 ? at + 1 : at;
+    for (let i = 0; i < shown.length; i++) {
+      const id = shown[(from + i) % shown.length];
+      if (this.#nodes.get(id)!.item.label.toLowerCase().startsWith(this.#typed)) {
+        this.#focus(id);
+        return;
+      }
+    }
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Support
+//////////////////////////////////////////////////////////////////////////
+
+  /** Move the keyboard focus to item `id`, which is shown. */
+  #focus(id: string): void {
+    this.#setFocusId(id);
+    this.#lis.get(id)?.focus();
+  }
+
+  /** Make item `id` the one in the tab order. */
+  #setFocusId(id: string): void {
+    if (this.#focusId !== undefined) {
+      this.#lis.get(this.#focusId)?.setAttribute("tabindex", "-1");
+    }
+    this.#lis.get(id)?.setAttribute("tabindex", "0");
+    this.#focusId = id;
+  }
+
+  /** Expand every item above item `id`, top down, so it shows. */
+  #reveal(id: string): void {
+    const above: string[] = [];
+    for (let p = this.#nodes.get(id)?.parent; p !== undefined; p = this.#nodes.get(p)?.parent) {
+      above.unshift(p);
+    }
+    for (const p of above) {
+      this.expand(p);
+    }
+  }
+
+  /** Whether item `id` is below item `above`. */
+  #isInside(id: string, above: string): boolean {
+    for (let p = this.#nodes.get(id)?.parent; p !== undefined; p = this.#nodes.get(p)?.parent) {
+      if (p === above) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Return the ids of the items shown, top to bottom. */
+  #shownIds(): string[] {
+    const ids: string[] = [];
+    const walk = (list: readonly TreeItem[]) => {
+      for (const item of list) {
+        ids.push(item.id);
+        if (this.#expanded.has(item.id)) {
+          walk(item.children);
+        }
+      }
+    };
+    walk(this.#items);
+    return ids;
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Fields
+//////////////////////////////////////////////////////////////////////////
+
+  /** The top-level items. */
+  readonly #items: readonly TreeItem[];
+
+  /** The options the tree was made with. */
+  readonly #opts: TreeViewOpts;
+
+  /** Every item, by id, with its parent and level. */
+  readonly #nodes = new Map<string, TreeNode>();
+
+  /** The `li` of each item rendered so far, by id. */
+  readonly #lis = new Map<string, HTMLLIElement>();
+
+  /** Ids of the expanded items. */
+  readonly #expanded = new Set<string>();
+
+  /** Id of the item in the tab order, or `undefined` if none. */
+  #focusId: string | undefined;
+
+  /** Id of the selected item, or `undefined` if none. */
+  #selectedId: string | undefined;
+
+  /** What was typed for type-ahead, lowercased. */
+  #typed = "";
+
+  /** Timer that clears `#typed` after a pause in typing. */
+  #typedTimer: ReturnType<typeof setTimeout> | undefined;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// TreeItem
+//////////////////////////////////////////////////////////////////////////
+
+/** An item in a {@link TreeView}. */
+export interface TreeItem {
+  /** Id of the item, unique in its tree. */
+  id: string;
+
+  /** Text shown for the item. */
+  label: string;
+
+  /**
+   * Whether the item only groups others, so it shows their
+   * count, and a click expands or collapses it.
+   */
+  group?: boolean;
+
+  /** Items under it, in order; empty for none. */
+  children: TreeItem[];
+}
+
+//////////////////////////////////////////////////////////////////////////
+// TreeViewOpts
+//////////////////////////////////////////////////////////////////////////
+
+/** Options for a {@link TreeView}. */
+export interface TreeViewOpts {
+  /** Name of the tree, for screen readers. */
+  label: string;
+
+  /** Ids of the items expanded at the start. */
+  expanded?: Iterable<string>;
+
+  /**
+   * Called with the ids of the expanded items each time one is
+   * expanded or collapsed: to keep them for next time.
+   */
+  onExpand?: (expanded: ReadonlySet<string>) => void;
+
+  /** Called with an item the user selects. */
+  onSelect?: (item: TreeItem) => void;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Support
+//////////////////////////////////////////////////////////////////////////
+
+/** An item, with where it is in its tree. */
+interface TreeNode {
+  /** The item. */
+  item: TreeItem;
+
+  /** Id of its parent, or `undefined` at the top level. */
+  parent: string | undefined;
+
+  /** Its depth, 1 at the top level. */
+  level: number;
+}
+
+/** How long a pause in typing ends a type-ahead search, in ms. */
+const TYPE_AHEAD_MS = 500;
+
+/** Tabler's "chevron-right" icon (MIT), until the client has an icon set. */
+const chevronIcon =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" ' +
+  'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M9 6l6 6l-6 6"/></svg>';
