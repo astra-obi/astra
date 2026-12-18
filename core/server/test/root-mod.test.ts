@@ -11,11 +11,13 @@ import type { Auth } from "../src/auth.ts";
 import { loadApp } from "../src/app-load.ts";
 import { RootMod } from "../src/root-mod.ts";
 import type { CoreContext } from "../src/core-context.ts";
-import type { Dx } from "../src/dx.ts";
+import { type Dx, DxRequestError } from "../src/dx.ts";
 import type { Log } from "../src/log.ts";
 import { ProjCache } from "../src/proj-cache.ts";
 import type { User } from "../src/user.ts";
 import { user } from "./test-user.ts";
+import type { TrendQuery } from "@astra-obi/shared/model";
+import { TrendFrame } from "@astra-obi/shared/trend-frame";
 
 let appDir: string;
 
@@ -76,6 +78,16 @@ async function modAs(u: User, opts: { dxDown?: boolean; authDown?: boolean } = {
     sources: async () => [],
     sourceMaps: async () => [],
     values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
+    trends: async (query: TrendQuery) => {
+      dx.trendQueries.push(query);
+      if (query.startDate === "2001-01-01") {
+        throw new DxRequestError("too long ago");
+      }
+      return new TrendFrame({
+        start: 0, end: 1, interval: "1hr", aggregate: "mean", ts: [0], pointIds: ["s.1.1"], vals: { "s.1.1": [72.5] },
+      });
+    },
+    trendQueries: [] as TrendQuery[],
     typeDefs: async () => {
       if (opts.dxDown) {
         throw new Error("dx down");
@@ -100,7 +112,7 @@ async function modAs(u: User, opts: { dxDown?: boolean; authDown?: boolean } = {
 }
 
 /** The fake dx of the last RootMod made for each user. */
-const mods = new Map<User, { reads: number }>();
+const mods = new Map<User, { reads: number; trendQueries: TrendQuery[] }>();
 
 /** Return the response `mod` answers GET `path` with; `accept` sets the Accept header. */
 function get(mod: RootMod, path: string, accept?: string): Promise<Response> {
@@ -289,5 +301,52 @@ describe("RootMod values", () => {
     const mod = await modAs(user());
     assert.equal((await get(mod, "/data/proj/7/values")).status, 400);
     assert.equal((await get(mod, "/data/proj/8/values?source_id=s.1")).status, 404);
+  });
+});
+
+describe("RootMod trends", () => {
+  test("the trend data a query asks for, from the dx", async () => {
+    const u = user();
+    const mod = await modAs(u);
+    const res = await get(mod, "/data/proj/7/trends?point_ids=s.1.1,s.1.2&start_date=2026-12-16&end_date=2026-12-17&interval=1hr&aggregate=max");
+    assert.equal(res.status, 200);
+    assert.deepEqual(((await res.json()) as { vals: unknown }).vals, { "s.1.1": [72.5] });
+    assert.deepEqual(mods.get(u)?.trendQueries, [{
+      pointIds: ["s.1.1", "s.1.2"], startDate: "2026-12-16", endDate: "2026-12-17", interval: "1hr", aggregate: "max",
+    }]);
+  });
+
+  test("end_date is start_date, and interval and aggregate auto, if none", async () => {
+    const u = user();
+    const mod = await modAs(u);
+    await get(mod, "/data/proj/7/trends?point_ids=s.1.1&start_date=2026-12-17");
+    assert.deepEqual(mods.get(u)?.trendQueries, [{
+      pointIds: ["s.1.1"], startDate: "2026-12-17", endDate: "2026-12-17", interval: "auto", aggregate: "auto",
+    }]);
+  });
+
+  test("a bad query is a 400 saying why, not asked of the dx", async () => {
+    const u = user();
+    const mod = await modAs(u);
+    const why = async (query: string) => {
+      const res = await get(mod, `/data/proj/7/trends?${query}`);
+      assert.equal(res.status, 400);
+      return res.text();
+    };
+    assert.match(await why("start_date=2026-12-17"), /point_ids required/);
+    assert.match(await why("point_ids=s.1.1"), /start_date must be a day/);
+    assert.match(await why("point_ids=s.1.1&start_date=2026-02-30"), /start_date must be a day/);
+    assert.match(await why("point_ids=s.1.1&start_date=2026-12-17&end_date=2026-12-16"), /before start_date/);
+    assert.match(await why("point_ids=s.1.1&start_date=2026-12-17&interval=2hr"), /interval must be one of/);
+    assert.match(await why("point_ids=s.1.1&start_date=2026-12-17&aggregate=avg"), /aggregate must be one of/);
+    assert.deepEqual(mods.get(u)?.trendQueries, []);
+  });
+
+  test("a query the dx refuses is a 400 with its reason; another project a 404", async () => {
+    const mod = await modAs(user());
+    const res = await get(mod, "/data/proj/7/trends?point_ids=s.1.1&start_date=2001-01-01");
+    assert.equal(res.status, 400);
+    assert.equal(await res.text(), "too long ago");
+    assert.equal((await get(mod, "/data/proj/8/trends?point_ids=s.1.1&start_date=2026-12-17")).status, 404);
   });
 });

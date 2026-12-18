@@ -23,4 +23,5 @@ export type { Props } from "./model/props.ts";
 export type { Source } from "./model/source.ts";
 export type { SourceMap, SourceMapPoint } from "./model/source-map.ts";
 export type { Space } from "./model/space.ts";
+export type { TrendAggregate, TrendInterval, TrendQuery } from "./model/trend-query.ts";
 export type { Zone } from "./model/zone.ts";

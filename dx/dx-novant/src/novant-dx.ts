@@ -5,11 +5,17 @@
 // Astra dx for Novant, on @novant/sdk
 //
 
-import { Dx } from "@astra-obi/server/internal/dx";
+import { Dx, DxRequestError } from "@astra-obi/server/internal/dx";
 import type { Secrets } from "@astra-obi/server/internal/secrets";
-import type { Asset, PointVal, ProjMeta, Props, Source, SourceMap, Space, Zone } from "@astra-obi/shared/model";
+import type {
+  Asset, PointVal, ProjMeta, Props, Source, SourceMap, Space, TrendQuery, Zone,
+} from "@astra-obi/shared/model";
+import { TrendFrame } from "@astra-obi/shared/trend-frame";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
-import { type EnumState, NovantClient, type Project, type SourceMapPoint, type TypedefList } from "@novant/sdk";
+import {
+  type EnumState, NovantClient, NovantError, type Project, type SourceMapPoint, type TrendData as NovantTrendData,
+  type TypedefList,
+} from "@novant/sdk";
 
 export interface NovantDxOptions {
   secrets: Secrets;
@@ -123,6 +129,24 @@ export class NovantDx extends Dx {
     }));
   }
 
+  async trends(query: TrendQuery): Promise<TrendFrame> {
+    try {
+      const res = await this.#client.trends({
+        point_ids: query.pointIds,
+        start_date: query.startDate,
+        end_date: query.endDate,
+        interval: query.interval ?? "auto",
+        aggregate: query.aggregate ?? "auto",
+      });
+      return trendFrame(res, query.pointIds);
+    } catch (err) {
+      if (err instanceof NovantError && err.status === 400) {
+        throw new DxRequestError(err.message);
+      }
+      throw err;
+    }
+  }
+
   async typeDefs(): Promise<TypeDefs> {
     const [zones, spaces, assets] = await Promise.all([
       this.#client.typedefZones(),
@@ -155,6 +179,23 @@ function props(raw: Record<string, unknown> | undefined): Props {
     }
   }
   return out;
+}
+
+/**
+ * Return Novant's trend data `res`, a row for each time, as a
+ * frame: the times, and each of `pointIds`' vals at them; a
+ * point with no column has a null for each.
+ */
+export function trendFrame(res: NovantTrendData, pointIds: readonly string[]): TrendFrame {
+  return new TrendFrame({
+    start: Date.parse(res.start),
+    end: Date.parse(res.end),
+    interval: res.interval as TrendFrame["interval"],
+    aggregate: res.aggregate as TrendFrame["aggregate"],
+    ts: res.trends.map((row) => Date.parse(row.ts)),
+    pointIds,
+    vals: Object.fromEntries(pointIds.map((id) => [id, res.trends.map((row) => row[id] ?? null)])),
+  });
 }
 
 /** Return the types of one of Novant's typedef lists. */

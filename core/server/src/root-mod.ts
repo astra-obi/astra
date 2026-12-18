@@ -14,6 +14,8 @@
 //                                          source maps, so its points
 //            GET /data/proj/{proj}/values?source_id={id}
 //                                          Their current values
+//            GET /data/proj/{proj}/trends?point_ids={ids}&start_date={day}...
+//                                          Their trend data (see trendsQuery)
 //            GET /data/type-defs           The type defs, the same for every project
 //
 //   each app's routes under /app/{id}/proj/{proj}
@@ -32,9 +34,11 @@
 import { readdir, stat } from "node:fs/promises";
 import { dirname, join, normalize, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { TrendAggregate, TrendInterval, TrendQuery } from "@astra-obi/shared/model";
 import { can, isRouteAccess, routeAccesses } from "./access.ts";
 import type { Astrad } from "./astrad.ts";
 import { type Auth, signinUrl } from "./auth.ts";
+import { type Dx, DxRequestError } from "./dx.ts";
 import type { AppDef } from "./app-def.ts";
 import type { AppServerContext } from "./app-server-context.ts";
 import { HttpMod } from "./http-mod.ts";
@@ -110,6 +114,7 @@ export class RootMod extends HttpMod {
       // data
       { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async () => Response.json(await projs.proj())) },
       { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(bySource((id) => astrad.cx.dx.values(id))) },
+      { method: "GET", path: "/data/proj/{proj}/trends", access: "read", handler: inProj(trends(astrad.cx.dx)) },
       { method: "GET", path: "/data/type-defs",          access: "read", handler: orUnavailable(async () => Response.json(await projs.types())) },
 
       // apps
@@ -212,6 +217,87 @@ function bySource(read: (sourceId: string) => Promise<unknown>): HttpRouteHandle
     }
     return Response.json(await read(id));
   };
+}
+
+/**
+ * Return a handler answering the trend data a request's query
+ * asks for (see trendsQuery), from `dx`: 400 if the query is
+ * bad, or `dx` refuses it, saying why.
+ */
+function trends(dx: Dx): HttpRouteHandler {
+  return async (req) => {
+    const query = trendsQuery(new URL(req.url).searchParams);
+    if (typeof query === "string") {
+      return badRequest(query);
+    }
+    try {
+      return Response.json(await dx.trends(query));
+    } catch (err) {
+      if (err instanceof DxRequestError) {
+        return badRequest(err.message);
+      }
+      throw err;
+    }
+  };
+}
+
+/**
+ * Return the TrendQuery in URL query `params`, or why it is bad:
+ *
+ *   point_ids    the points, comma separated: "s.1.2,s.1.3"
+ *   start_date   the first day: "2026-12-17"
+ *   end_date     the last day, inclusive; start_date if none
+ *   interval     a TrendInterval; "auto" if none
+ *   aggregate    a TrendAggregate; "auto" if none
+ */
+export function trendsQuery(params: URLSearchParams): TrendQuery | string {
+  const pointIds = (params.get("point_ids") ?? "").split(",").filter((id) => id !== "");
+  if (pointIds.length === 0) {
+    return "point_ids required";
+  }
+  const startDate = params.get("start_date") ?? "";
+  const endDate = params.get("end_date") ?? startDate;
+  for (const [name, date] of [["start_date", startDate], ["end_date", endDate]]) {
+    if (!isDate(date)) {
+      return `${name} must be a day, such as "2026-12-17": ${JSON.stringify(date)}`;
+    }
+  }
+  if (endDate < startDate) {
+    return "end_date is before start_date";
+  }
+  const interval = params.get("interval") ?? "auto";
+  if (!(INTERVALS as readonly string[]).includes(interval)) {
+    return `interval must be one of ${INTERVALS.join(", ")}: ${JSON.stringify(interval)}`;
+  }
+  const aggregate = params.get("aggregate") ?? "auto";
+  if (!(AGGREGATES as readonly string[]).includes(aggregate)) {
+    return `aggregate must be one of ${AGGREGATES.join(", ")}: ${JSON.stringify(aggregate)}`;
+  }
+  return {
+    pointIds,
+    startDate,
+    endDate,
+    interval: interval as TrendInterval,
+    aggregate: aggregate as TrendAggregate,
+  };
+}
+
+/** The intervals and aggregates a TrendQuery may have. */
+const INTERVALS: readonly TrendInterval[] = ["auto", "raw", "5min", "15min", "30min", "1hr", "1day", "1mo"];
+const AGGREGATES: readonly TrendAggregate[] = ["auto", "mean", "sum", "min", "max", "diff"];
+
+/** Whether `s` is a real day as "YYYY-MM-DD". */
+function isDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    return false;
+  }
+  const t = Date.parse(`${s}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(s);
+}
+
+/** Return a 400 response saying `why`. */
+function badRequest(why: string): Response {
+  return new Response(why, { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
 }
 
 /**

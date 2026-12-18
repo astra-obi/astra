@@ -5,7 +5,10 @@
 // Data infrastructure layer
 //
 
-import type { Asset, PointVal, ProjMeta, Source, SourceMap, Space, Zone } from "@astra-obi/shared/model";
+import type {
+  Asset, PointVal, ProjMeta, Source, SourceMap, Space, TrendQuery, Zone,
+} from "@astra-obi/shared/model";
+import type { TrendFrame } from "@astra-obi/shared/trend-frame";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 
 /**
@@ -34,6 +37,23 @@ export abstract class Dx {
   /** Return the current values of the points of source `sourceId`. */
   abstract values(sourceId: string): Promise<PointVal[]>;
 
+  /**
+   * Return the trend data `query` asks for. Throw a
+   * DxRequestError if the data source refuses it as a bad
+   * request: a span longer than it keeps, say.
+   */
+  abstract trends(query: TrendQuery): Promise<TrendFrame>;
+
   /** Return the entity types and props: the same for every project. */
   abstract typeDefs(): Promise<TypeDefs>;
 }
+
+//////////////////////////////////////////////////////////////////////////
+// DxRequestError
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Thrown by a dx when its data source refuses a request as bad;
+ * the message says why, for the user.
+ */
+export class DxRequestError extends Error {}
