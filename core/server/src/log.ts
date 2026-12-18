@@ -39,11 +39,16 @@ export class Log {
     console.error(styleText("red", `${this.name}: ${msg}${why}`, { stream: process.stderr }));
   }
 
-  /** A titled block of name/value lines, with the names lined up. */
-  props(title: string, props: Record<string, string>): void {
+  /**
+   * A titled block of name/value lines, with the names lined
+   * up. Give `props` as pairs to keep their order: an object
+   * puts number-like names, such as project ids, first, sorted.
+   */
+  props(title: string, props: Record<string, string> | readonly (readonly [string, string])[]): void {
     console.log(styleText("bold", `${this.name} ${title}:`));
-    const width = Math.max(0, ...Object.keys(props).map((k) => k.length));
-    for (const [k, v] of Object.entries(props)) {
+    const pairs = Array.isArray(props) ? props : Object.entries(props);
+    const width = Math.max(0, ...pairs.map(([k]) => k.length));
+    for (const [k, v] of pairs) {
       console.log(`  ${styleText("cyan", k.padEnd(width))}  ${v}`);
     }
   }

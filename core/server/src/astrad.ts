@@ -83,9 +83,9 @@ export class Astrad {
     }
 
     // read the projects: one that cannot be read now is tried
-    // again later; until then, Astra says so to whoever asks for it
+    // again later; until then, Astra says so when asked for it
     const projs = await this.cx.projs.load();
-    log.props("projs", Object.fromEntries(projs.map((p) => [String(p.meta.id), p.meta.name])));
+    log.props("projs", projs.map((p) => [String(p.meta.id), p.meta.name] as const));
 
     // load apps
     const apps: AppDef[] = [];

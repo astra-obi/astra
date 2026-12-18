@@ -38,6 +38,14 @@ export function pageUrl(app: string, ...path: string[]): string {
   return join(["proj", currentProjId(), "app", app, ...path]);
 }
 
+/**
+ * @nodoc Return the URL of project `projId`'s home, or of app
+ * `app`'s home in it: for moving to another project.
+ */
+export function projHomeUrl(projId: string, app?: string): string {
+  return join(app === undefined ? ["proj", projId] : ["proj", projId, "app", app]);
+}
+
 /** @nodoc Return the URL of the current project's JSON data, or of what is at `path` under it. */
 export function projDataUrl(...path: string[]): string {
   return join(["data", "proj", currentProjId(), ...path]);

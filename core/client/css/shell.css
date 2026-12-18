@@ -80,31 +80,102 @@ body {
   }
 }
 
-/* the project: in a chip that sets it apart from the app
-   tabs; a long name is cut short with an ellipsis (its title has it whole);
-   hidden until it loads */
+/* the project menu: a chip that sets the project apart from the app
+   tabs; a long name is cut short with an ellipsis (its title has it
+   whole); hidden until it loads. With one project, its button is
+   disabled, and shows as a plain label, with no chevron */
 .shell-proj {
   display: flex;
-  align-items: center;
-  gap: 8px;
   min-width: 0;
   max-width: 320px;
   margin-right: 8px;
-  padding: 5px 12px 5px 10px;
-  border: 1px solid var(--astra-color-border);
-  border-radius: 8px;
-  background: var(--astra-color-hover);
-  font-weight: 600;
-  line-height: 20px;
 }
 
 .shell-proj[hidden] {
   display: none;
 }
 
-.shell-proj svg {
+.shell-proj-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 10px 5px 10px;
+  border: 1px solid var(--astra-color-border);
+  border-radius: 8px;
+  background: var(--astra-color-hover);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.shell-proj-button:disabled {
+  padding-right: 12px;
+  cursor: default;
+}
+
+.shell-proj-button:not(:disabled):hover {
+  border-color: var(--astra-color-fg-muted);
+}
+
+.shell-proj-button:focus-visible {
+  outline: 2px solid var(--astra-color-accent);
+  outline-offset: 2px;
+}
+
+.shell-proj-button svg {
   flex: none;
   color: var(--astra-color-fg-muted);
+}
+
+.shell-proj-button:disabled .shell-proj-chevron {
+  display: none;
+}
+
+.shell-proj-menu {
+  min-width: 260px;
+  max-height: min(480px, 80vh);
+  overflow-y: auto;
+}
+
+/* a project in the menu: a check by the current one, then its name,
+   with its city under it */
+.shell-proj-item {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  column-gap: 8px;
+  align-items: center;
+  padding: 6px 8px 6px 4px;
+  border-radius: 4px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.shell-proj-item:hover {
+  background: var(--astra-color-hover);
+}
+
+.shell-proj-check {
+  grid-row: 1 / span 2;
+  color: var(--astra-color-accent);
+  visibility: hidden;
+}
+
+.shell-proj-item[aria-current] .shell-proj-check {
+  visibility: visible;
+}
+
+.shell-proj-item[aria-current] .shell-proj-item-name {
+  font-weight: 600;
+}
+
+.shell-proj-item-city {
+  grid-column: 2;
+  color: var(--astra-color-fg-muted);
+  font-size: 12px;
 }
 
 .shell-proj-name {

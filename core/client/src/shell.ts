@@ -4,7 +4,7 @@
 //
 // Shell: the frame around every view
 //
-//   header   brand (a link to /), the project's name, a tab per app, and the
+//   header   brand (a link to /), the project menu, a tab per app, and the
 //            account menu
 //   sidebar  the current app's sidebar, left of the content; hidden if none
 //   content  the current view
@@ -15,7 +15,7 @@ import type { UserInfo } from "./user-info.ts";
 import { type ColorScheme, getColorScheme, setColorScheme } from "./color-scheme.ts";
 import { html, placeUnder } from "./dom.ts";
 import { icon } from "./icon.ts";
-import { pageUrl } from "./urls.ts";
+import { pageUrl, projHomeUrl } from "./urls.ts";
 
 /** The app shell, mounted into a root element. Views render into `content`. */
 export class Shell {
@@ -29,20 +29,54 @@ export class Shell {
   /** Content container element. */
   readonly content: HTMLElement;
 
-  /** Current project element: an icon and the name; hidden until the name is set. */
+  /**
+   * Project menu: a button with the current project's name,
+   * opening a list of the projects to move to; hidden until the
+   * name is set.
+   */
   readonly #proj: HTMLElement;
 
-  /** Current project name element, inside `#proj`. */
+  /** Button opening the project menu, inside `#proj`. */
+  readonly #projButton: HTMLButtonElement;
+
+  /** Current project name element, inside `#projButton`. */
   readonly #projName: HTMLElement;
+
+  /** List of projects in the project menu. */
+  readonly #projList: HTMLElement;
+
+  /** Projects in the menu, once set; none until then. */
+  #projs: readonly ProjChoice[] = [];
+
+  /** Id of the current project, once the menu is set. */
+  #projId: string | undefined;
+
+  /** Id of the current app, once set. */
+  #appId: string | undefined;
 
   /** App tabs element. */
   readonly #tabs: HTMLElement;
 
   /** Build the shell for `user`, and mount it into `root`, replacing what it holds. */
   constructor(root: HTMLElement, user: UserInfo) {
-    // init proj container; hidden until the name loads
+    // init the project menu; hidden until the name loads, and
+    // a plain label until there are other projects to move to
     this.#projName = html`<span class="shell-proj-name"></span>`;
-    this.#proj = html`<span class="shell-proj" hidden>${icon("building")}${this.#projName}</span>`;
+    this.#projButton = html`
+      <button type="button" class="shell-proj-button" popovertarget="shell-proj-menu" disabled>
+        ${icon("building")}${this.#projName}
+      </button>` as HTMLButtonElement;
+    const chevron = icon("chevron-down");
+    chevron.classList.add("shell-proj-chevron");
+    this.#projButton.append(chevron);
+    this.#projList = html`<div class="shell-proj-list" role="list"></div>`;
+    const menu = html`
+      <div id="shell-proj-menu" popover class="shell-menu shell-proj-menu">
+        <div class="shell-menu-label">Projects</div>
+        ${this.#projList}
+      </div>`;
+    placeUnder(menu, this.#projButton, "left");
+    this.#proj = html`<div class="shell-proj" hidden>${this.#projButton}${menu}</div>`;
 
     // init app tabs
     this.#tabs = html`<nav class="shell-tabs" aria-label="Apps"></nav>`;
@@ -82,8 +116,20 @@ export class Shell {
   /** Show `name` as the current project's; its title holds it whole, for a name cut short. */
   setProjName(name: string): void {
     this.#projName.textContent = name;
-    this.#proj.title = name;
+    this.#projButton.title = name;
     this.#proj.hidden = false;
+  }
+
+  /**
+   * Set the projects the project menu moves to, with `current`
+   * the id of the one shown. With only one, the menu stays a
+   * plain label.
+   */
+  setProjs(projs: readonly ProjChoice[], current: string): void {
+    this.#projs = projs;
+    this.#projId = current;
+    this.#projButton.disabled = projs.length < 2;
+    this.#renderProjs();
   }
 
   /** Set the app tabs: one link per app, in order, in the current project. */
@@ -95,6 +141,8 @@ export class Shell {
 
   /** Mark app `id`'s tab as the current one. */
   setCurrentApp(id: string): void {
+    this.#appId = id;
+    this.#renderProjs();
     for (const tab of this.#tabs.querySelectorAll("a")) {
       if (tab.dataset.app === id) {
         tab.setAttribute("aria-current", "page");
@@ -103,6 +151,45 @@ export class Shell {
       }
     }
   }
+
+  /**
+   * Fill the project menu: a link per project to the current
+   * app's home in it, since a page's path names things, such as
+   * "a.27", that only one project has. The current project is
+   * checked.
+   */
+  #renderProjs(): void {
+    this.#projList.replaceChildren(...this.#projs.map((p) => {
+      const id = String(p.id);
+      const current = id === this.#projId;
+      const link = html`
+        <a class="shell-proj-item" role="listitem" href="${projHomeUrl(id, this.#appId)}"
+           aria-current="${current ? "page" : null}">
+          <span class="shell-proj-item-name">${p.name}</span>
+          ${p.city ? html`<span class="shell-proj-item-city">${p.city}</span>` : null}
+        </a>`;
+      const check = icon("check");
+      check.classList.add("shell-proj-check");
+      link.prepend(check);
+      return link;
+    }));
+  }
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Project menu
+//////////////////////////////////////////////////////////////////////////
+
+/** A project the project menu can move to. */
+export interface ProjChoice {
+  /** Project id. */
+  id: number;
+
+  /** Display name of the project. */
+  name: string;
+
+  /** City it is in, if known: "Richmond, VA". */
+  city?: string;
 }
 
 /** The Appearance choices, in menu order. */

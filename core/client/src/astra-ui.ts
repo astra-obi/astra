@@ -5,7 +5,9 @@ import { App } from "./app.ts";
 import type { AppInfo } from "./app-info.ts";
 import { Router, type RouterApp } from "./router.ts";
 import { Session } from "./session.ts";
-import { Shell } from "./shell.ts";
+import { fetchJson } from "./fetch-json.ts";
+import { type ProjChoice, Shell } from "./shell.ts";
+import { currentProjId } from "./urls.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // AppInfo
@@ -23,6 +25,12 @@ export const AstraUi = {
     session.proj().then(
       (proj) => shell.setProjName(proj.meta.name),
       (err) => console.error("astra: could not load the project", err),
+    );
+
+    // the projects to move to, for the project menu
+    fetchJson<ProjChoice[]>("/data/projs").then(
+      (projs) => shell.setProjs(projs, currentProjId()),
+      (err) => console.error("astra: could not load the projects", err),
     );
 
     // load and start each app's client side
