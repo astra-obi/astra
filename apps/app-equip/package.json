@@ -1,0 +1,14 @@
+{
+  "name": "@astra-obi/app-equip",
+  "private": true,
+  "type": "module",
+  "description": "Equipment app",
+  "exports": {
+    "./app.json": "./app.json",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@astra-obi/client": "*",
+    "@astra-obi/shared": "*"
+  }
+}

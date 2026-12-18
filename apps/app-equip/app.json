@@ -1,0 +1,7 @@
+{
+  "id": "equip",
+  "name": "Equipment",
+  "version": "0.1.0",
+  "astra": "*",
+  "app": "src/client/equip-app.ts"
+}
