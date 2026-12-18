@@ -9,12 +9,16 @@ import type { AppInfo } from "./app-info.ts";
 import { fetchJson } from "./fetch-json.ts";
 import type { SeriesSource } from "./series.ts";
 import type { Session } from "./session.ts";
+import { TrendCache } from "./trend-cache.ts";
 import { type TrendOpts, trendSource } from "./trend-source.ts";
 import { pageUrl, projDataUrl, serverUrl } from "./urls.ts";
 import type { UserInfo } from "./user-info.ts";
 
 /** How often watched values are read again, in ms. */
 const VALUES_INTERVAL = 10_000;
+
+/** Trend frames cached for every page in this session. */
+const trendCache = new TrendCache(fetchFrame);
 
 //////////////////////////////////////////////////////////////////////////
 // AppContext
@@ -155,13 +159,18 @@ export class AppContext {
    * given points, for use in a chart. Each read makes a single
    * request for all the points, and returns one series per
    * point in the same order, labeled with the point name and
-   * unit. A read fails if a point is not found, and is aborted
-   * if the page hides first.
+   * unit. Trends are cached, so reading the same days again
+   * does not make another request. A read fails if a point is
+   * not found, and is aborted if the page hides first.
    *
    *     const temps = cx.trends(["s.3.12", "s.3.14"], { interval: "15min" });
    */
   trends(pointIds: readonly string[], opts?: TrendOpts): SeriesSource {
-    return trendSource((q, signal) => this.#fetchFrame(q, signal), this.#proj, pointIds, opts);
+    const read = (query: TrendQuery, signal?: AbortSignal) => {
+      const s = signal === undefined ? this.#abort.signal : AbortSignal.any([signal, this.#abort.signal]);
+      return trendCache.read(this.#proj, query, s);
+    };
+    return trendSource(read, this.#proj, pointIds, opts);
   }
 
   /** @nodoc End this context: stop everything watched through it. */
@@ -172,22 +181,6 @@ export class AppContext {
       clearInterval(w.timer);
     }
     this.#watches.clear();
-  }
-
-  /** Fetch the trend frame for `query` from the server. */
-  async #fetchFrame(query: TrendQuery, signal?: AbortSignal): Promise<TrendFrame> {
-    const params = new URLSearchParams({
-      point_ids: query.pointIds.join(","),
-      start_date: query.startDate,
-      end_date: query.endDate,
-    });
-    if (query.interval !== undefined) params.set("interval", query.interval);
-    if (query.aggregate !== undefined) params.set("aggregate", query.aggregate);
-    const url = `${projDataUrl("trends")}?${params}`;
-    const fields = await fetchJson<ConstructorParameters<typeof TrendFrame>[0]>(url, {
-      signal: signal === undefined ? this.#abort.signal : AbortSignal.any([signal, this.#abort.signal]),
-    });
-    return new TrendFrame(fields);
   }
 
   readonly #session: Session;
@@ -216,4 +209,17 @@ function call<T>(f: (arg: T) => void, arg: T): void {
   } catch (err) {
     console.error("astra: watcher failed", err);
   }
+}
+
+/** Fetch the trend frame for `query` from the server. */
+async function fetchFrame(query: TrendQuery): Promise<TrendFrame> {
+  const params = new URLSearchParams({
+    point_ids: query.pointIds.join(","),
+    start_date: query.startDate,
+    end_date: query.endDate,
+  });
+  if (query.interval !== undefined) params.set("interval", query.interval);
+  if (query.aggregate !== undefined) params.set("aggregate", query.aggregate);
+  const url = `${projDataUrl("trends")}?${params}`;
+  return new TrendFrame(await fetchJson<ConstructorParameters<typeof TrendFrame>[0]>(url));
 }
