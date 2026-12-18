@@ -18,10 +18,11 @@ const VALUES_INTERVAL = 10_000;
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Context for a page: its app, who is signed in, the project,
- * and live values. Astra makes one for each page it shows, as the page's
- * `cx`, and ends it when the page hides, which stops everything
- * watched through it.
+ * Context for a page, or an app's sidebar: its app, who is
+ * signed in, the project, and live values. Astra makes one for
+ * each page it shows, as the page's `cx`, and ends it when the
+ * page hides, which stops everything watched through it; and
+ * one for each sidebar, ended when its app stops being current.
  */
 export class AppContext {
 

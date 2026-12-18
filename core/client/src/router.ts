@@ -19,6 +19,8 @@
 //
 // Each app's page is shown inside <div class="app-{id}">, so an app's CSS
 // can put its rules inside @scope (.app-{id}) and style only its own pages.
+// So is its sidebar (App.sidebar), which the router asks for when the app
+// becomes current, and keeps while the app's pages change.
 //
 // A page that is not found, or fails, shows Astra's Not found or
 // Error page (error-page.ts) instead; a page slow to load shows
@@ -77,6 +79,12 @@ export class Router {
    */
   #current: Page | undefined;
 
+  /** Id of the app whose sidebar is shown, or undefined if none is. */
+  #sidebarApp: string | undefined;
+
+  /** Context of the sidebar shown, ended when it hides. */
+  #sidebarCx: AppContext | undefined;
+
   /** Ctor; starts following links and history. */
   constructor(shell: Shell, session: Session, apps: ReadonlyMap<string, RouterApp>) {
     this.#shell = shell;
@@ -98,6 +106,7 @@ export class Router {
     this.#hideCurrent();
     const segs = splitPath(location.pathname);
     if (segs === undefined || segs[0] !== "proj" || segs.length < 2) {
+      this.#hideSidebar();
       this.#renderMessage(notFoundPage());
       return;
     }
@@ -106,6 +115,7 @@ export class Router {
     if (segs.length === 2) {
       const first = this.#apps.keys().next();
       if (first.done) {
+        this.#hideSidebar();
         this.#renderMessage({ title: "Astra", body: [document.createTextNode("No apps")] });
         return;
       }
@@ -117,6 +127,7 @@ export class Router {
     const id = segs[3];
     const app = segs[2] === "app" ? this.#apps.get(id) : undefined;
     if (app === undefined) {
+      this.#hideSidebar();
       this.#renderMessage(notFoundPage());
       return;
     }
@@ -127,6 +138,9 @@ export class Router {
     try {
       await this.#whileLoading(shown, async () => {
         const [proj, typeDefs] = await Promise.all([this.#session.proj(), this.#session.typeDefs()]);
+        if (shown === this.#shown) {
+          this.#showSidebar(id, app, proj, typeDefs);
+        }
         page = this.#pageAt(id, app, segs.slice(4), proj, typeDefs);
         await page?.load();
       });
@@ -201,6 +215,40 @@ export class Router {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /**
+   * Show app `id`'s sidebar, unless it is already shown: a new
+   * one each time the app becomes current. An app with none, or
+   * whose sidebar fails, shows none.
+   */
+  #showSidebar(id: string, app: RouterApp, proj: Proj, typeDefs: TypeDefs): void {
+    if (this.#sidebarApp === id) {
+      return;
+    }
+    this.#hideSidebar();
+    const cx = new AppContext(this.#session, app.app.info, proj, typeDefs);
+    let elem: HTMLElement | null = null;
+    try {
+      elem = app.app.sidebar(cx);
+    } catch (err) {
+      console.error(`astra: app ${id}: sidebar failed`, err);
+    }
+    this.#sidebarApp = id;
+    if (elem === null) {
+      cx.end();
+      return;
+    }
+    this.#sidebarCx = cx;
+    this.#shell.setSidebar(html`<div class="app-${id}">${elem}</div>`);
+  }
+
+  /** Hide the sidebar on the screen, if any, and end its context. */
+  #hideSidebar(): void {
+    this.#sidebarCx?.end();
+    this.#sidebarCx = undefined;
+    this.#sidebarApp = undefined;
+    this.#shell.setSidebar(null);
   }
 
   /** Hide the app page on the screen, if any. */

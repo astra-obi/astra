@@ -6,6 +6,7 @@
 //
 //   header   brand (a link to /), the project's name, a tab per app, and the
 //            account menu
+//   sidebar  the current app's sidebar, left of the content; hidden if none
 //   content  the current view
 //
 
@@ -20,6 +21,9 @@ export class Shell {
 
   /** Header element. */
   readonly header: HTMLElement;
+
+  /** Sidebar container element; hidden while it holds nothing. */
+  readonly sidebar: HTMLElement;
 
   /** Content container element. */
   readonly content: HTMLElement;
@@ -55,12 +59,24 @@ export class Shell {
         ${accountMenu(user)}
       </header>`;
 
-    // init content
+    // init sidebar and content
+    this.sidebar = html`<aside class="shell-sidebar" hidden></aside>`;
     this.content = html`<main class="shell-content"></main>`;
 
     // mount
     root.classList.add("shell");
-    root.replaceChildren(this.header, this.content);
+    root.replaceChildren(this.header, this.sidebar, this.content);
+  }
+
+  /** Show `elem` in the sidebar, or hide the sidebar if null. */
+  setSidebar(elem: HTMLElement | null): void {
+    if (elem === null) {
+      this.sidebar.replaceChildren();
+      this.sidebar.hidden = true;
+    } else {
+      this.sidebar.replaceChildren(elem);
+      this.sidebar.hidden = false;
+    }
   }
 
   /** Show `name` as the current project's; its title holds it whole, for a name cut short. */

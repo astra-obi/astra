@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import type { AppContext } from "./app-context.ts";
 import type { AppRoute } from "./app-route.ts";
 import type { AppInfo } from "./app-info.ts";
 
@@ -41,5 +42,12 @@ export class App {
    */
   routes(): AppRoute[] {
     return [];
+  }
+
+  /**
+   * Return this app's sidebar, or 'null' for none.
+   */
+  sidebar(cx: AppContext): HTMLElement | null {
+    return null;
   }
 }
