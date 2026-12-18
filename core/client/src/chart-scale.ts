@@ -15,7 +15,7 @@ import { addDays, DAY, dayOf, localToUtc, startOfDay, tzOffset } from "./time.ts
 //////////////////////////////////////////////////////////////////////////
 
 /** @nodoc Named time range: see `Chart`'s `RangePreset`. */
-export type ScalePreset = "today" | "yesterday" | "week" | "month";
+export type ScalePreset = "today" | "yesterday" | "week" | "month" | "year";
 
 /**
  * @nodoc Return the time range `preset` stands for at `now` in
@@ -28,6 +28,7 @@ export function presetRange(preset: ScalePreset, tz: string, now: number): TimeR
     yesterday: [addDays(today, -1), 1],
     week: [addDays(today, -6), 7],
     month: [addDays(today, -29), 30],
+    year: [addDays(today, -364), 365],
   }[preset] as [string, number];
   return { start: startOfDay(first, tz), end: startOfDay(addDays(first, days), tz) };
 }
@@ -87,18 +88,25 @@ export interface TimeTick {
   /** Its moment, in epoch millis. */
   t: number;
 
-  /** Whether it falls on midnight, so it shows the date. */
-  day: boolean;
+  /**
+   * What it marks, which picks its label: "time" for a time of
+   * day, "day" for a midnight, or "month" for the 1st of one.
+   */
+  unit: "time" | "day" | "month";
 }
 
 /**
  * @nodoc Return ticks across `range` on round wall-clock times
  * in time zone `tz`, at most `max` of them: every 15 minutes,
- * hour, day, and so on.
+ * hour, day, month, and so on.
  */
 export function timeTicks(range: TimeRange, tz: string, max: number): TimeTick[] {
   const span = range.end - range.start;
-  const step = STEPS.find((s) => span / s <= max) ?? STEPS[STEPS.length - 1];
+  const step = STEPS.find((s) => span / s <= max);
+  if (step === undefined) {
+    const months = MONTH_STEPS.find((n) => span / (n * MONTH) <= max) ?? MONTH_STEPS.at(-1)!;
+    return monthTicks(range, tz, months);
+  }
   const ticks: TimeTick[] = [];
   if (step < DAY) {
     const off = tzOffset(range.start, tz);
@@ -107,7 +115,7 @@ export function timeTicks(range: TimeRange, tz: string, max: number): TimeTick[]
       const t = localToUtc(local, tz);
       if (t >= range.end) break;
       if (t >= range.start && t !== ticks.at(-1)?.t) {
-        ticks.push({ t, day: local % DAY === 0 });
+        ticks.push({ t, unit: local % DAY === 0 ? "day" : "time" });
       }
       local += step;
     }
@@ -117,16 +125,39 @@ export function timeTicks(range: TimeRange, tz: string, max: number): TimeTick[]
     for (;;) {
       const t = startOfDay(day, tz);
       if (t >= range.end) break;
-      ticks.push({ t, day: true });
+      ticks.push({ t, unit: "day" });
       day = addDays(day, step / DAY);
     }
   }
   return ticks;
 }
 
-/** Steps between time ticks, smallest first. */
+/**
+ * Return ticks on the 1st of every `n` months across `range`,
+ * in time zone `tz`: January, April, July, and October for 3.
+ */
+function monthTicks(range: TimeRange, tz: string, n: number): TimeTick[] {
+  const [y, m] = dayOf(range.start, tz).split("-").map(Number);
+  const ticks: TimeTick[] = [];
+  for (let i = m - 1; ; i++) {
+    if (i % n !== 0) continue;
+    const day = `${y + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`;
+    const t = startOfDay(day, tz);
+    if (t >= range.end) break;
+    if (t >= range.start) ticks.push({ t, unit: "month" });
+  }
+  return ticks;
+}
+
+/** Steps between time ticks up to two weeks, smallest first. */
 const STEPS = [5, 15, 30, 60, 120, 180, 360, 720].map((m) => m * 60_000)
-  .concat([1, 2, 7, 14, 28].map((d) => d * DAY));
+  .concat([1, 2, 7, 14].map((d) => d * DAY));
+
+/** Steps between month ticks, in months, smallest first. */
+const MONTH_STEPS = [1, 2, 3, 6, 12];
+
+/** About one month in millis, to count month ticks. */
+const MONTH = 30.44 * DAY;
 
 //////////////////////////////////////////////////////////////////////////
 // Paths

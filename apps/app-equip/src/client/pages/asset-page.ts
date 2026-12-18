@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 import type { Asset, Point } from "@astra-obi/shared/model";
-import { Chart } from "@astra-obi/client/chart";
+import { Chart, type RangePreset } from "@astra-obi/client/chart";
 import { Page } from "@astra-obi/client/page";
 import { html } from "@astra-obi/client/dom";
 import { breadcrumb } from "../breadcrumb.ts";
 import { systemPath } from "../equip-tree.ts";
+import { isPickerRange, rangePicker } from "../range-picker.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // AssetPage
@@ -15,8 +16,8 @@ import { systemPath } from "../equip-tree.ts";
 /**
  * The page of one piece of equipment: a breadcrumb of its system,
  * then its nameplate: its name, what and where it is, what feeds
- * it, and its make, model, and serial number; then today's
- * trends of its points.
+ * it, and its make, model, and serial number; then charts of
+ * its points' trends, over a range picked for them all.
  */
 export default class AssetPage extends Page {
 
@@ -27,6 +28,8 @@ export default class AssetPage extends Page {
       this.notFound();
     }
     this.#asset = asset;
+    const saved = sessionStorage.getItem(RANGE_KEY);
+    this.#range = isPickerRange(saved) ? saved : "today";
     this.setTitle(asset.name);
   }
 
@@ -90,9 +93,11 @@ export default class AssetPage extends Page {
   }
 
   /**
-   * Return charts of today's trends for the asset's number
-   * points, one chart per unit, so each has a single axis: the
-   * units with the most points first. Null if it has none.
+   * Return charts of the trends of the asset's number points,
+   * one chart per unit, so each has a single axis: the units
+   * with the most points first. A bar above them, which sticks
+   * to the top as the page scrolls, picks the range for them
+   * all. Null if it has no number points.
    */
   #trends(asset: Asset): HTMLElement | null {
     const proj = this.cx.proj();
@@ -106,22 +111,44 @@ export default class AssetPage extends Page {
     if (groups.length === 0) {
       return null;
     }
-    const charts = groups.map((points: Point[]) => new Chart({
+    this.#charts = groups.map((points: Point[]) => new Chart({
       sources: [this.cx.trends(points.slice(0, MAX_SERIES).map((p) => p.id))],
-      range: "today",
+      range: this.#range,
       tz: proj.meta.tz,
       label: `${asset.name} ${points[0].unit ?? ""}`.trim(),
     }));
     return html`
       <section class="asset-trends">
-        <h2>Today</h2>
-        ${charts.map((c) => c.elem)}
+        <div class="asset-trends-bar">
+          <h2>Trends</h2>
+          ${rangePicker(this.#range, (r) => this.#pickRange(r))}
+        </div>
+        ${this.#charts.map((c) => c.elem)}
       </section>`;
+  }
+
+  /**
+   * Show every chart over range `range`, and remember it for
+   * the next asset shown.
+   */
+  #pickRange(range: RangePreset): void {
+    this.#range = range;
+    sessionStorage.setItem(RANGE_KEY, range);
+    for (const c of this.#charts) c.setRange(range);
   }
 
   /** The asset shown, once loaded. */
   #asset: Asset | undefined;
+
+  /** Time range of the charts. */
+  #range: RangePreset = "today";
+
+  /** Charts of the asset's trends. */
+  #charts: Chart[] = [];
 }
+
+/** Session key of the range last picked, kept across assets. */
+const RANGE_KEY = "astra.equip.range";
 
 /** Most charts on the page. */
 const MAX_CHARTS = 3;

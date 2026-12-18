@@ -3,10 +3,12 @@
 
 import { ianaTz } from "@astra-obi/shared/tz";
 import {
-  areaPath, formatVal, linePath, nearestIndex, presetRange, type ScalePreset, timeTicks, valScale,
+  areaPath, formatVal, linePath, nearestIndex, presetRange, type ScalePreset, type TimeTick, timeTicks,
+  valScale,
 } from "./chart-scale.ts";
 import { html } from "./dom.ts";
 import type { Series, SeriesSource, TimeRange } from "./series.ts";
+import { dayOf } from "./time.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Chart
@@ -50,6 +52,8 @@ export class Chart {
     this.#tz = tz;
     this.#timeFmt = new Intl.DateTimeFormat(undefined, { timeZone: tz, hour: "numeric", minute: "2-digit" });
     this.#dateFmt = new Intl.DateTimeFormat(undefined, { timeZone: tz, month: "short", day: "numeric" });
+    this.#monthFmt = new Intl.DateTimeFormat(undefined, { timeZone: tz, month: "short" });
+    this.#yearFmt = new Intl.DateTimeFormat(undefined, { timeZone: tz, month: "short", year: "numeric" });
     this.#tipFmt = new Intl.DateTimeFormat(undefined, {
       timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
     });
@@ -201,10 +205,11 @@ export class Chart {
     this.#svg.append(svg("line", { class: "astra-chart-axis", x1: left, x2: left + pw, y1: top + ph, y2: top + ph }));
 
     // time labels
-    for (const tick of timeTicks(range, this.#tz, Math.max(2, Math.floor(pw / 80)))) {
+    const ticks = timeTicks(range, this.#tz, Math.max(2, Math.floor(pw / 80)));
+    for (const tick of ticks) {
       const tx = x(tick.t);
       const anchor = tx - left < 24 ? "start" : left + pw - tx < 24 ? "end" : "middle";
-      const label = (tick.day ? this.#dateFmt : this.#timeFmt).format(tick.t);
+      const label = this.#tickFmt(tick, ticks[0]).format(tick.t);
       this.#svg.append(text(label, tx, h - 6, anchor, "auto"));
     }
 
@@ -229,6 +234,17 @@ export class Chart {
       this.#cross?.append(svg("circle", { class: "astra-chart-dot", r: 4, style: `fill: ${this.#color(s, i)}` }));
     });
     this.#svg.append(this.#cross);
+  }
+
+  /**
+   * Return the format of time tick `tick`: a time, a date, or a
+   * month, with the year on January and on the `first` tick.
+   */
+  #tickFmt(tick: TimeTick, first: TimeTick): Intl.DateTimeFormat {
+    if (tick.unit === "time") return this.#timeFmt;
+    if (tick.unit === "day") return this.#dateFmt;
+    const jan = dayOf(tick.t, this.#tz).slice(5, 7) === "01";
+    return jan || tick === first ? this.#yearFmt : this.#monthFmt;
   }
 
   /** Show `msg` over the plot, or hide it if `undefined`. */
@@ -331,6 +347,8 @@ export class Chart {
   readonly #tz: string;
   readonly #timeFmt: Intl.DateTimeFormat;
   readonly #dateFmt: Intl.DateTimeFormat;
+  readonly #monthFmt: Intl.DateTimeFormat;
+  readonly #yearFmt: Intl.DateTimeFormat;
   readonly #tipFmt: Intl.DateTimeFormat;
   readonly #svg: SVGSVGElement;
   readonly #legend: HTMLElement;
@@ -392,8 +410,8 @@ export type SeriesPlot = "line" | "step" | "area";
 
 /**
  * Named time range, by day in the chart's time zone: "today",
- * "yesterday", "week" for the last 7 days including today, or
- * "month" for the last 30 days including today.
+ * "yesterday", or the last 7, 30, or 365 days including today:
+ * "week", "month", or "year".
  */
 export type RangePreset = ScalePreset;
 

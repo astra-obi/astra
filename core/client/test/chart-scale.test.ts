@@ -20,9 +20,10 @@ describe("presetRange", () => {
     assert.deepEqual(presetRange("yesterday", NY, now), { start: DEC17 - 24 * HOUR, end: DEC17 });
   });
 
-  test("week and month end with today", () => {
+  test("week, month, and year are the last 7, 30, and 365 days, ending with today", () => {
     assert.deepEqual(presetRange("week", NY, now), { start: DEC17 - 6 * 24 * HOUR, end: DEC17 + 24 * HOUR });
     assert.equal(presetRange("month", NY, now).start, DEC17 - 29 * 24 * HOUR);
+    assert.equal(presetRange("year", NY, now).start, Date.parse("2025-12-18T00:00:00-05:00"));
   });
 
   test("a day when clocks change is 23 hours", () => {
@@ -53,13 +54,13 @@ describe("timeTicks", () => {
   test("a day gets round hours, with midnight marked as a date", () => {
     const ticks = timeTicks(day, NY, 8);
     assert.deepEqual(ticks.map((t) => (t.t - DEC17) / HOUR), [0, 3, 6, 9, 12, 15, 18, 21]);
-    assert.deepEqual(ticks.map((t) => t.day), [true, false, false, false, false, false, false, false]);
+    assert.deepEqual(ticks.map((t) => t.unit), ["day", "time", "time", "time", "time", "time", "time", "time"]);
   });
 
   test("a week gets local midnights", () => {
     const ticks = timeTicks({ start: DEC17, end: DEC17 + 7 * 24 * HOUR }, NY, 8);
     assert.equal(ticks.length, 7);
-    assert.ok(ticks.every((t) => t.day && (t.t - DEC17) % (24 * HOUR) === 0));
+    assert.ok(ticks.every((t) => t.unit === "day" && (t.t - DEC17) % (24 * HOUR) === 0));
   });
 
   test("hours stay on the clock across a time change", () => {
@@ -67,6 +68,22 @@ describe("timeTicks", () => {
     const ticks = timeTicks({ start, end: Date.parse("2026-03-09T00:00:00-04:00") }, NY, 8);
     const hours = ticks.map((t) => new Date(t.t).toLocaleString("en-US", { timeZone: NY, hour: "numeric", hourCycle: "h23" }));
     assert.deepEqual(hours, ["00", "03", "06", "09", "12", "15", "18", "21"]);
+  });
+
+  test("a year gets the 1st of each month, at local midnight", () => {
+    const year = presetRange("year", NY, DEC17);
+    const ticks = timeTicks(year, NY, 12);
+    const days = ticks.map((t) => new Date(t.t).toLocaleDateString("en-CA", { timeZone: NY }));
+    assert.equal(ticks.length, 12);
+    assert.equal(days[0], "2026-01-01");
+    assert.equal(days[11], "2026-12-01");
+    assert.ok(ticks.every((t) => t.unit === "month" && new Date(t.t).toLocaleTimeString("en-US", { timeZone: NY, hourCycle: "h23" }) === "00:00:00"));
+  });
+
+  test("a narrow year gets every few months, on round ones", () => {
+    const ticks = timeTicks(presetRange("year", NY, DEC17), NY, 5);
+    const months = ticks.map((t) => new Date(t.t).toLocaleDateString("en-US", { timeZone: NY, month: "short" }));
+    assert.deepEqual(months, ["Jan", "Apr", "Jul", "Oct"]);
   });
 
   test("never more than asked for", () => {
