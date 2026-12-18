@@ -217,6 +217,21 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* trends */
+
+  .asset-trends {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    margin-top: 24px;
+  }
+
+  .asset-trends h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
   /* sidebar */
 
   .sidebar-empty {
