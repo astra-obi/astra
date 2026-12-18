@@ -14,6 +14,7 @@ import { signout } from "./auth.ts";
 import type { UserInfo } from "./user-info.ts";
 import { type ColorScheme, getColorScheme, setColorScheme } from "./color-scheme.ts";
 import { html, placeUnder } from "./dom.ts";
+import { icon } from "./icon.ts";
 import { pageUrl } from "./urls.ts";
 
 /** The app shell, mounted into a root element. Views render into `content`. */
@@ -41,8 +42,7 @@ export class Shell {
   constructor(root: HTMLElement, user: UserInfo) {
     // init proj container; hidden until the name loads
     this.#projName = html`<span class="shell-proj-name"></span>`;
-    this.#proj = html`<span class="shell-proj" hidden>${this.#projName}</span>`;
-    this.#proj.insertAdjacentHTML("afterbegin", buildingIcon);
+    this.#proj = html`<span class="shell-proj" hidden>${icon("building")}${this.#projName}</span>`;
 
     // init app tabs
     this.#tabs = html`<nav class="shell-tabs" aria-label="Apps"></nav>`;
@@ -120,7 +120,7 @@ function accountMenu(user: UserInfo): HTMLElement {
   const button = html`
     <button type="button" class="shell-account-button" popovertarget="shell-account-menu"
             aria-label="Account: ${user.name}" title="${user.name}"></button>`;
-  button.innerHTML = userIcon;
+  button.append(icon("user"));
 
   // Appearance: one click each; the menu stays open so the change shows at once
   const choices = schemes.map((s) => {
@@ -160,16 +160,3 @@ function accountMenu(user: UserInfo): HTMLElement {
 
   return html`<div class="shell-account">${button}${menu}</div>`;
 }
-
-/** Tabler's "building" icon (MIT), until the client has an icon set. */
-const buildingIcon =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" ' +
-  'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  '<path d="M3 21l18 0"/><path d="M9 8l1 0"/><path d="M9 12l1 0"/><path d="M9 16l1 0"/><path d="M14 8l1 0"/>' +
-  '<path d="M14 12l1 0"/><path d="M14 16l1 0"/><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16"/></svg>';
-
-/** Tabler's "user" icon (MIT), until the client has an icon set. */
-const userIcon =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" ' +
-  'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-  '<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg>';

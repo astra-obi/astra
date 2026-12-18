@@ -79,6 +79,16 @@
   }
 
   /* a link looks like the rest of the row; the row shows hover */
+  /* the item's icon, muted beside its label */
+  .tree-row > .astra-icon {
+    margin-right: 6px;
+    color: var(--astra-color-fg-muted);
+  }
+
+  [role="treeitem"][aria-selected="true"] > .tree-row > .astra-icon {
+    color: inherit;
+  }
+
   .tree-label {
     color: inherit;
     text-decoration: none;

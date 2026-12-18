@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { html } from "@astra-obi/client/dom";
+import { icon } from "@astra-obi/client/icon";
 
 //////////////////////////////////////////////////////////////////////////
 // TreeView
@@ -155,10 +156,7 @@ export class TreeView {
     const node = this.#nodes.get(item.id)!;
     const parent = item.children.length > 0;
     const open = this.#expanded.has(item.id);
-    const toggle = html`<span class="tree-toggle" aria-hidden="true"></span>`;
-    if (parent) {
-      toggle.innerHTML = chevronIcon;
-    }
+    const toggle = html`<span class="tree-toggle" aria-hidden="true">${parent && icon("chevron-right")}</span>`;
     const label = item.href === undefined
       ? html`<span class="tree-label" title="${item.label}">${item.label}</span>`
       : html`<a class="tree-label" href="${item.href}" tabindex="-1" title="${item.label}">${item.label}</a>`;
@@ -167,6 +165,7 @@ export class TreeView {
           aria-expanded="${parent && String(open)}" data-id="${item.id}">
         <div class="tree-row" style="--tree-level: ${node.level}">
           ${toggle}
+          ${item.icon !== undefined && icon(item.icon)}
           ${label}
           ${item.group && html`<span class="tree-count">${item.children.length}</span>`}
         </div>
@@ -414,6 +413,12 @@ export interface TreeItem {
   /** URL the item links to, or `undefined` if it is no link. */
   href?: string;
 
+  /**
+   * Name of the icon shown before its label (see `icon()`), or
+   * `undefined` for none.
+   */
+  icon?: string;
+
   /** Items under it, in order; empty for none. */
   children: TreeItem[];
 }
@@ -458,9 +463,3 @@ interface TreeNode {
 
 /** How long a pause in typing ends a type-ahead search, in ms. */
 const TYPE_AHEAD_MS = 500;
-
-/** Tabler's "chevron-right" icon (MIT), until the client has an icon set. */
-const chevronIcon =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" ' +
-  'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-  '<path d="M9 6l6 6l-6 6"/></svg>';

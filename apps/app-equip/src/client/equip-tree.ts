@@ -4,6 +4,7 @@
 import type { Asset } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
+import { equipIcon } from "./equip-icon.ts";
 import type { TreeItem } from "./tree-view.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -13,7 +14,8 @@ import type { TreeItem } from "./tree-view.ts";
 /**
  * Return the project's equipment as a tree, by system: each
  * system from its top down the fed-by graph, then the rest by
- * type. Each asset links to `href(id)`.
+ * type. Each asset links to `href(id)`, and it and each type
+ * have the icon of the type (equipIcon).
  *
  * An asset fed by more than one shows once, under its first
  * feed: a VAV under its AHU, not also under the boiler feeding
@@ -42,7 +44,7 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => 
   const node = (a: Asset): TreeItem => {
     placed.add(a.id);
     const children = (feeds.get(a.id) ?? []).filter((d) => !placed.has(d.id));
-    return { id: a.id, label: a.name, href: href(a.id), children: children.map(node) };
+    return { id: a.id, label: a.name, href: href(a.id), icon: equipIcon(a.type), children: children.map(node) };
   };
   const systems = tops.filter((a) => feeds.has(a.id)).map(node);
 
@@ -58,7 +60,8 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => 
     id: `type:${type}`,
     label: names.get(type) ?? (type === "" ? "Other" : type),
     group: true,
-    children: list.map((a) => ({ id: a.id, label: a.name, href: href(a.id), children: [] })),
+    icon: equipIcon(type),
+    children: list.map((a) => ({ id: a.id, label: a.name, href: href(a.id), icon: equipIcon(a.type), children: [] })),
   }));
 
   return [...systems, ...groups.sort(byLabel)];
