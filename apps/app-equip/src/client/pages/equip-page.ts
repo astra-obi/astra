@@ -8,7 +8,7 @@ import { html } from "@astra-obi/client/dom";
 // EquipPage
 //////////////////////////////////////////////////////////////////////////
 
-/** Placeholder for the Equipment app's home page. */
+/** Placeholder for the Equipment home page: an overview. */
 export default class EquipPage extends Page {
 
   render(): HTMLElement {

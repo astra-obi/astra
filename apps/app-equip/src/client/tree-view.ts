@@ -16,12 +16,15 @@ import { html } from "@astra-obi/client/dom";
  *   Right         expand; if expanded, first child
  *   Left          collapse; if collapsed, parent
  *   Home, End     first, last item shown
- *   Enter, Space  select; a group also expands or collapses
+ *   Enter, Space  follow its link; or select it; a group
+ *                 expands or collapses
  *   a letter      next item whose label starts with what is typed
  *
- * A click on an item selects it, and on its chevron expands or
- * collapses it. An item's children are rendered the first time
- * it expands, so a large tree starts quickly.
+ * A click on an item does the same, and on its chevron expands
+ * or collapses it. An item with an `href` is a link: following
+ * it does not select it, so the caller selects the item for the
+ * URL shown. An item's children are rendered the first time it
+ * expands, so a large tree starts quickly.
  */
 export class TreeView {
 
@@ -156,12 +159,15 @@ export class TreeView {
     if (parent) {
       toggle.innerHTML = chevronIcon;
     }
+    const label = item.href === undefined
+      ? html`<span class="tree-label" title="${item.label}">${item.label}</span>`
+      : html`<a class="tree-label" href="${item.href}" tabindex="-1" title="${item.label}">${item.label}</a>`;
     const li = html`
       <li role="treeitem" tabindex="-1" aria-level="${node.level}"
           aria-expanded="${parent && String(open)}" data-id="${item.id}">
         <div class="tree-row" style="--tree-level: ${node.level}">
           ${toggle}
-          <span class="tree-label" title="${item.label}">${item.label}</span>
+          ${label}
           ${item.group && html`<span class="tree-count">${item.children.length}</span>`}
         </div>
       </li>` as HTMLLIElement;
@@ -185,8 +191,8 @@ export class TreeView {
 //////////////////////////////////////////////////////////////////////////
 
   /**
-   * Expand or collapse on a chevron; else select, and expand or
-   * collapse a group.
+   * Expand or collapse on a chevron; leave a link to the browser
+   * and the router; else activate the item.
    */
   #onClick = (e: MouseEvent): void => {
     const target = e.target instanceof Element ? e.target : null;
@@ -199,7 +205,7 @@ export class TreeView {
     li!.focus({ preventScroll: true });
     if (target!.closest(".tree-toggle") !== null) {
       this.expand(id, !this.#expanded.has(id));
-    } else {
+    } else if (target!.closest("a") === null) {
       this.#activate(id);
     }
   };
@@ -263,15 +269,16 @@ export class TreeView {
   };
 
   /**
-   * Select item `id`, calling `onSelect`; and expand or collapse
-   * it if it is a group.
+   * Expand or collapse item `id` if it is a group; else follow
+   * its link, or select it, calling `onSelect`.
    */
   #activate(id: string): void {
     const item = this.#nodes.get(id)!.item;
     if (item.group) {
       this.expand(id, !this.#expanded.has(id));
-    }
-    if (this.#selectedId !== id) {
+    } else if (item.href !== undefined) {
+      this.#lis.get(id)?.querySelector<HTMLElement>(":scope > .tree-row > a")?.click();
+    } else if (this.#selectedId !== id) {
       this.select(id);
       this.#opts.onSelect?.(item);
     }
@@ -404,6 +411,9 @@ export interface TreeItem {
    */
   group?: boolean;
 
+  /** URL the item links to, or `undefined` if it is no link. */
+  href?: string;
+
   /** Items under it, in order; empty for none. */
   children: TreeItem[];
 }
@@ -426,7 +436,7 @@ export interface TreeViewOpts {
    */
   onExpand?: (expanded: ReadonlySet<string>) => void;
 
-  /** Called with an item the user selects. */
+  /** Called with an item the user selects, other than a link. */
   onSelect?: (item: TreeItem) => void;
 }
 

@@ -13,7 +13,7 @@ import type { TreeItem } from "./tree-view.ts";
 /**
  * Return the project's equipment as a tree, by system: each
  * system from its top down the fed-by graph, then the rest by
- * type.
+ * type. Each asset links to `href(id)`.
  *
  * An asset fed by more than one shows once, under its first
  * feed: a VAV under its AHU, not also under the boiler feeding
@@ -21,7 +21,7 @@ import type { TreeItem } from "./tree-view.ts";
  * project; a top that feeds nothing, or an asset in a fed-by
  * loop with no top, shows under its type's group instead.
  */
-export function equipTree(proj: Proj, typeDefs: TypeDefs): TreeItem[] {
+export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => string): TreeItem[] {
   const assets = [...proj.assets()].sort(byName);
 
   // each asset's first-fed assets, and the tops
@@ -42,7 +42,7 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs): TreeItem[] {
   const node = (a: Asset): TreeItem => {
     placed.add(a.id);
     const children = (feeds.get(a.id) ?? []).filter((d) => !placed.has(d.id));
-    return { id: a.id, label: a.name, children: children.map(node) };
+    return { id: a.id, label: a.name, href: href(a.id), children: children.map(node) };
   };
   const systems = tops.filter((a) => feeds.has(a.id)).map(node);
 
@@ -58,7 +58,7 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs): TreeItem[] {
     id: `type:${type}`,
     label: names.get(type) ?? (type === "" ? "Other" : type),
     group: true,
-    children: list.map((a) => ({ id: a.id, label: a.name, children: [] })),
+    children: list.map((a) => ({ id: a.id, label: a.name, href: href(a.id), children: [] })),
   }));
 
   return [...systems, ...groups.sort(byLabel)];

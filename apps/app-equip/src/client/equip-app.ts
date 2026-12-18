@@ -6,8 +6,9 @@ import type { AppContext } from "@astra-obi/client/app-context";
 import type { AppRoute } from "@astra-obi/client/app-route";
 import { html } from "@astra-obi/client/dom";
 import { equipTree } from "./equip-tree.ts";
+import AssetPage from "./pages/asset-page.ts";
 import EquipPage from "./pages/equip-page.ts";
-import { TreeView } from "./tree-view.ts";
+import { type TreeItem, TreeView } from "./tree-view.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // EquipApp
@@ -16,17 +17,20 @@ import { TreeView } from "./tree-view.ts";
 export default class EquipApp extends App {
   override routes(): AppRoute[] {
     return [
-      { path: "/", page: EquipPage },
+      { path: "/",     page: EquipPage },
+      { path: "/{id}", page: AssetPage },
     ];
   }
 
   /**
-   * Return the equipment tree, by system. What is expanded is
+   * Return the equipment tree, by system, each asset a link to
+   * its page. The selected asset is the one whose page is shown:
+   * it follows the URL, however it changes. What is expanded is
    * kept for the browser tab's session, by project, so it
    * survives a switch to another app and back, or a reload.
    */
   override sidebar(cx: AppContext): HTMLElement {
-    const items = equipTree(cx.proj(), cx.typeDefs());
+    const items = equipTree(cx.proj(), cx.typeDefs(), (id) => cx.pageUrl(id));
     if (items.length === 0) {
       return html`<p class="sidebar-empty">No equipment</p>`;
     }
@@ -36,6 +40,28 @@ export default class EquipApp extends App {
       expanded: readIds(key),
       onExpand: (ids) => sessionStorage.setItem(key, JSON.stringify([...ids])),
     });
+
+    // select the asset for the URL, now and on each change: a
+    // link, Back or Forward; until the tree leaves the screen
+    const byPath = new Map<string, string>();
+    const index = (list: readonly TreeItem[]) => {
+      for (const item of list) {
+        if (item.href !== undefined) {
+          byPath.set(item.href, item.id);
+        }
+        index(item.children);
+      }
+    };
+    index(items);
+    const sync = () => {
+      if (tree.elem.isConnected) {
+        tree.select(byPath.get(location.pathname));
+      } else {
+        navigation.removeEventListener("currententrychange", sync);
+      }
+    };
+    tree.select(byPath.get(location.pathname));
+    navigation.addEventListener("currententrychange", sync);
     return tree.elem;
   }
 }
