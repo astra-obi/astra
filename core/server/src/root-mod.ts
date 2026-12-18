@@ -6,6 +6,7 @@
 //
 //   static   GET /static/{path}            Static assets: client JS and CSS, shared, brand;
 //                                          an app's files under /static/app/{id}
+//            GET /static/icons/{name}.svg  An icon (see icon-handler.ts)
 //   auth     GET|POST /auth/{name}         Signing in and out (see auth.ts)
 //   home     GET /                         Redirects to the project's pages
 //   pages    GET /proj/{proj}/...          HTML pages; each app's under /proj/{proj}/app/{id}
@@ -38,6 +39,7 @@ import type { AppDef } from "./app-def.ts";
 import type { AppServerContext } from "./app-server-context.ts";
 import { HttpMod } from "./http-mod.ts";
 import type { HttpRoute, HttpRouteArgs, HttpRouteHandler } from "./http-route.ts";
+import { iconRouteHandler } from "./icon-handler.ts";
 import type { Log } from "./log.ts";
 import { type ProjCache, ProjUnavailableError } from "./proj-cache.ts";
 import { staticRouteHandler } from "./static-handler.ts";
@@ -47,6 +49,7 @@ import type { User } from "./user.ts";
 const clientJsDir    = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/internal/astra-ui")));
 const clientCssDir   = join(clientJsDir, "..", "css");
 const clientBrandDir = join(clientJsDir, "..", "brand");
+const clientIconsDir = join(clientJsDir, "..", "icons");
 const sharedDir      = dirname(fileURLToPath(import.meta.resolve("@astra-obi/shared/proj")));
 
 /** The root mod httpd serves: Astra's routes. */
@@ -79,6 +82,7 @@ export class RootMod extends HttpMod {
       { method: "GET", path: "/static/css/*",    access: "user", handler: staticRouteHandler(clientCssDir) },
       { method: "GET", path: "/static/js/*",     access: "user", handler: staticRouteHandler(clientJsDir)  },
       { method: "GET", path: "/static/shared/*", access: "user", handler: staticRouteHandler(sharedDir)    },
+      { method: "GET", path: "/static/icons/*",  access: "user", handler: iconRouteHandler(clientIconsDir) },
 
       // app resources (client-side only)
       ...astrad.apps
@@ -356,7 +360,7 @@ async function indexHtml(astrad: Astrad, user: User): Promise<string> {
 type Versioned = (url: string) => string;
 
 /** Astra's own stylesheets, by canonical URL, in order. */
-const coreCss = ["/static/css/tokens.css", "/static/css/shell.css"];
+const coreCss = ["/static/css/tokens.css", "/static/css/icon.css", "/static/css/shell.css"];
 
 /**
  * Return an HTML page titled `title`, with the stylesheets at the URLs `css`,

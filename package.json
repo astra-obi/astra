@@ -15,10 +15,12 @@
     "dev": "node core/astra/src/main.ts start",
     "astra": "node core/astra/src/main.ts",
     "doc": "node tools/astradoc/src/main.ts",
+    "icons": "node tools/icons/src/main.ts",
     "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json && tsc -p tsconfig.shared.json",
     "test": "npm run typecheck && node --test \"core/*/test/*.test.ts\" \"tools/*/test/*.test.ts\""
   },
   "devDependencies": {
+    "@tabler/icons": "3.59.0",
     "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
   }

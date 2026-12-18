@@ -10,6 +10,7 @@
     "./app-route": "./src/app-route.ts",
     "./app-info": "./src/app-info.ts",
     "./fetch-json": "./src/fetch-json.ts",
+    "./icon": "./src/icon.ts",
     "./page": "./src/page.ts",
     "./user-info": "./src/user-info.ts",
     "./internal/*": "./src/*.ts"
