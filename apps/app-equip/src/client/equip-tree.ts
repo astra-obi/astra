@@ -65,8 +65,33 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => 
 }
 
 //////////////////////////////////////////////////////////////////////////
+// systemPath
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return the assets above `asset` in its system, top first: its
+ * first feed, that one's first feed, and so on, as the tree
+ * shows them; empty if it has no feed in the project.
+ */
+export function systemPath(proj: Proj, asset: Asset): Asset[] {
+  const path: Asset[] = [];
+  const seen = new Set([asset.id]);
+  for (let up = firstFeed(proj, asset); up !== undefined && !seen.has(up.id); up = firstFeed(proj, up)) {
+    seen.add(up.id);
+    path.unshift(up);
+  }
+  return path;
+}
+
+//////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
+
+/** Return the asset that first feeds `asset`, if it is in `proj`. */
+function firstFeed(proj: Proj, asset: Asset): Asset | undefined {
+  const id = asset.fedByAssetIds[0];
+  return id === undefined ? undefined : proj.asset(id);
+}
 
 /** Compare names as people read them: "VAV-2" before "VAV-10". */
 const collator = new Intl.Collator(undefined, { numeric: true });
