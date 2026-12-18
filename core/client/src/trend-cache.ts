@@ -5,7 +5,7 @@ import type { TrendQuery } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TrendFrame } from "@astra-obi/shared/trend-frame";
 import { ianaTz } from "@astra-obi/shared/tz";
-import { dayOf } from "./trend-source.ts";
+import { dayOf } from "./time.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // TrendCache

@@ -1,0 +1,149 @@
+/* Copyright (c) Novant, LLC */
+/* SPDX-License-Identifier: MIT */
+
+/* Chart (chart.ts); colors come from --astra-chart-* tokens. */
+
+.astra-chart {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.astra-chart [hidden] {
+  display: none !important;
+}
+
+.astra-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--astra-color-fg-muted);
+}
+
+.astra-chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.astra-chart-key {
+  flex: none;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.astra-chart-key.is-area {
+  height: 8px;
+  border-radius: 2px;
+}
+
+.astra-chart-plot {
+  position: relative;
+  height: var(--astra-chart-height, 240px);
+}
+
+.astra-chart-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  outline: none;
+  transition: opacity 0.2s;
+}
+
+.astra-chart-svg:focus-visible {
+  outline: 2px solid var(--astra-color-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.astra-chart.is-loading .astra-chart-svg {
+  opacity: 0.5;
+}
+
+.astra-chart-grid {
+  stroke: var(--astra-chart-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.astra-chart-axis {
+  stroke: var(--astra-chart-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.astra-chart-label {
+  fill: var(--astra-color-fg-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.astra-chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.astra-chart-area {
+  stroke: none;
+  fill-opacity: 0.1;
+}
+
+.astra-chart-cross line {
+  stroke: var(--astra-chart-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.astra-chart-dot {
+  stroke: var(--astra-color-bg);
+  stroke-width: 2;
+}
+
+.astra-chart-tip {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  padding: 6px 8px;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--astra-color-bg);
+  border: 1px solid var(--astra-color-border);
+  border-radius: 6px;
+  box-shadow: var(--astra-shadow);
+}
+
+.astra-chart-tip-time {
+  margin-bottom: 4px;
+  color: var(--astra-color-fg-muted);
+}
+
+.astra-chart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 18px;
+}
+
+.astra-chart-tip-row strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.astra-chart-tip-row span:last-child {
+  color: var(--astra-color-fg-muted);
+}
+
+.astra-chart-msg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--astra-color-fg-muted);
+}

@@ -9,6 +9,7 @@
     "./app-context": "./src/app-context.ts",
     "./app-route": "./src/app-route.ts",
     "./app-info": "./src/app-info.ts",
+    "./chart": "./src/chart.ts",
     "./fetch-json": "./src/fetch-json.ts",
     "./icon": "./src/icon.ts",
     "./page": "./src/page.ts",

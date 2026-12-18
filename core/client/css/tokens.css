@@ -18,6 +18,22 @@
   --astra-color-selected: light-dark(#e6ecfb, #23304a);
   --astra-color-accent: light-dark(#2563eb, #60a5fa);
   --astra-shadow: 0 8px 24px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 50%));
+
+  /*
+   * Chart series colors, in the order series take them. The
+   * order keeps neighbors apart for color-blind readers; check
+   * any change with a palette validator, in both modes.
+   */
+  --astra-chart-1: light-dark(#257de0, #338ced);
+  --astra-chart-2: light-dark(#f47230, #e76624);
+  --astra-chart-3: light-dark(#00b894, #00a888);
+  --astra-chart-4: light-dark(#f2a600, #d28e05);
+  --astra-chart-5: light-dark(#ee7fac, #e24d8b);
+  --astra-chart-6: light-dark(#008a17, #0aac23);
+  --astra-chart-7: light-dark(#6a4ce2, #9887ef);
+  --astra-chart-8: light-dark(#ec4647, #eb6263);
+  --astra-chart-grid: light-dark(#eceef1, #20242b);
+  --astra-chart-axis: light-dark(#c4c8ce, #464c56);
 }
 
 :root[data-color-scheme="light"] {

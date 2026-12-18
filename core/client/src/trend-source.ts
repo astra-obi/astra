@@ -16,6 +16,7 @@ import type { Proj } from "@astra-obi/shared/proj";
 import type { TrendFrame } from "@astra-obi/shared/trend-frame";
 import { ianaTz } from "@astra-obi/shared/tz";
 import type { Series, SeriesSource, TimeRange } from "./series.ts";
+import { dayOf } from "./time.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // trendSource
@@ -86,7 +87,7 @@ export function trendSeries(frame: TrendFrame, point: Point, range: TimeRange): 
       vals.push(typeof val === "number" ? val : null);
     }
   }
-  return { label: point.name, unit: point.unit, ts, vals, point };
+  return { id: point.id, label: point.name, unit: point.unit, ts, vals, point };
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -103,23 +104,6 @@ export function daysOf(range: TimeRange, tz: string): { startDate: string; endDa
   }
   return { startDate: dayOf(range.start, tz), endDate: dayOf(range.end - 1, tz) };
 }
-
-/**
- * @nodoc Return the date of `ms` in time zone `tz`, formatted
- * as "YYYY-MM-DD".
- */
-export function dayOf(ms: number, tz: string): string {
-  let format = dayFormats.get(tz);
-  if (format === undefined) {
-    format = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
-    dayFormats.set(tz, format);
-  }
-  const parts = Object.fromEntries(format.formatToParts(ms).map((p) => [p.type, p.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-/** Date formatters, cached by time zone. */
-const dayFormats = new Map<string, Intl.DateTimeFormat>();
 
 //////////////////////////////////////////////////////////////////////////
 // Support

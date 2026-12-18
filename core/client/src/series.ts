@@ -13,6 +13,7 @@ import type { Point } from "@astra-obi/shared/model";
  * but you can also compute them, or build them by hand:
  *
  *     const baseline: Series = {
+ *       id: "baseline",
  *       label: "Baseline",
  *       unit: "°F",
  *       ts: [1797483600000, 1797487200000],
@@ -20,6 +21,12 @@ import type { Point } from "@astra-obi/shared/model";
  *     };
  */
 export interface Series {
+  /**
+   * Unique id of this series in a chart, used to set its
+   * options. Novant trends use the point id, such as "s.1.2".
+   */
+  id: string;
+
   /** Label for this series. */
   label: string;
 

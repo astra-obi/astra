@@ -446,7 +446,7 @@ async function indexHtml(astrad: Astrad, user: User): Promise<string> {
 type Versioned = (url: string) => string;
 
 /** Astra's own stylesheets, by canonical URL, in order. */
-const coreCss = ["/static/css/tokens.css", "/static/css/icon.css", "/static/css/shell.css"];
+const coreCss = ["/static/css/tokens.css", "/static/css/icon.css", "/static/css/chart.css", "/static/css/shell.css"];
 
 /**
  * Return an HTML page titled `title`, with the stylesheets at the URLs `css`,

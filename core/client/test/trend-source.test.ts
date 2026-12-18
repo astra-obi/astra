@@ -6,7 +6,8 @@ import { describe, test } from "node:test";
 import type { TrendQuery } from "@astra-obi/shared/model";
 import { Proj } from "@astra-obi/shared/proj";
 import { TrendFrame } from "@astra-obi/shared/trend-frame";
-import { dayOf, daysOf, type FetchFrame, trendSeries, trendSource } from "../src/trend-source.ts";
+import { dayOf } from "../src/time.ts";
+import { daysOf, type FetchFrame, trendSeries, trendSource } from "../src/trend-source.ts";
 
 const HOUR = 3_600_000;
 
