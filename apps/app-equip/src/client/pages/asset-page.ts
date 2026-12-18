@@ -13,8 +13,8 @@ import { systemPath } from "../equip-tree.ts";
 
 /**
  * The page of one piece of equipment: a breadcrumb of its system,
- * then its name, what and where it is, what feeds it, and its
- * nameplate.
+ * then its nameplate: its name, what and where it is, what feeds
+ * it, and its make, model, and serial number.
  */
 export default class AssetPage extends Page {
 
@@ -33,12 +33,12 @@ export default class AssetPage extends Page {
     return html`
       <div>
         ${this.#breadcrumb(asset)}
-        <header class="head">
-          <div class="head-title">
+        <header class="nameplate">
+          <div class="nameplate-title">
             <h1>${asset.name}</h1>
             ${this.#subtitle(asset)}
           </div>
-          ${this.#nameplate(asset)}
+          ${this.#fields(asset)}
         </header>
         <p>Coming soon.</p>
       </div>`;
@@ -66,7 +66,7 @@ export default class AssetPage extends Page {
     const feeds = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
     const links = feeds.flatMap((a, i) => [i > 0 && ", ", html`<a href="${cx.pageUrl(a.id)}">${a.name}</a>`]);
     return html`
-      <p class="head-sub">
+      <p class="nameplate-sub">
         <span>${type?.name ?? asset.type}</span>
         ${space && html`<span>in ${space.name}</span>`}
         ${feeds.length > 0 && html`<span>Fed by ${links}</span>`}
@@ -74,22 +74,22 @@ export default class AssetPage extends Page {
   }
 
   /**
-   * Return its nameplate: the manufacturer, model, and serial
-   * number it has; null if none.
+   * Return its nameplate's fields: the manufacturer, model, and
+   * serial number it has; null if none.
    */
-  #nameplate(asset: Asset): HTMLElement | null {
+  #fields(asset: Asset): HTMLElement | null {
     const defs = this.cx.typeDefs().assetProps;
-    const rows = NAMEPLATE.filter((id) => (asset.props[id] ?? "") !== "").map((id) => html`
+    const rows = FIELDS.filter((id) => (asset.props[id] ?? "") !== "").map((id) => html`
       <div>
         <dt>${defs.find((d) => d.id === id)?.name ?? id}</dt>
         <dd>${asset.props[id]}</dd>
       </div>`);
-    return rows.length === 0 ? null : html`<dl class="nameplate">${rows}</dl>`;
+    return rows.length === 0 ? null : html`<dl class="nameplate-fields">${rows}</dl>`;
   }
 
   /** The asset shown, once loaded. */
   #asset: Asset | undefined;
 }
 
-/** Ids of the props on a nameplate, in the order shown. */
-const NAMEPLATE = ["manufacturer", "model", "serial_number"];
+/** Ids of the props a nameplate shows, in order. */
+const FIELDS = ["manufacturer", "model", "serial_number"];
