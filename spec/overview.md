@@ -68,8 +68,10 @@ any command, such as `npm run astra user add`.
   `extDir` (`{homeDir}/exts`), and `varDir` (`{homeDir}/var`).
 - `Config`: what astra.json says.
 - `CoreContext` (`cx`): what the server runs with: version, env, config,
-  log, secrets, dx, and the project cache. Built once at startup and shared
-  by reference; internal: exts never see it.
+  log, secrets, and the projects (`ProjService`). Built once at startup and
+  shared by reference; internal: exts never see it.
+- `ProjService`: the projects the instance serves, one per dx, each read
+  through its own `ProjCache`; and the type defs, the same for every project.
 - `Astrad`: the Astra daemon. Owns the lifecycle: `start()` opens the
   database, loads and starts the exts, then serves HTTP; `stop()` closes
   HTTP, stops the exts, then closes the database.
@@ -113,7 +115,11 @@ client.
 source map. The server sends it to the browser, as it does the
 client.
 
-**dx-novant** reads a project's data from Novant, through `@novant/sdk`.
+**dx-novant** reads a project's data from Novant, through `@novant/sdk`. A
+Novant API key is for one project, so there is a `NovantDx` per key: one in
+`NOVANT_API_KEY`, and one in each `NOVANT_API_KEY_{NAME}`, where the name is
+only a label. They are taken in `.env` order, and the first is the default
+project.
 
 ## Exts
 

@@ -3,8 +3,9 @@
 What a user can see and do in Astra, and how the server enforces it.
 
 Astra's users are Astra's own: they sign in to Astra, and are separate from
-Novant's users. Astra reaches Novant with one API key, from `.env`, whatever
-user is signed in.
+Novant's users. Astra reaches each Novant project with that project's API key,
+from `.env`, whatever user is signed in. A user's level is the same in every
+project the instance serves.
 
 ## Levels
 
@@ -21,13 +22,14 @@ has nothing to do with any Novant account.
 
 ## The dx's limit
 
-The dx's credentials (for Novant, its API key) cap what Astra can do through
-the dx, whatever a user's level. When Astra starts, the dx reports the level
-its credentials allow: `read`, `edit`, or `control` (Novant returns it for the
-key). The startup log shows it.
+Each project has its own dx, and the dx's credentials (for Novant, the
+project's API key) cap what Astra can do through it, whatever a user's level.
+When Astra starts, each dx reports the level its credentials allow: `read`,
+`edit`, or `control` (Novant returns it for the key). The startup log shows
+it. So the cap can differ from one project to the next.
 
-A user's effective access to the building is the lower of their level and the
-dx's: with a read-only key, no user can control the building, even with
+A user's effective access to a building is the lower of their level and its
+dx's: with a read-only key, no user can control that building, even with
 `control`, and the UI does not offer them controls.
 
 This cap applies only to what goes through the dx. Astra's own data, such as

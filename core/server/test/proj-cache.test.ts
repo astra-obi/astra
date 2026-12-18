@@ -110,15 +110,16 @@ describe("ProjCache", () => {
 
   test("callers at once share one read", async () => {
     const { dx, projs } = cache();
-    const all = await Promise.all([projs.proj(), projs.proj(), projs.get(7), projs.types()]);
+    const all = await Promise.all([projs.proj(), projs.proj(), projs.proj(), projs.types()]);
     assert.deepEqual([dx.metas, dx.reads, dx.typeReads], [1, 1, 1]);
     assert.equal(all[0], all[2]);
   });
 
-  test("by id: another project is undefined", async () => {
+  test("cached is undefined until the project is read", async () => {
     const { projs } = cache();
-    assert.equal((await projs.get(7))?.meta.id, 7);
-    assert.equal(await projs.get(8), undefined);
+    assert.equal(projs.cached, undefined);
+    const proj = await projs.proj();
+    assert.equal(projs.cached, proj);
   });
 
   test("never read: unavailable, and tried again only after the gap", async () => {

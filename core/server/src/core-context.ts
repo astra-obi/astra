@@ -2,10 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 import type { Config } from "./config.ts";
-import type { Dx } from "./dx.ts";
 import type { Env } from "./env.ts";
 import type { Log } from "./log.ts";
-import type { ProjCache } from "./proj-cache.ts";
+import type { ProjService } from "./proj-service.ts";
 import type { Secrets } from "./secrets.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -32,9 +31,6 @@ export interface CoreContext {
   /** Secrets, from env vars and .env. */
   readonly secrets: Secrets;
 
-  /** The data source: Novant. */
-  readonly dx: Dx;
-
-  /** The project and its type defs, as last read from `dx`. */
-  readonly projs: ProjCache;
+  /** Projects for this server instance. */
+  readonly projs: ProjService;
 }

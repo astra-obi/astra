@@ -8,9 +8,10 @@
 //                                          an app's files under /static/app/{id}
 //            GET /static/icons/{name}.svg  An icon (see icon-handler.ts)
 //   auth     GET|POST /auth/{name}         Signing in and out (see auth.ts)
-//   home     GET /                         Redirects to the project's pages
+//   home     GET /                         Redirects to the first project's pages
 //   pages    GET /proj/{proj}/...          HTML pages; each app's under /proj/{proj}/app/{id}
-//   data     GET /data/proj/{proj}         The project, as JSON, with its
+//   data     GET /data/projs               The projects: id, name, and city of each
+//            GET /data/proj/{proj}         The project, as JSON, with its
 //                                          source maps, so its points
 //            GET /data/proj/{proj}/values?source_id={id}
 //                                          Their current values
@@ -20,10 +21,11 @@
 //
 //   each app's routes under /app/{id}/proj/{proj}
 //
-// A {proj} that is not the dx's project is a 404. The project
-// and type defs come from the cache (proj-cache.ts); while they
-// cannot be read, their routes answer 503, with a body saying
-// so: { "error": "proj-unavailable" }.
+// Each project has its own dx, and a {proj} that none of them
+// reads is a 404. Projects and type defs come from the project
+// service (proj-service.ts); while they cannot be read, their
+// routes answer 503, with a body saying so:
+// { "error": "proj-unavailable" }.
 //
 // A browser asking for a page (GET, accepting text/html) gets an HTML page
 // for a 404, a 503, or a failure (500): the same Not found,
@@ -45,7 +47,8 @@ import { HttpMod } from "./http-mod.ts";
 import type { HttpRoute, HttpRouteArgs, HttpRouteHandler } from "./http-route.ts";
 import { iconRouteHandler } from "./icon-handler.ts";
 import type { Log } from "./log.ts";
-import { type ProjCache, ProjUnavailableError } from "./proj-cache.ts";
+import { ProjUnavailableError } from "./proj-cache.ts";
+import type { ProjService } from "./proj-service.ts";
 import { staticRouteHandler } from "./static-handler.ts";
 import type { User } from "./user.ts";
 
@@ -66,12 +69,16 @@ export class RootMod extends HttpMod {
       return user === undefined ? redirect(signinUrl(pathOf(req))) : htmlResponse(await indexHtml(astrad, user));
     };
 
-    // the home page: on to the project's pages, where the client shows the first app
+    // the home page: on to the first project's pages, where the
+    // client shows the first app
     const { projs } = astrad.cx;
-    const home = orUnavailable(async () => redirect(`/proj/${(await projs.proj()).meta.id}`));
+    const home = orUnavailable(async () => redirect(`/proj/${(await projs.first()).meta.id}`));
 
-    // `handler`, for the project in the URL only: any other is a 404
+    // `handler`, for a project Astra serves only: else a 404
     const inProj = projCheck(projs);
+
+    // the dx of the request's project, once inProj has found it
+    const dxOf = (args: HttpRouteArgs) => projs.dx(projId(args.proj));
 
     super([
       // public endpoints
@@ -112,9 +119,10 @@ export class RootMod extends HttpMod {
         }))),
 
       // data
-      { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async () => Response.json(await projs.proj())) },
-      { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(bySource((id) => astrad.cx.dx.values(id))) },
-      { method: "GET", path: "/data/proj/{proj}/trends", access: "read", handler: inProj(trends(astrad.cx.dx)) },
+      { method: "GET", path: "/data/projs",              access: "read", handler: projList(projs) },
+      { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async (req, args) => Response.json(await projs.get(projId(args.proj)))) },
+      { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(bySource((id, args) => dxOf(args).values(id))) },
+      { method: "GET", path: "/data/proj/{proj}/trends", access: "read", handler: inProj(trends(dxOf)) },
       { method: "GET", path: "/data/type-defs",          access: "read", handler: orUnavailable(async () => Response.json(await projs.types())) },
 
       // apps
@@ -166,7 +174,7 @@ const appMethods: readonly string[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
  * /app/{id}/proj/{proj}. Each belongs to the app, for
  * its access check, and its handler gets the request's AppServerContext.
  */
-function appRoutes(app: AppDef, projs: ProjCache, log: Log): HttpRoute[] {
+function appRoutes(app: AppDef, projs: ProjService, log: Log): HttpRoute[] {
   return app.server.routes().map((route) => {
     if (!route.path.startsWith("/")) {
       throw new Error(`app ${app.id}: route path must start with "/": ${route.path}`);
@@ -191,7 +199,7 @@ function appRoutes(app: AppDef, projs: ProjCache, log: Log): HttpRoute[] {
  * Return the context for a request to an app's route: the log,
  * and the project the request's {proj} names.
  */
-function appContext(projs: ProjCache, log: Log, args: HttpRouteArgs): AppServerContext {
+function appContext(projs: ProjService, log: Log, args: HttpRouteArgs): AppServerContext {
   const id = projId(args.proj);
   return {
     log,
@@ -206,32 +214,44 @@ function appContext(projs: ProjCache, log: Log, args: HttpRouteArgs): AppServerC
 }
 
 /**
+ * Return a handler answering with the projects that can be
+ * read, in order: the id, name, and city of each.
+ */
+function projList(projs: ProjService): HttpRouteHandler {
+  return async () => {
+    const list = await projs.list();
+    return Response.json(list.map((p) => ({ id: p.meta.id, name: p.meta.name, city: p.meta.city })));
+  };
+}
+
+/**
  * Return a handler answering with what `read` returns, as JSON, for the
  * source named by the request's `source_id` query param; 400 without one.
  */
-function bySource(read: (sourceId: string) => Promise<unknown>): HttpRouteHandler {
-  return async (req) => {
+function bySource(read: (sourceId: string, args: HttpRouteArgs) => Promise<unknown>): HttpRouteHandler {
+  return async (req, args) => {
     const id = new URL(req.url).searchParams.get("source_id");
     if (id === null || id === "") {
       return new Response("source_id required", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
     }
-    return Response.json(await read(id));
+    return Response.json(await read(id, args));
   };
 }
 
 /**
  * Return a handler answering the trend data a request's query
- * asks for (see trendsQuery), from `dx`: 400 if the query is
- * bad, or `dx` refuses it, saying why.
+ * asks for (see trendsQuery), from its project's dx, which
+ * `dxOf` returns: 400 if the query is bad, or the dx refuses
+ * it, saying why.
  */
-function trends(dx: Dx): HttpRouteHandler {
-  return async (req) => {
+function trends(dxOf: (args: HttpRouteArgs) => Dx): HttpRouteHandler {
+  return async (req, args) => {
     const query = trendsQuery(new URL(req.url).searchParams);
     if (typeof query === "string") {
       return badRequest(query);
     }
     try {
-      return Response.json(await dx.trends(query));
+      return Response.json(await dxOf(args).trends(query));
     } catch (err) {
       if (err instanceof DxRequestError) {
         return badRequest(err.message);
@@ -301,11 +321,12 @@ function badRequest(why: string): Response {
 }
 
 /**
- * Return a wrapper that runs a route's handler only for the dx's project:
- * the route's {proj} must be its id, else the answer is a 404;
- * while the project cannot be read, a 503 (see orUnavailable).
+ * Return a wrapper that runs a route's handler only for a
+ * project Astra serves: the route's {proj} must be its id,
+ * else the answer is a 404; while the project cannot be read,
+ * a 503 (see orUnavailable).
  */
-function projCheck(projs: ProjCache): (handler: HttpRouteHandler) => HttpRouteHandler {
+function projCheck(projs: ProjService): (handler: HttpRouteHandler) => HttpRouteHandler {
   return (handler) => orUnavailable(async (req, args) => {
     const proj = await projs.get(projId(args.proj));
     return proj === undefined ? notFound() : handler(req, args);

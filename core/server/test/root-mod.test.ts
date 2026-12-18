@@ -13,7 +13,7 @@ import { RootMod } from "../src/root-mod.ts";
 import type { CoreContext } from "../src/core-context.ts";
 import { type Dx, DxRequestError } from "../src/dx.ts";
 import type { Log } from "../src/log.ts";
-import { ProjCache } from "../src/proj-cache.ts";
+import { ProjService } from "../src/proj-service.ts";
 import type { User } from "../src/user.ts";
 import { user } from "./test-user.ts";
 import type { TrendQuery } from "@astra-obi/shared/model";
@@ -59,46 +59,23 @@ afterEach(async () => {
  * Return a RootMod serving app "demo", for project 7, with every request
  * from `u`. With `dxDown`, the dx fails every read, so the
  * project is unavailable; with `authDown`, finding the user
- * fails, so every page does.
+ * fails, so every page does. With `other`, it serves project 9
+ * too, after 7, whose dx is "up" or "down".
  */
-async function modAs(u: User, opts: { dxDown?: boolean; authDown?: boolean } = {}): Promise<RootMod> {
-  const meta = { id: 7, name: "Test", version: "1", city: "Richmond", tz: "America/New_York", currency: "USD" };
-  const dx = {
-    reads: 0,
-    projMeta: async () => {
-      dx.reads++;
-      if (opts.dxDown) {
-        throw new Error("dx down");
-      }
-      return meta;
-    },
-    zones: async () => [],
-    spaces: async () => [],
-    assets: async () => [],
-    sources: async () => [],
-    sourceMaps: async () => [],
-    values: async (id: string) => [{ id: `${id}.1`, val: 72.5, status: "ok" }],
-    trends: async (query: TrendQuery) => {
-      dx.trendQueries.push(query);
-      if (query.startDate === "2001-01-01") {
-        throw new DxRequestError("too long ago");
-      }
-      return new TrendFrame({
-        start: 0, end: 1, interval: "1hr", aggregate: "mean", ts: [0], pointIds: ["s.1.1"], vals: { "s.1.1": [72.5] },
-      });
-    },
-    trendQueries: [] as TrendQuery[],
-    typeDefs: async () => {
-      if (opts.dxDown) {
-        throw new Error("dx down");
-      }
-      return { zoneTypes: [], spaceTypes: [], spaceProps: [], assetTypes: [], assetProps: [] };
-    },
-  };
+async function modAs(
+  u: User,
+  opts: { dxDown?: boolean; authDown?: boolean; other?: "up" | "down" } = {},
+): Promise<RootMod> {
+  const dx = fakeDx({ id: 7, name: "Test" }, opts.dxDown ?? false, 72.5);
+  const dxs = [dx as unknown as Dx];
+  if (opts.other !== undefined) {
+    const other = fakeDx({ id: 9, name: "Other" }, opts.other === "down", 60);
+    dxs.push(other as unknown as Dx);
+  }
   mods.set(u, dx);
   const log = { warn: () => {} } as unknown as Log;
-  const projs = new ProjCache(dx as unknown as Dx, log, { retryGap: 0 });
-  const cx = { version: "0.0.0", log, dx, projs } as unknown as CoreContext;
+  const projs = new ProjService(dxs, log, { retryGap: 0 });
+  const cx = { version: "0.0.0", log, projs } as unknown as CoreContext;
   const app = await loadApp(appDir, "demo", log);
   const astrad = { cx, apps: [app] } as unknown as Astrad;
   const currentUser = async () => {
@@ -109,6 +86,47 @@ async function modAs(u: User, opts: { dxDown?: boolean; authDown?: boolean } = {
   };
   const auth = { currentUser, routes: () => [] } as unknown as Auth;
   return new RootMod(astrad, auth);
+}
+
+/**
+ * Return a fake dx of project `proj`, failing every read if
+ * `down`, whose points' values are all `val`.
+ */
+function fakeDx(proj: { id: number; name: string }, down: boolean, val: number) {
+  const meta = { ...proj, version: "1", city: "Richmond", tz: "America/New_York", currency: "USD" };
+  const dx = {
+    reads: 0,
+    projMeta: async () => {
+      dx.reads++;
+      if (down) {
+        throw new Error("dx down");
+      }
+      return meta;
+    },
+    zones: async () => [],
+    spaces: async () => [],
+    assets: async () => [],
+    sources: async () => [],
+    sourceMaps: async () => [],
+    values: async (id: string) => [{ id: `${id}.1`, val, status: "ok" }],
+    trends: async (query: TrendQuery) => {
+      dx.trendQueries.push(query);
+      if (query.startDate === "2001-01-01") {
+        throw new DxRequestError("too long ago");
+      }
+      return new TrendFrame({
+        start: 0, end: 1, interval: "1hr", aggregate: "mean", ts: [0], pointIds: ["s.1.1"], vals: { "s.1.1": [val] },
+      });
+    },
+    trendQueries: [] as TrendQuery[],
+    typeDefs: async () => {
+      if (down) {
+        throw new Error("dx down");
+      }
+      return { zoneTypes: [], spaceTypes: [], spaceProps: [], assetTypes: [], assetProps: [] };
+    },
+  };
+  return dx;
 }
 
 /** The fake dx of the last RootMod made for each user. */
@@ -176,13 +194,13 @@ describe("RootMod app client files", () => {
 });
 
 describe("RootMod project URLs", () => {
-  test("/ redirects to the dx's project", async () => {
+  test("/ redirects to the first project", async () => {
     const res = await get(await modAs(user()), "/");
     assert.equal(res.status, 302);
     assert.equal(res.headers.get("location"), "/proj/7");
   });
 
-  test("a project's pages and data answer for the dx's project", async () => {
+  test("a project's pages and data answer for a project served", async () => {
     const mod = await modAs(user());
     assert.equal((await get(mod, "/proj/7")).status, 200);
     assert.equal((await get(mod, "/proj/7/app/demo/zones/z.1")).status, 200);
@@ -211,6 +229,44 @@ describe("RootMod project URLs", () => {
     for (const path of ["/app/demo", "/data/proj"]) {
       assert.equal((await get(mod, path)).status, 404, path);
     }
+  });
+});
+
+describe("RootMod projects", () => {
+  test("lists each project served, in order", async () => {
+    const res = await get(await modAs(user(), { other: "up" }), "/data/projs");
+    assert.deepEqual(await res.json(), [
+      { id: 7, name: "Test", city: "Richmond" },
+      { id: 9, name: "Other", city: "Richmond" },
+    ]);
+  });
+
+  test("each project's pages and data come from its own dx", async () => {
+    const mod = await modAs(user(), { other: "up" });
+    assert.equal((await get(mod, "/proj/9/app/demo")).status, 200);
+    assert.equal(await (await get(mod, "/app/demo/proj/9/proj-name")).json(), "Other");
+    const values = await (await get(mod, "/data/proj/9/values?source_id=s.1")).json();
+    assert.deepEqual(values, [{ id: "s.1.1", val: 60, status: "ok" }]);
+    const trends = await (await get(mod, "/data/proj/9/trends?point_ids=s.1.1&start_date=2026-12-17")).json();
+    assert.deepEqual((trends as { vals: unknown }).vals, { "s.1.1": [60] });
+    assert.equal((await get(mod, "/proj/8")).status, 404);
+  });
+
+  test("one that cannot be read leaves the others served", async () => {
+    const mod = await modAs(user(), { other: "down" });
+    assert.equal((await get(mod, "/proj/7")).status, 200);
+    assert.deepEqual(await (await get(mod, "/data/projs")).json(), [{ id: 7, name: "Test", city: "Richmond" }]);
+    assert.equal((await get(mod, "/")).headers.get("location"), "/proj/7");
+  });
+
+  test("while one cannot be read, an unknown project may be it: 503, not 404", async () => {
+    const res = await get(await modAs(user(), { other: "down" }), "/data/proj/9", "application/json");
+    assert.equal(res.status, 503);
+  });
+
+  test("/ goes to the next project if the first cannot be read", async () => {
+    const res = await get(await modAs(user(), { dxDown: true, other: "up" }), "/");
+    assert.equal(res.headers.get("location"), "/proj/9");
   });
 });
 

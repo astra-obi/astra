@@ -8,10 +8,11 @@ URLs, but the browser draws the pages.
 
 | URL                                     | What                                                       |
 |-----------------------------------------|------------------------------------------------------------|
-| `GET /`                                 | redirects to the project's pages, `/proj/{proj}`           |
+| `GET /`                                 | redirects to the first project's pages, `/proj/{proj}`     |
 | `GET /proj/{proj}`                      | the index page; the client goes to the first app           |
 | `GET /proj/{proj}/app/{id}/...`         | an app's pages (the index page; the client shows the page) |
 | `GET /static/...`                       | static files: client, shared, brand, each ext's client     |
+| `GET /data/projs`                       | the projects served, in order: the id, name, city of each  |
 | `GET /data/proj/{proj}`                 | the project, as JSON, with its source maps, so its points  |
 | `GET /data/proj/{proj}/values`          | a source's current values: `?source_id=s.1`                |
 | `GET /data/proj/{proj}/trends`          | points' trend data: `?point_ids=...&start_date=...`        |
@@ -22,8 +23,9 @@ URLs, but the browser draws the pages.
 | `POST /action/proj/{proj}/ext/{id}/...` | an ext's action routes                                     |
 
 Every URL for a project's pages or data carries its id, `{proj}`, so the
-root stays Astra's own: today an instance serves one project, and a `{proj}`
-that is not its id is a 404. Exts never handle the id: `ExtClient`'s
+root stays Astra's own. An instance serves one project per API key (see
+overview.md), the first being the default, and a `{proj}` it does not serve
+is a 404; while some project cannot be read, a 503, since it may be that one. Exts never handle the id: `ExtClient`'s
 `appUrl`, `dataUrl`, and `actionUrl` build their URLs in the current
 project, the one in the page's URL.
 

@@ -21,7 +21,8 @@ const RETRY_GAP = 30 * 1000;
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * The project and its type defs, as last read from a dx.
+ * A project and its type defs, as last read from its dx; one
+ * for each project in the ProjService.
  *
  * Once 5 minutes old, the project is checked: only its metadata
  * is read, and only if its version has changed is the rest read
@@ -38,14 +39,15 @@ export class ProjCache {
     this.#dx = dx;
     const retryGap = opts.retryGap ?? RETRY_GAP;
     const now = opts.now ?? Date.now;
+    const of = opts.label === undefined ? "" : ` (${opts.label})`;
     this.#proj = new Cached({
-      what: "the project",
+      what: `the project${of}`,
       read: () => this.#readProj(),
       maxAge: opts.projMaxAge ?? PROJ_MAX_AGE,
       log, retryGap, now,
     });
     this.#types = new Cached({
-      what: "the type defs",
+      what: `the type defs${of}`,
       read: () => dx.typeDefs(),
       maxAge: opts.typesMaxAge ?? TYPES_MAX_AGE,
       log, retryGap, now,
@@ -74,13 +76,9 @@ export class ProjCache {
     return this.#proj.get();
   }
 
-  /**
-   * Return project `projId`, as `proj()` does; undefined if it
-   * is not the dx's.
-   */
-  async get(projId: number): Promise<Proj | undefined> {
-    const proj = await this.proj();
-    return proj.meta.id === projId ? proj : undefined;
+  /** The project, if it has been read; undefined until then. */
+  get cached(): Proj | undefined {
+    return this.#proj.value;
   }
 
   /**
@@ -130,6 +128,9 @@ export interface ProjCacheOptions {
 
   /** The time, in ms: Date.now. */
   now?: () => number;
+
+  /** Which dx it reads, in the log: "dx 2 of 3". */
+  label?: string;
 }
 
 //////////////////////////////////////////////////////////////////////////

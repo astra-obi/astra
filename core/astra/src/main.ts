@@ -17,11 +17,18 @@ import type { Env } from "@astra-obi/server/internal/env";
 import { Log } from "@astra-obi/server/log";
 import { loadSecrets } from "@astra-obi/server/internal/secrets";
 import type { CoreContext } from "@astra-obi/server/internal/core-context";
-import { ProjCache } from "@astra-obi/server/internal/proj-cache";
+import { ProjService } from "@astra-obi/server/internal/proj-service";
 import pkg from "../../../package.json" with { type: "json" };
 import { userCmd } from "./user-cmd.ts";
 
 const log = new Log("astra");
+
+/**
+ * Names of the secrets holding Novant API keys, one per
+ * project: `NOVANT_API_KEY`, and any `NOVANT_API_KEY_{NAME}`,
+ * where the name is only a label.
+ */
+const NOVANT_API_KEY = /^NOVANT_API_KEY(_[A-Z0-9_]+)?$/;
 
 const usage = `usage:
   astra start            run the server
@@ -64,11 +71,16 @@ async function start(env: Env): Promise<void> {
     const config  = await readConfig(join(env.homeDir, "astra.json"));
     const secrets = await loadSecrets(env.homeDir);
 
-    // create dx
-    const dx = new NovantDx({ secrets });
+    // one dx per project: one for each Novant API key, in .env order
+    const dxs = secrets.names()
+      .filter((name) => NOVANT_API_KEY.test(name))
+      .map((name) => new NovantDx(secrets.require(name)));
+    if (dxs.length === 0) {
+      throw new Error("no NOVANT_API_KEY: set it, or a NOVANT_API_KEY_{NAME} for each project, in .env");
+    }
 
     // start astrad
-    const cx: CoreContext = { version: pkg.version, env, config, log, secrets, dx, projs: new ProjCache(dx, log) };
+    const cx: CoreContext = { version: pkg.version, env, config, log, secrets, projs: new ProjService(dxs, log) };
     const astrad = new Astrad(cx);
     await astrad.start();
 

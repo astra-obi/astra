@@ -6,7 +6,6 @@
 //
 
 import { Dx, DxRequestError } from "@astra-obi/server/internal/dx";
-import type { Secrets } from "@astra-obi/server/internal/secrets";
 import type {
   Asset, PointVal, ProjMeta, Props, Source, SourceMap, Space, TrendQuery, Zone,
 } from "@astra-obi/shared/model";
@@ -17,16 +16,21 @@ import {
   type TypedefList,
 } from "@novant/sdk";
 
-export interface NovantDxOptions {
-  secrets: Secrets;
-}
+//////////////////////////////////////////////////////////////////////////
+// NovantDx
+//////////////////////////////////////////////////////////////////////////
 
+/**
+ * The dx of one Novant project, read with its API key. The key
+ * is held only by its private client, never anywhere else.
+ */
 export class NovantDx extends Dx {
   readonly #client: NovantClient;
 
-  constructor(opts: NovantDxOptions) {
+  /** Ctor, reading the project of Novant API key `apiKey`. */
+  constructor(apiKey: string) {
     super();
-    this.#client = new NovantClient({ apiKey: opts.secrets.require("NOVANT_API_KEY") });
+    this.#client = new NovantClient({ apiKey });
   }
 
   async projMeta(): Promise<ProjMeta> {
