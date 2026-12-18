@@ -14,5 +14,8 @@ doc-json/
 # var
 var/
 
+# local issue tracking: never commit
+issues/
+
 # os / editor
 .DS_Store
