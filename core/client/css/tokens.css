@@ -41,10 +41,11 @@
   --astra-space-8: 48px;
 
   /*
-   * Text sizes: xs for labels and meta, sm for dense lists, base
-   * for body text (on lines 20px high), lg for section heads, xl
-   * and 2xl for titles.
+   * Text sizes: 2xs for uppercase labels (astra-overline), xs for
+   * labels and meta, sm for dense lists, base for body text (on
+   * lines 20px high), lg for section heads, xl and 2xl for titles.
    */
+  --astra-text-2xs: 11px;
   --astra-text-xs: 12px;
   --astra-text-sm: 13px;
   --astra-text-base: 14px;
@@ -56,8 +57,8 @@
    * Corner radii: sm for rows and menu items, and small things
    * inside them; md for controls, tabs, cards, menus and popups.
    */
-  --astra-radius-sm: 4px;
-  --astra-radius-md: 8px;
+  --astra-radius-sm: 2px;
+  --astra-radius-md: 4px;
 
   /*
    * Heights: a row of a list, tree or menu, compact in the
@@ -68,11 +69,13 @@
   --astra-row-height-compact: 28px;
   --astra-control-height: 32px;
 
-  --astra-color-bg: light-dark(#ffffff, #0f1115);
+  --astra-color-bg: light-dark(#ffffff, #020617);
+  --astra-color-chrome: light-dark(#f8fafc, #0f172a);
+  --astra-color-surface: light-dark(#f1f5f9, #0f172a);
   --astra-color-fg: light-dark(#111318, #e6e8eb);
   --astra-color-fg-muted: light-dark(#5b616b, #9aa1ab);
-  --astra-color-border: light-dark(#e2e4e8, #2a2f37);
-  --astra-color-hover: light-dark(#f1f3f5, #1b1f26);
+  --astra-color-border: light-dark(#e2e8f0, #1e293b);
+  --astra-color-hover: light-dark(#f1f5f9, #1e293b);
   --astra-color-selected: light-dark(#ebe9fa, #24214b);
   --astra-color-accent: light-dark(#5b4bd6, #a59cf7);
   --astra-color-fault: light-dark(#b42318, #f97066);

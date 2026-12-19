@@ -19,7 +19,7 @@
    */
 
   :scope {
-    --hello-surface: light-dark(#f7f8fa, #161a21);
+    --hello-surface: var(--astra-color-surface);
     --hello-badge-bg: light-dark(#eef1f6, #222833);
     --hello-live: light-dark(#16a34a, #22c55e);
     --hello-fault: light-dark(#dc2626, #f87171);

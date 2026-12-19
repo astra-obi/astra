@@ -39,6 +39,7 @@ body {
   height: 56px;
   padding: 0 var(--astra-space-6);
   border-bottom: 1px solid var(--astra-color-border);
+  background: var(--astra-color-chrome);
 }
 
 /* the brand link fills the header's height, and a little each side, so the
@@ -110,12 +111,13 @@ body {
   padding: 0 var(--astra-space-3) 0 var(--astra-space-4);
   border: 1px solid var(--astra-color-border);
   border-radius: var(--astra-radius-md);
-  background: var(--astra-color-hover);
+  background: var(--astra-color-bg);
   color: inherit;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
+
 
 .shell-proj-button:disabled {
   padding-right: var(--astra-space-4);
@@ -277,20 +279,19 @@ body {
   width: var(--astra-control-height);
   height: var(--astra-control-height);
   padding: 0;
-  border: 1px solid var(--astra-color-border);
-  border-radius: 50%;
-  background: none;
-  color: inherit;
+  border: 0;
+  border-radius: var(--astra-radius-md);
+  background: var(--astra-color-selected);
+  color: var(--astra-color-accent);
+  font: inherit;
+  font-size: var(--astra-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
   cursor: pointer;
 }
 
-.shell-account-button .astra-icon {
-  width: 20px;
-  height: 20px;
-}
-
 .shell-account-button:hover {
-  background: var(--astra-color-hover);
+  outline: 1px solid var(--astra-color-accent);
 }
 
 .shell-menu {
@@ -323,8 +324,18 @@ body {
 
 .shell-menu-label {
   padding: var(--astra-space-2) var(--astra-space-2) var(--astra-space-3);
+}
+
+/* overline: Astra's label style, small, uppercase and spaced, for
+   what names a value or section: field names, menu headings.
+   Apps use the class too */
+.astra-overline,
+.shell-menu-label {
   color: var(--astra-color-fg-muted);
-  font-size: var(--astra-text-xs);
+  font-size: var(--astra-text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .shell-menu-divider {
@@ -460,6 +471,7 @@ body {
   width: 240px;
   padding: var(--astra-space-5);
   border-right: 1px solid var(--astra-color-border);
+  background: var(--astra-color-chrome);
   overflow-y: auto;
 }
 

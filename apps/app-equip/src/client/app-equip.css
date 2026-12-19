@@ -9,13 +9,6 @@
 
 @scope (.app-equip) {
 
-  /* the app's own colors, with Astra's tokens (tokens.css):
-     --equip- keeps them apart from --astra- */
-
-  :scope {
-    --equip-surface: light-dark(#f4f5f7, #181c23);
-  }
-
   /* tree (tree-view.ts) */
 
   .tree,
@@ -166,16 +159,40 @@
     margin-bottom: var(--astra-space-6);
     padding: var(--astra-space-5) var(--astra-space-6);
     border-radius: var(--astra-radius-md);
-    background: var(--equip-surface);
+    background: var(--astra-color-surface);
   }
 
+  /* its type's icon, in an accent-tinted tile */
+  .nameplate-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-selected);
+    color: var(--astra-color-accent);
+  }
+
+  .nameplate-icon .astra-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* the title grows, so the fields sit at the right */
   .nameplate-title {
+    flex: 1;
     min-width: 0;
+  }
+
+  .nameplate-type {
+    margin: 0 0 var(--astra-space-1);
   }
 
   .nameplate h1 {
     margin: 0;
     font-size: var(--astra-text-2xl);
+    line-height: 1.2;
   }
 
   .nameplate-sub {
@@ -206,13 +223,8 @@
     margin: 0;
   }
 
-  .nameplate-fields dt {
-    font-size: var(--astra-text-xs);
-    color: var(--astra-color-fg-muted);
-  }
-
   .nameplate-fields dd {
-    margin: var(--astra-space-1) 0 0;
+    margin: var(--astra-space-2) 0 0;
     font-size: var(--astra-text-base);
     font-variant-numeric: tabular-nums;
   }
@@ -225,10 +237,13 @@
     box-sizing: border-box;
     padding: var(--astra-space-5) var(--astra-space-6);
     border-radius: var(--astra-radius-md);
-    background: var(--equip-surface);
+    background: var(--astra-color-surface);
   }
 
-  .asset-schematic-note,
+  .asset-schematic-note {
+    margin: 0;
+  }
+
   .live-values-none {
     margin: 0;
     color: var(--astra-color-fg-muted);

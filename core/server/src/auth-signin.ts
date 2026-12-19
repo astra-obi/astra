@@ -59,10 +59,10 @@ const css = `
   }
   :root {
     color-scheme: light dark;
-    --bg: light-dark(#ffffff, #0f1115);
+    --bg: light-dark(#ffffff, #020617);
     --fg: light-dark(#111318, #e6e8eb);
     --muted: light-dark(#5b616b, #9aa1ab);
-    --border: light-dark(#e2e4e8, #2a2f37);
+    --border: light-dark(#e2e8f0, #1e293b);
     --focus: light-dark(#ebe9fa, #24214b);
     --error: light-dark(#b42318, #f97066);
   }

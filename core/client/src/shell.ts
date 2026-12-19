@@ -273,8 +273,7 @@ const schemes: { value: ColorScheme; label: string; title: string }[] = [
 function accountMenu(user: UserInfo): HTMLElement {
   const button = html`
     <button type="button" class="shell-account-button" popovertarget="shell-account-menu"
-            aria-label="Account: ${user.name}" title="${user.name}"></button>`;
-  button.append(icon("user"));
+            aria-label="Account: ${user.name}" title="${user.name}">${initials(user)}</button>`;
 
   // Appearance: one click each; the menu stays open so the change shows at once
   const choices = schemes.map((s) => {
@@ -313,4 +312,11 @@ function accountMenu(user: UserInfo): HTMLElement {
   placeUnder(menu, button, "right");
 
   return html`<div class="shell-account">${button}${menu}</div>`;
+}
+
+/** Return `user`'s initials: "AF" for "Andy Frank", "A" for "andy". */
+function initials(user: UserInfo): string {
+  const words = (user.name || user.username).trim().split(/\s+/);
+  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : words[0].slice(0, 1);
+  return letters.toUpperCase();
 }

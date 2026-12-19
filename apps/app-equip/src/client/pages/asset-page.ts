@@ -5,7 +5,9 @@ import type { Asset, Point } from "@astra-obi/shared/model";
 import { Chart, type RangePreset } from "@astra-obi/client/chart";
 import { Page } from "@astra-obi/client/page";
 import { html } from "@astra-obi/client/dom";
+import { icon } from "@astra-obi/client/icon";
 import { breadcrumb } from "../breadcrumb.ts";
+import { equipIcon } from "../equip-icon.ts";
 import { systemPath } from "../equip-tree.ts";
 import { liveValues } from "../live-values.ts";
 import { isPickerRange, rangePicker } from "../range-picker.ts";
@@ -16,8 +18,9 @@ import { isPickerRange, rangePicker } from "../range-picker.ts";
 
 /**
  * The page of one piece of equipment: a breadcrumb of its system,
- * then its nameplate: its name, what and where it is, what feeds
- * it, and its make, model, and serial number; then a space for
+ * then its nameplate: its type's icon, its type above its name,
+ * where it is and what feeds it, and its make, model, and serial
+ * number; then a space for
  * its schematic, with its live values for now; then charts of
  * its points' trends, over a range picked for them all.
  */
@@ -41,7 +44,9 @@ export default class AssetPage extends Page {
       <div>
         ${this.#breadcrumb(asset)}
         <header class="nameplate">
+          <div class="nameplate-icon">${icon(equipIcon(asset.type))}</div>
           <div class="nameplate-title">
+            <p class="nameplate-type astra-overline">${this.#typeName(asset)}</p>
             <h1>${asset.name}</h1>
             ${this.#subtitle(asset)}
           </div>
@@ -62,20 +67,26 @@ export default class AssetPage extends Page {
     ]);
   }
 
+  /** Return the name of its type: "Variable Air Volume Unit". */
+  #typeName(asset: Asset): string {
+    return this.cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type;
+  }
+
   /**
-   * Return what and where it is, and what feeds it: "Variable Air
-   * Volume Unit · in Room 101 · Fed by AHU-1, Boiler-1".
+   * Return where it is and what feeds it: "in Room 101 · Fed by
+   * AHU-1, Boiler-1"; null if neither is known.
    */
-  #subtitle(asset: Asset): HTMLElement {
+  #subtitle(asset: Asset): HTMLElement | null {
     const cx = this.cx;
     const proj = cx.proj();
-    const type = cx.typeDefs().assetTypes.find((t) => t.id === asset.type);
     const space = asset.parentSpaceId === undefined ? undefined : proj.space(asset.parentSpaceId);
     const feeds = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
     const links = feeds.flatMap((a, i) => [i > 0 && ", ", html`<a href="${cx.pageUrl(a.id)}">${a.name}</a>`]);
+    if (space === undefined && feeds.length === 0) {
+      return null;
+    }
     return html`
       <p class="nameplate-sub">
-        <span>${type?.name ?? asset.type}</span>
         ${space && html`<span>in ${space.name}</span>`}
         ${feeds.length > 0 && html`<span>Fed by ${links}</span>`}
       </p>`;
@@ -89,7 +100,7 @@ export default class AssetPage extends Page {
     const defs = this.cx.typeDefs().assetProps;
     const rows = FIELDS.filter((id) => (asset.props[id] ?? "") !== "").map((id) => html`
       <div>
-        <dt>${defs.find((d) => d.id === id)?.name ?? id}</dt>
+        <dt class="astra-overline">${defs.find((d) => d.id === id)?.name ?? id}</dt>
         <dd>${asset.props[id]}</dd>
       </div>`);
     return rows.length === 0 ? null : html`<dl class="nameplate-fields">${rows}</dl>`;
@@ -103,7 +114,7 @@ export default class AssetPage extends Page {
   #schematic(asset: Asset): HTMLElement {
     return html`
       <section class="asset-schematic">
-        <p class="asset-schematic-note">Schematics coming soon</p>
+        <p class="asset-schematic-note astra-overline">Schematics coming soon</p>
         ${liveValues(this.cx, asset)}
       </section>`;
   }
