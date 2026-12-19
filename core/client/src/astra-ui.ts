@@ -21,7 +21,7 @@ export const AstraUi = {
     const session = Session.read();
 
     // init shell; the proj name fills in once it loads in the background
-    const shell = new Shell(root, session.user);
+    const shell = new Shell(root, session.user, session.liveStatus);
     session.proj().then(
       (proj) => shell.setProjName(proj.meta.name),
       (err) => console.error("astra: could not load the project", err),

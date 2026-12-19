@@ -75,6 +75,8 @@
   --astra-color-hover: light-dark(#f1f3f5, #1b1f26);
   --astra-color-selected: light-dark(#ebe9fa, #24214b);
   --astra-color-accent: light-dark(#5b4bd6, #a59cf7);
+  --astra-color-fault: light-dark(#b42318, #f97066);
+  --astra-color-warn: light-dark(#b54708, #fdb022);
   --astra-shadow: 0 8px 24px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 50%));
 
   /*

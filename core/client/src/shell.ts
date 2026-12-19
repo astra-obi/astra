@@ -8,13 +8,16 @@
 //            account menu
 //   sidebar  the current app's sidebar, left of the content; hidden if none
 //   content  the current view
+//   live     the live values indicator, in the bottom-right corner while
+//            the page reads live values
 //
 
 import { signout } from "./auth.ts";
 import type { UserInfo } from "./user-info.ts";
 import { type ColorScheme, getColorScheme, setColorScheme } from "./color-scheme.ts";
-import { html, placeUnder } from "./dom.ts";
+import { html, placeAbove, placeUnder } from "./dom.ts";
 import { icon } from "./icon.ts";
+import { LIVE_INTERVAL, type LiveStatus } from "./live-status.ts";
 import { pageUrl, projHomeUrl } from "./urls.ts";
 
 /** The app shell, mounted into a root element. Views render into `content`. */
@@ -57,8 +60,12 @@ export class Shell {
   /** App tabs element. */
   readonly #tabs: HTMLElement;
 
-  /** Build the shell for `user`, and mount it into `root`, replacing what it holds. */
-  constructor(root: HTMLElement, user: UserInfo) {
+  /**
+   * Build the shell for `user`, showing the state of the live
+   * values in `liveStatus`, and mount it into `root`, replacing
+   * what it holds.
+   */
+  constructor(root: HTMLElement, user: UserInfo, liveStatus: LiveStatus) {
     // init the project menu; hidden until the name loads, and
     // a plain label until there are other projects to move to
     this.#projName = html`<span class="shell-proj-name"></span>`;
@@ -99,7 +106,7 @@ export class Shell {
 
     // mount
     root.classList.add("shell");
-    root.replaceChildren(this.header, this.sidebar, this.content);
+    root.replaceChildren(this.header, this.sidebar, this.content, liveIndicator(liveStatus));
   }
 
   /** Show `elem` in the sidebar, or hide the sidebar if null. */
@@ -191,6 +198,66 @@ export interface ProjChoice {
   /** City it is in, if known: "Richmond, VA". */
   city?: string;
 }
+
+//////////////////////////////////////////////////////////////////////////
+// Live indicator
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * The live values indicator: a quiet badge in the bottom-right
+ * corner, shown while the page reads live values, saying when
+ * they were last read; in the warn color, saying so, while reads
+ * fail. It opens a popup with the details.
+ */
+function liveIndicator(status: LiveStatus): HTMLElement {
+  const label = html`<span></span>`;
+  const button = html`
+    <button type="button" class="shell-live" popovertarget="shell-live-details" hidden>
+      <span class="shell-live-dot"></span>${label}
+    </button>`;
+  const details = html`<dl></dl>`;
+  const popup = html`
+    <div id="shell-live-details" popover class="shell-menu shell-live-details">
+      <div class="shell-menu-label">Live values</div>
+      ${details}
+    </div>`;
+  placeAbove(popup, button, "right");
+
+  const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+  const timeSecs = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
+  const render = () => {
+    button.hidden = !status.active;
+    if (!status.active) {
+      popup.hidePopover?.();
+      return;
+    }
+    const last = status.lastRead;
+    const stale = status.failing > 0;
+    const text = stale
+      ? (last === undefined ? "Not updating · retrying" : `Not updating · last read ${time.format(last)}`)
+      : (last === undefined ? "Reading values..." : `Updated ${time.format(last)}`);
+    label.textContent = text;
+    button.classList.toggle("is-stale", stale);
+    button.setAttribute("aria-label", `Live values: ${text}`);
+
+    const row = (k: string, v: string) => [html`<dt>${k}</dt>`, html`<dd>${v}</dd>`];
+    const sources = status.failing > 0 ? `${status.failing} of ${status.count} not updating` : String(status.count);
+    details.replaceChildren(
+      ...row("Status", stale ? "Not updating" : last === undefined ? "Reading" : "Live"),
+      ...row("Last read", last === undefined ? "Not yet" : timeSecs.format(last)),
+      ...row("Refreshes", `Every ${LIVE_INTERVAL / 1000} s`),
+      ...row("Sources", sources),
+      ...(stale ? row("Error", status.error ?? "Unknown") : []),
+    );
+  };
+  status.onChange(render);
+  render();
+  return html`<div class="shell-live-corner">${button}${popup}</div>`;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Account menu
+//////////////////////////////////////////////////////////////////////////
 
 /** The Appearance choices, in menu order. */
 const schemes: { value: ColorScheme; label: string; title: string }[] = [

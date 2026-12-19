@@ -382,6 +382,77 @@ body {
   background: var(--astra-color-selected);
 }
 
+/* live values indicator (shell.ts): fixed in the bottom-right
+   corner, over the content, while the page reads live values;
+   quiet while they update, the warn color while they do not.
+   Its wrapper takes no place in the shell's grid */
+
+.shell-live-corner {
+  display: contents;
+}
+
+.shell-live {
+  position: fixed;
+  right: var(--astra-space-5);
+  bottom: var(--astra-space-4);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--astra-space-3);
+  box-sizing: border-box;
+  height: var(--astra-row-height-compact);
+  padding: 0 var(--astra-space-4);
+  border: 1px solid var(--astra-color-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--astra-color-bg) 82%, transparent);
+  backdrop-filter: blur(6px);
+  color: var(--astra-color-fg-muted);
+  font: inherit;
+  font-size: var(--astra-text-xs);
+  cursor: pointer;
+}
+
+.shell-live[hidden] {
+  display: none;
+}
+
+.shell-live:hover {
+  color: var(--astra-color-fg);
+}
+
+.shell-live:focus-visible {
+  outline: 2px solid var(--astra-color-accent);
+  outline-offset: 2px;
+}
+
+.shell-live.is-stale {
+  color: var(--astra-color-warn);
+}
+
+.shell-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.shell-live-details dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--astra-space-2) var(--astra-space-5);
+  margin: 0;
+  padding: 0 var(--astra-space-2) var(--astra-space-2);
+  font-size: var(--astra-text-sm);
+}
+
+.shell-live-details dt {
+  color: var(--astra-color-fg-muted);
+}
+
+.shell-live-details dd {
+  margin: 0;
+}
+
 /* sidebar */
 
 .shell-sidebar {

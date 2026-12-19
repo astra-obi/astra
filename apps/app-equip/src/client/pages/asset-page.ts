@@ -7,6 +7,7 @@ import { Page } from "@astra-obi/client/page";
 import { html } from "@astra-obi/client/dom";
 import { breadcrumb } from "../breadcrumb.ts";
 import { systemPath } from "../equip-tree.ts";
+import { liveValues } from "../live-values.ts";
 import { isPickerRange, rangePicker } from "../range-picker.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -17,8 +18,8 @@ import { isPickerRange, rangePicker } from "../range-picker.ts";
  * The page of one piece of equipment: a breadcrumb of its system,
  * then its nameplate: its name, what and where it is, what feeds
  * it, and its make, model, and serial number; then a space for
- * its schematic; then charts of its points' trends, over a range
- * picked for them all.
+ * its schematic, with its live values for now; then charts of
+ * its points' trends, over a range picked for them all.
  */
 export default class AssetPage extends Page {
 
@@ -46,7 +47,7 @@ export default class AssetPage extends Page {
           </div>
           ${this.#fields(asset)}
         </header>
-        ${this.#schematic()}
+        ${this.#schematic(asset)}
         ${this.#trends(asset)}
       </div>`;
   }
@@ -95,13 +96,15 @@ export default class AssetPage extends Page {
   }
 
   /**
-   * Return the space where the asset's schematic will go: a
-   * placeholder until schematics are built.
+   * Return the space where the asset's schematic will go: until
+   * schematics are built, a flat list of its live values, which
+   * the schematic will show.
    */
-  #schematic(): HTMLElement {
+  #schematic(asset: Asset): HTMLElement {
     return html`
       <section class="asset-schematic">
-        <p>Schematics coming soon</p>
+        <p class="asset-schematic-note">Schematics coming soon</p>
+        ${liveValues(this.cx, asset)}
       </section>`;
   }
 

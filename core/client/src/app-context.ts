@@ -7,15 +7,13 @@ import { TrendFrame } from "@astra-obi/shared/trend-frame";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import type { AppInfo } from "./app-info.ts";
 import { fetchJson } from "./fetch-json.ts";
+import { LIVE_INTERVAL, type LiveFeed } from "./live-status.ts";
 import type { SeriesSource } from "./series.ts";
 import type { Session } from "./session.ts";
 import { TrendCache } from "./trend-cache.ts";
 import { type TrendOpts, trendSource } from "./trend-source.ts";
 import { pageUrl, projDataUrl, serverUrl } from "./urls.ts";
 import type { UserInfo } from "./user-info.ts";
-
-/** How often watched values are read again, in ms. */
-const VALUES_INTERVAL = 10_000;
 
 /** Trend frames cached for every page in this session. */
 const trendCache = new TrendCache(fetchFrame);
@@ -130,20 +128,22 @@ export class AppContext {
     let watch = this.#watches.get(sourceId);
     if (watch === undefined) {
       const url = `${projDataUrl("values")}?source_id=${encodeURIComponent(sourceId)}`;
-      const w: Watch = { fns: [], onFails: [], timer: undefined };
+      const w: Watch = { fns: [], onFails: [], timer: undefined, feed: this.#session.liveStatus.feed() };
       const read = async () => {
         try {
           const vals = await fetchJson<PointVal[]>(url);
           if (!this.#ended) {
+            w.feed.ok();
             for (const f of w.fns) call(f, vals);
           }
         } catch (err) {
           if (!this.#ended) {
+            w.feed.fail(err);
             for (const f of w.onFails) call(f, err);
           }
         }
       };
-      w.timer = setInterval(() => void read(), VALUES_INTERVAL);
+      w.timer = setInterval(() => void read(), LIVE_INTERVAL);
       this.#watches.set(sourceId, w);
       watch = w;
       queueMicrotask(() => void read());
@@ -179,6 +179,7 @@ export class AppContext {
     this.#abort.abort();
     for (const w of this.#watches.values()) {
       clearInterval(w.timer);
+      w.feed.end();
     }
     this.#watches.clear();
   }
@@ -195,11 +196,15 @@ export class AppContext {
 // Support
 //////////////////////////////////////////////////////////////////////////
 
-/** The watchers of one source's values, and the timer reading them. */
+/**
+ * The watchers of one source's values, the timer reading them,
+ * and the feed reporting each read to the live status.
+ */
 interface Watch {
   fns: ((vals: readonly PointVal[]) => void)[];
   onFails: ((err: unknown) => void)[];
   timer: ReturnType<typeof setInterval> | undefined;
+  feed: LiveFeed;
 }
 
 /** Call `f` with `arg`, logging a failure, so one watcher cannot stop the rest. */

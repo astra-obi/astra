@@ -217,20 +217,81 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* schematic: a placeholder, its height fixed for now */
+  /* schematic: a placeholder, at least as tall as a schematic
+     will be, holding the live values for now */
 
   .asset-schematic {
-    display: grid;
-    place-items: center;
-    height: 300px;
+    min-height: 300px;
+    box-sizing: border-box;
+    padding: var(--astra-space-5) var(--astra-space-6);
     border-radius: var(--astra-radius-md);
     background: var(--equip-surface);
   }
 
-  .asset-schematic p {
+  .asset-schematic-note,
+  .live-values-none {
     margin: 0;
     color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-xs);
+  }
+
+  /* live values (live-values.ts): name and value pairs, in as
+     many columns as fit */
+
+  .live-values {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    column-gap: var(--astra-space-7);
+    margin: var(--astra-space-3) 0 0;
     font-size: var(--astra-text-sm);
+  }
+
+  .live-values > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--astra-space-4);
+    height: var(--astra-row-height-compact);
+    border-bottom: 1px solid var(--astra-color-border);
+  }
+
+  .live-values dt {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--astra-color-fg-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* the padding and negative margin give a changed value's
+     flash some room, without moving the value */
+  .live-values dd {
+    flex: none;
+    margin: 0 calc(-1 * var(--astra-space-2)) 0 0;
+    padding: 0 var(--astra-space-2);
+    border-radius: var(--astra-radius-sm);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .live-values dd.is-changed {
+    animation: equip-changed 1.5s ease-out;
+  }
+
+  .live-values .unit {
+    margin-left: var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+    font-weight: 400;
+  }
+
+  .live-values dd.is-fault {
+    color: var(--astra-color-fault);
+    font-weight: 600;
+  }
+
+  /* its source could not be read: the old value, dimmed */
+  .live-values dd.is-stale {
+    opacity: 0.5;
   }
 
   /* trends */
@@ -307,5 +368,12 @@
   .sidebar-empty {
     color: var(--astra-color-fg-muted);
     font-size: var(--astra-text-base);
+  }
+}
+
+/* outside @scope, as keyframes are global: prefixed equip- for that */
+@keyframes equip-changed {
+  from {
+    background: var(--astra-color-selected);
   }
 }

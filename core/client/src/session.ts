@@ -13,6 +13,7 @@ import { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import type { AppInfo } from "./app-info.ts";
 import { fetchJson } from "./fetch-json.ts";
+import { LiveStatus } from "./live-status.ts";
 import { projDataUrl } from "./urls.ts";
 import type { UserInfo } from "./user-info.ts";
 
@@ -27,6 +28,9 @@ export class Session {
 
   /** The apps the user can read, in astra.json order. */
   readonly apps: readonly AppInfo[];
+
+  /** State of the live values being read, for the shell. */
+  readonly liveStatus = new LiveStatus();
 
   /** Ctor, from what the server wrote into the page. */
   constructor(boot: { version: string; user: UserInfo; apps: readonly AppInfo[] }) {

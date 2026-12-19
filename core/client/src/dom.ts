@@ -159,17 +159,37 @@ function nodes(v: Value): Node[] {
 }
 
 //////////////////////////////////////////////////////////////////////////
-// placeUnder
+// Popover placement
 //////////////////////////////////////////////////////////////////////////
 
 /** @nodoc Place a popover under its button each time it opens, aligned to the button's left or right edge. */
 export function placeUnder(popover: HTMLElement, button: HTMLElement, align: "left" | "right"): void {
+  place(popover, button, align, (b) => {
+    popover.style.top = `${b.bottom + 6}px`;
+    popover.style.bottom = "auto";
+  });
+}
+
+/** @nodoc Place a popover above its button each time it opens, aligned to the button's left or right edge. */
+export function placeAbove(popover: HTMLElement, button: HTMLElement, align: "left" | "right"): void {
+  place(popover, button, align, (b) => {
+    popover.style.top = "auto";
+    popover.style.bottom = `${window.innerHeight - b.top + 6}px`;
+  });
+}
+
+/**
+ * Place `popover` by `button` each time it opens: `vertical`
+ * sets its top or bottom, from the button's box; it is aligned
+ * to the button's left or right edge.
+ */
+function place(popover: HTMLElement, button: HTMLElement, align: "left" | "right", vertical: (b: DOMRect) => void): void {
   popover.addEventListener("toggle", (e) => {
     if ((e as ToggleEvent).newState !== "open") {
       return;
     }
     const b = button.getBoundingClientRect();
-    popover.style.top = `${b.bottom + 6}px`;
+    vertical(b);
     if (align === "right") {
       popover.style.left = "auto";
       popover.style.right = `${Math.max(8, window.innerWidth - b.right)}px`;
