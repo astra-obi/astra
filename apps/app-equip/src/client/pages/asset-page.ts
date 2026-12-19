@@ -16,8 +16,9 @@ import { isPickerRange, rangePicker } from "../range-picker.ts";
 /**
  * The page of one piece of equipment: a breadcrumb of its system,
  * then its nameplate: its name, what and where it is, what feeds
- * it, and its make, model, and serial number; then charts of
- * its points' trends, over a range picked for them all.
+ * it, and its make, model, and serial number; then a space for
+ * its schematic; then charts of its points' trends, over a range
+ * picked for them all.
  */
 export default class AssetPage extends Page {
 
@@ -45,6 +46,7 @@ export default class AssetPage extends Page {
           </div>
           ${this.#fields(asset)}
         </header>
+        ${this.#schematic()}
         ${this.#trends(asset)}
       </div>`;
   }
@@ -90,6 +92,17 @@ export default class AssetPage extends Page {
         <dd>${asset.props[id]}</dd>
       </div>`);
     return rows.length === 0 ? null : html`<dl class="nameplate-fields">${rows}</dl>`;
+  }
+
+  /**
+   * Return the space where the asset's schematic will go: a
+   * placeholder until schematics are built.
+   */
+  #schematic(): HTMLElement {
+    return html`
+      <section class="asset-schematic">
+        <p>Schematics coming soon</p>
+      </section>`;
   }
 
   /**
