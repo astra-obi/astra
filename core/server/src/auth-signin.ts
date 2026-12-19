@@ -63,7 +63,7 @@ const css = `
     --fg: light-dark(#111318, #e6e8eb);
     --muted: light-dark(#5b616b, #9aa1ab);
     --border: light-dark(#e2e4e8, #2a2f37);
-    --focus: light-dark(#e6ecfb, #23304a);
+    --focus: light-dark(#ebe9fa, #24214b);
     --error: light-dark(#b42318, #f97066);
   }
   body { margin: 0; background: var(--bg); color: var(--fg); font-family: "Inter", system-ui, sans-serif;

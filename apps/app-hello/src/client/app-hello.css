@@ -19,7 +19,6 @@
    */
 
   :scope {
-    --hello-link: light-dark(#2558d9, #7fa6ff);
     --hello-surface: light-dark(#f7f8fa, #161a21);
     --hello-badge-bg: light-dark(#eef1f6, #222833);
     --hello-live: light-dark(#16a34a, #22c55e);
@@ -49,7 +48,7 @@
 
   a,
   a:visited {
-    color: var(--hello-link);
+    color: var(--astra-color-accent);
     text-decoration: none;
   }
 

@@ -85,8 +85,8 @@ export class Shell {
     this.header = html`
       <header class="shell-header">
         <a class="shell-brand" href="/">
-          <img class="shell-logo-light" src="/static/brand/astra-logo-light.png" alt="Astra">
-          <img class="shell-logo-dark" src="/static/brand/astra-logo-dark.png" alt="Astra">
+          <img class="shell-logo-light" src="/static/brand/astra-logo-shell-light.svg" alt="Astra">
+          <img class="shell-logo-dark" src="/static/brand/astra-logo-shell-dark.svg" alt="Astra">
         </a>
         ${this.#proj}
         ${this.#tabs}
