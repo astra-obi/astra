@@ -4,7 +4,7 @@
 //
 // The sign-in page, GET /auth/signin: the one page someone not signed in can
 // see. Self-contained on purpose: its styles and script are written here, in
-// the page, and it loads nothing of the app's code; only the logo and icon.
+// the page, and it loads nothing of the app's code; only the logo, icon and font.
 // It posts a plain form, so it works without its script, which only keeps the
 // button from being pressed twice. Its colors follow the system's light or
 // dark setting.
@@ -53,6 +53,10 @@ export function signinPage(opts: { next: string; username?: string; error?: stri
 
 /** The page's styles: its own, not the app's. */
 const css = `
+  @font-face {
+    font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+    src: url("/static/fonts/inter-4-1.woff2") format("woff2");
+  }
   :root {
     color-scheme: light dark;
     --bg: light-dark(#ffffff, #0f1115);
@@ -62,7 +66,8 @@ const css = `
     --focus: light-dark(#e6ecfb, #23304a);
     --error: light-dark(#b42318, #f97066);
   }
-  body { margin: 0; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font-family: "Inter", system-ui, sans-serif;
+    font-feature-settings: "cv05" 1, "cv08" 1; }
   main { display: grid; place-items: center; min-height: 100vh; padding: 24px; box-sizing: border-box; }
   form {
     display: flex; flex-direction: column; width: 100%; max-width: 320px; padding: 32px;

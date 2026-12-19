@@ -5,7 +5,10 @@ body {
   margin: 0;
   background: var(--astra-color-bg);
   color: var(--astra-color-fg);
-  font-family: system-ui, sans-serif;
+  font-family: var(--astra-font);
+  /* Inter's l with a tail and I with serifs, so "AI-1" and "l1"
+     read clearly */
+  font-feature-settings: "cv05" 1, "cv08" 1;
 }
 
 /* the sidebar's column is as wide as the sidebar, so none when it is

@@ -56,6 +56,7 @@ import type { User } from "./user.ts";
 const clientJsDir    = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/internal/astra-ui")));
 const clientCssDir   = join(clientJsDir, "..", "css");
 const clientBrandDir = join(clientJsDir, "..", "brand");
+const clientFontsDir = join(clientJsDir, "..", "fonts");
 const clientIconsDir = join(clientJsDir, "..", "icons");
 const sharedDir      = dirname(fileURLToPath(import.meta.resolve("@astra-obi/shared/proj")));
 
@@ -83,6 +84,7 @@ export class RootMod extends HttpMod {
     super([
       // public endpoints
       { method: "GET", path: "/static/brand/*", access: "public", handler: staticRouteHandler(clientBrandDir) },
+      { method: "GET", path: "/static/fonts/*", access: "public", handler: staticRouteHandler(clientFontsDir) },
       ...auth.routes(),
 
       //
@@ -482,6 +484,7 @@ function page(title: string, css: string[], head: string, body = "", v: Versione
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title}</title>
   <link rel="icon" type="image/png" href="/static/brand/astra-icon.png">
+  <link rel="preload" href="/static/fonts/inter-4-1.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     // apply the saved color scheme before the first paint, so it never flashes
     try {
