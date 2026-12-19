@@ -26,7 +26,7 @@
   }
 
   .tree {
-    font-size: 14px;
+    font-size: var(--astra-text-base);
   }
 
   /* the focus ring is on the row, not the li, which holds its
@@ -40,11 +40,11 @@
   .tree-row {
     display: flex;
     align-items: center;
-    gap: 2px;
-    height: 28px;
-    padding-left: calc((var(--tree-level) - 1) * 16px);
-    padding-right: 8px;
-    border-radius: 6px;
+    gap: var(--astra-space-1);
+    height: var(--astra-row-height-compact);
+    padding-left: calc((var(--tree-level) - 1) * var(--astra-space-5));
+    padding-right: var(--astra-space-3);
+    border-radius: var(--astra-radius-sm);
     cursor: pointer;
     user-select: none;
   }
@@ -69,7 +69,7 @@
     justify-content: center;
     width: 20px;
     height: 20px;
-    border-radius: 4px;
+    border-radius: var(--astra-radius-sm);
     color: var(--astra-color-fg-muted);
   }
 
@@ -88,7 +88,7 @@
   /* a link looks like the rest of the row; the row shows hover */
   /* the item's icon, muted beside its label */
   .tree-row > .astra-icon {
-    margin-right: 6px;
+    margin-right: var(--astra-space-2);
     color: var(--astra-color-fg-muted);
   }
 
@@ -112,16 +112,16 @@
 
   .tree-count {
     flex: none;
-    margin-left: 8px;
+    margin-left: var(--astra-space-3);
     color: var(--astra-color-fg-muted);
-    font-size: 12px;
+    font-size: var(--astra-text-xs);
     font-variant-numeric: tabular-nums;
   }
 
   /* breadcrumb (breadcrumb.ts): Equipment › AHU-1 › VAV-2 */
 
   .breadcrumb {
-    margin-bottom: 16px;
+    margin-bottom: var(--astra-space-5);
   }
 
   .breadcrumb ol {
@@ -130,13 +130,13 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 13px;
+    font-size: var(--astra-text-sm);
     color: var(--astra-color-fg-muted);
   }
 
   .breadcrumb li + li::before {
     content: "›";
-    padding: 0 8px;
+    padding: 0 var(--astra-space-3);
   }
 
   .breadcrumb a {
@@ -162,10 +162,10 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 16px 32px;
-    margin-bottom: 24px;
-    padding: 16px 20px;
-    border-radius: 10px;
+    gap: var(--astra-space-5) var(--astra-space-7);
+    margin-bottom: var(--astra-space-6);
+    padding: var(--astra-space-5) var(--astra-space-6);
+    border-radius: var(--astra-radius-md);
     background: var(--equip-surface);
   }
 
@@ -175,18 +175,18 @@
 
   .nameplate h1 {
     margin: 0;
-    font-size: 24px;
+    font-size: var(--astra-text-2xl);
   }
 
   .nameplate-sub {
-    margin: 4px 0 0;
-    font-size: 14px;
+    margin: var(--astra-space-2) 0 0;
+    font-size: var(--astra-text-base);
     color: var(--astra-color-fg-muted);
   }
 
   .nameplate-sub span + span::before {
     content: "·";
-    padding: 0 8px;
+    padding: 0 var(--astra-space-3);
   }
 
   .nameplate-sub a {
@@ -202,18 +202,18 @@
 
   .nameplate-fields {
     display: flex;
-    gap: 28px;
+    gap: var(--astra-space-7);
     margin: 0;
   }
 
   .nameplate-fields dt {
-    font-size: 12px;
+    font-size: var(--astra-text-xs);
     color: var(--astra-color-fg-muted);
   }
 
   .nameplate-fields dd {
-    margin: 2px 0 0;
-    font-size: 14px;
+    margin: var(--astra-space-1) 0 0;
+    font-size: var(--astra-text-base);
     font-variant-numeric: tabular-nums;
   }
 
@@ -222,8 +222,8 @@
   .asset-trends {
     display: flex;
     flex-direction: column;
-    gap: 24px;
-    margin-top: 24px;
+    gap: var(--astra-space-6);
+    margin-top: var(--astra-space-6);
   }
 
   /* sticks to the top as the page scrolls, over the charts */
@@ -234,14 +234,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    padding: 8px 0;
+    gap: var(--astra-space-5);
+    padding: var(--astra-space-3) 0;
     background: var(--astra-color-bg);
   }
 
   .asset-trends-bar h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--astra-text-lg);
     font-weight: 600;
   }
 
@@ -249,18 +249,20 @@
 
   .range-picker {
     display: inline-flex;
+    box-sizing: border-box;
+    height: var(--astra-control-height);
     border: 1px solid var(--astra-color-border);
-    border-radius: 8px;
+    border-radius: var(--astra-radius-md);
     overflow: hidden;
   }
 
   .range-picker button {
-    padding: 5px 14px;
+    padding: 0 var(--astra-space-4);
     border: 0;
     background: var(--astra-color-hover);
     color: var(--astra-color-fg);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--astra-text-base);
     font-weight: 500;
     cursor: pointer;
   }
@@ -288,6 +290,6 @@
 
   .sidebar-empty {
     color: var(--astra-color-fg-muted);
-    font-size: 14px;
+    font-size: var(--astra-text-base);
   }
 }

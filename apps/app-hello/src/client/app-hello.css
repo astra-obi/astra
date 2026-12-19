@@ -24,14 +24,13 @@
     --hello-badge-bg: light-dark(#eef1f6, #222833);
     --hello-live: light-dark(#16a34a, #22c55e);
     --hello-fault: light-dark(#dc2626, #f87171);
-    --hello-radius: 8px;
 
     max-width: 960px;
   }
 
   h2 {
-    margin: 32px 0 12px;
-    font-size: 16px;
+    margin: var(--astra-space-7) 0 var(--astra-space-4);
+    font-size: var(--astra-text-lg);
     font-weight: 600;
   }
 
@@ -40,9 +39,9 @@
   }
 
   h1 {
-    margin: 0 0 24px;
-    font-size: 26px;
-    font-weight: 650;
+    margin: 0 0 var(--astra-space-6);
+    font-size: var(--astra-text-2xl);
+    font-weight: 600;
     letter-spacing: -0.01em;
   }
 
@@ -63,10 +62,10 @@
 
   /* in a well: a recessed box, so it stands apart from the page */
   .breadcrumb {
-    margin: 0 0 20px;
-    padding: 10px 16px;
+    margin: 0 0 var(--astra-space-5);
+    padding: var(--astra-space-3) var(--astra-space-5);
     border: 1px solid var(--astra-color-border);
-    border-radius: var(--hello-radius);
+    border-radius: var(--astra-radius-md);
     background: var(--hello-surface);
     box-shadow: inset 0 1px 2px light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 40%));
   }
@@ -77,13 +76,13 @@
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 13px;
+    font-size: var(--astra-text-sm);
     color: var(--astra-color-fg-muted);
   }
 
   .breadcrumb li + li::before {
     content: "/";
-    padding: 0 8px;
+    padding: 0 var(--astra-space-3);
     opacity: 0.6;
   }
 
@@ -108,14 +107,14 @@
     border-collapse: separate;
     border-spacing: 0;
     border: 1px solid var(--astra-color-border);
-    border-radius: var(--hello-radius);
+    border-radius: var(--astra-radius-md);
     overflow: hidden;
-    font-size: 14px;
+    font-size: var(--astra-text-base);
   }
 
   th,
   td {
-    padding: 10px 16px;
+    padding: var(--astra-space-3) var(--astra-space-5);
     text-align: left;
     vertical-align: top;
   }
@@ -127,7 +126,7 @@
 
   .list thead th {
     background: var(--hello-surface);
-    font-size: 12px;
+    font-size: var(--astra-text-xs);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -153,17 +152,17 @@
 
   .type {
     display: inline-block;
-    padding: 1px 8px;
+    padding: 0 var(--astra-space-3);
     border-radius: 999px;
     background: var(--hello-badge-bg);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
+    font-family: var(--astra-font-mono);
+    font-size: var(--astra-text-xs);
     color: var(--astra-color-fg-muted);
   }
 
   .id {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
+    font-family: var(--astra-font-mono);
+    font-size: var(--astra-text-xs);
     color: var(--astra-color-fg-muted);
   }
 
@@ -173,9 +172,9 @@
   .live {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin: -4px 0 12px;
-    font-size: 13px;
+    gap: var(--astra-space-3);
+    margin: calc(-1 * var(--astra-space-2)) 0 var(--astra-space-4);
+    font-size: var(--astra-text-sm);
     color: var(--astra-color-fg-muted);
   }
 
@@ -191,8 +190,8 @@
   }
 
   .desc {
-    margin-top: 2px;
-    font-size: 12px;
+    margin-top: var(--astra-space-1);
+    font-size: var(--astra-text-xs);
     font-weight: 400;
     color: var(--astra-color-fg-muted);
   }
