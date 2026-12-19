@@ -84,3 +84,22 @@ describe("loadApp client files", () => {
     await assertBad(/server must not be in the client's folder/);
   });
 });
+
+describe("loadApp icon", () => {
+  test("uses the icon app.json names", async () => {
+    await writeApp({ icon: "building", app: "src/client/demo.ts" }, ["src/client/demo.ts"]);
+    const app = await loadApp(appDir, "demo", log);
+    assert.equal(app.icon, "building");
+  });
+
+  test("uses a plain app icon when app.json names none", async () => {
+    await writeApp({ app: "src/client/demo.ts" }, ["src/client/demo.ts"]);
+    const app = await loadApp(appDir, "demo", log);
+    assert.equal(app.icon, "app-window");
+  });
+
+  test("refuses an icon that is not an icon name", async () => {
+    await writeApp({ icon: "../logo.svg", app: "src/client/demo.ts" }, ["src/client/demo.ts"]);
+    await assertBad(/icon must be an icon name/);
+  });
+});

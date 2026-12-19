@@ -4,8 +4,9 @@
 //
 // Shell: the frame around every view
 //
-//   header   brand (a link to /), the project menu, a tab per app, and the
-//            account menu
+//   rail     the apps bar, down the left side: brand (a link to /), a
+//            link per app, and a button to collapse it to icons
+//   header   the project menu, and the account menu
 //   sidebar  the current app's sidebar, left of the content; hidden if none
 //   content  the current view
 //   live     the live values indicator, in the bottom-right corner while
@@ -22,6 +23,9 @@ import { pageUrl, projHomeUrl } from "./urls.ts";
 
 /** The app shell, mounted into a root element. Views render into `content`. */
 export class Shell {
+
+  /** Apps bar element, down the left side. */
+  readonly rail: HTMLElement;
 
   /** Header element. */
   readonly header: HTMLElement;
@@ -57,8 +61,8 @@ export class Shell {
   /** Id of the current app, once set. */
   #appId: string | undefined;
 
-  /** App tabs element. */
-  readonly #tabs: HTMLElement;
+  /** List of app links in the rail. */
+  readonly #apps: HTMLElement;
 
   /**
    * Build the shell for `user`, showing the state of the live
@@ -85,18 +89,14 @@ export class Shell {
     placeUnder(menu, this.#projButton, "left");
     this.#proj = html`<div class="shell-proj" hidden>${this.#projButton}${menu}</div>`;
 
-    // init app tabs
-    this.#tabs = html`<nav class="shell-tabs" aria-label="Apps"></nav>`;
+    // init rail
+    this.#apps = html`<div class="shell-rail-apps"></div>`;
+    this.rail = rail(this.#apps);
 
     // init header
     this.header = html`
       <header class="shell-header">
-        <a class="shell-brand" href="/">
-          <img class="shell-logo-light" src="/static/brand/astra-logo-shell-light.svg" alt="Astra">
-          <img class="shell-logo-dark" src="/static/brand/astra-logo-shell-dark.svg" alt="Astra">
-        </a>
         ${this.#proj}
-        ${this.#tabs}
         ${accountMenu(user)}
       </header>`;
 
@@ -106,7 +106,7 @@ export class Shell {
 
     // mount
     root.classList.add("shell");
-    root.replaceChildren(this.header, this.sidebar, this.content, liveIndicator(liveStatus));
+    root.replaceChildren(this.rail, this.header, this.sidebar, this.content, liveIndicator(liveStatus));
   }
 
   /** Show `elem` in the sidebar, or hide the sidebar if null. */
@@ -139,18 +139,23 @@ export class Shell {
     this.#renderProjs();
   }
 
-  /** Set the app tabs: one link per app, in order, in the current project. */
-  setApps(apps: { id: string; label: string }[]): void {
-    this.#tabs.replaceChildren(
-      ...apps.map((app) => html`<a href="${pageUrl(app.id)}" data-app="${app.id}"><span data-label="${app.label}">${app.label}</span></a>`),
-    );
+  /**
+   * Set the apps in the rail: a link per app, in order, to its
+   * home in the current project, with its icon and name; the name
+   * is its tooltip too, for the collapsed rail.
+   */
+  setApps(apps: { id: string; label: string; icon: string }[]): void {
+    this.#apps.replaceChildren(...apps.map((app) => html`
+      <a class="shell-rail-item" href="${pageUrl(app.id)}" data-app="${app.id}" title="${app.label}">
+        ${icon(app.icon)}<span class="shell-rail-label">${app.label}</span>
+      </a>`));
   }
 
-  /** Mark app `id`'s tab as the current one. */
+  /** Mark app `id`'s link in the rail as the current one. */
   setCurrentApp(id: string): void {
     this.#appId = id;
     this.#renderProjs();
-    for (const tab of this.#tabs.querySelectorAll("a")) {
+    for (const tab of this.#apps.querySelectorAll("a")) {
       if (tab.dataset.app === id) {
         tab.setAttribute("aria-current", "page");
       } else {
@@ -181,6 +186,68 @@ export class Shell {
       return link;
     }));
   }
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Rail
+//////////////////////////////////////////////////////////////////////////
+
+/** Browser storage key of whether the rail is collapsed. */
+const RAIL_KEY = "astra.rail";
+
+/**
+ * The rail: the apps bar down the left side, holding the brand,
+ * `apps`, and a button to collapse it. Expanded, it shows the
+ * logo and each app's icon and name; collapsed, only the brand's
+ * mark and the icons. The choice is saved in the browser; with
+ * none, it starts collapsed on a narrow window.
+ */
+function rail(apps: HTMLElement): HTMLElement {
+  const toggle = html`<button type="button" class="shell-rail-item shell-rail-toggle"></button>` as HTMLButtonElement;
+  const elem = html`
+    <nav class="shell-rail" aria-label="Apps">
+      <a class="shell-brand" href="/" title="Home">
+        <span class="shell-brand-logo">
+          <img class="shell-logo-light" src="/static/brand/astra-logo-shell-light.svg" alt="Astra">
+          <img class="shell-logo-dark" src="/static/brand/astra-logo-shell-dark.svg" alt="Astra">
+        </span>
+        <span class="shell-brand-mark">
+          <img class="shell-logo-light" src="/static/brand/astra-mark-shell-light.svg" alt="Astra">
+          <img class="shell-logo-dark" src="/static/brand/astra-mark-shell-dark.svg" alt="Astra">
+        </span>
+      </a>
+      ${apps}
+      ${toggle}
+    </nav>`;
+
+  const show = (collapsed: boolean) => {
+    elem.classList.toggle("is-collapsed", collapsed);
+    const label = collapsed ? "Expand" : "Collapse";
+    toggle.replaceChildren(
+      icon(collapsed ? "layout-sidebar-left-expand" : "layout-sidebar-left-collapse"),
+      html`<span class="shell-rail-label">${label}</span>`,
+    );
+    toggle.title = label;
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+  };
+  toggle.addEventListener("click", () => {
+    const collapsed = !elem.classList.contains("is-collapsed");
+    try {
+      localStorage.setItem(RAIL_KEY, collapsed ? "collapsed" : "expanded");
+    } catch {
+      // not saved, but still applied for this visit
+    }
+    show(collapsed);
+  });
+
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(RAIL_KEY);
+  } catch {
+    // storage unavailable (private modes): use the default
+  }
+  show(saved === null ? matchMedia("(max-width: 1399px)").matches : saved === "collapsed");
+  return elem;
 }
 
 //////////////////////////////////////////////////////////////////////////

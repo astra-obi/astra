@@ -1,6 +1,7 @@
 {
   "id": "hello",
   "name": "Hello",
+  "icon": "hand-stop",
   "version": "0.1.0",
   "astra": "*",
   "app": "src/client/hello-app.ts",

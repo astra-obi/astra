@@ -17,7 +17,10 @@ import type { Log } from "./log.ts";
  * the app's metadata, except `app` and `server`, the module of each side;
  * app_ fields belong to its client side, server_ fields to its server side.
  */
-const KNOWN = ["id", "name", "version", "astra", "app", "app_css", "server"];
+const KNOWN = ["id", "name", "icon", "version", "astra", "app", "app_css", "server"];
+
+/** The icon of an app whose app.json names none. */
+const DEFAULT_ICON = "app-window";
 
 /**
  * Load app `id` from {appDir}/app-{id}/app.json, and construct its server
@@ -64,9 +67,12 @@ export async function loadApp(appDir: string, id: string, log: Log): Promise<App
   if (fields.id !== id) {
     throw bad(`id must be "${id}", to match its folder: ${JSON.stringify(fields.id)}`);
   }
-  const { name, version, app: appJs, app_css: appCss = [], server: serverJs } = fields;
+  const { name, icon = DEFAULT_ICON, version, app: appJs, app_css: appCss = [], server: serverJs } = fields;
   if (typeof name !== "string" || name === "") {
     throw bad("name must be a non-empty string");
+  }
+  if (typeof icon !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(icon)) {
+    throw bad(`icon must be an icon name, such as "building": ${JSON.stringify(icon)}`);
   }
   if (typeof version !== "string" || version === "") {
     throw bad(`version must be a non-empty string, such as "1.0.0"`);
@@ -119,7 +125,7 @@ export async function loadApp(appDir: string, id: string, log: Log): Promise<App
   }
 
   // construct it
-  return new AppDef(id, name, version, dir, appJs, appCss, (app) => new ServerClass(app, log));
+  return new AppDef(id, name, icon, version, dir, appJs, appCss, (app) => new ServerClass(app, log));
 }
 
 /** Whether `s` is a valid app id: lowercase letters, digits, and dashes. */

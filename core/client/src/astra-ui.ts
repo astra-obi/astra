@@ -49,7 +49,7 @@ export const AstraUi = {
         console.error(`astra: app ${client.info.id}: routes failed`, err);
       }
     }
-    shell.setApps([...apps].map(([id, { app }]) => ({ id, label: app.info.name })));
+    shell.setApps([...apps].map(([id, { app }]) => ({ id, label: app.info.name, icon: app.info.icon })));
 
     // show the page for the URL
     new Router(shell, session, apps).show();

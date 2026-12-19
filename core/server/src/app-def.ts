@@ -23,6 +23,7 @@ export class AppDef {
   constructor(
     id: string,
     name: string,
+    icon: string,
     version: string,
     dir: string,
     appJs: string,
@@ -31,6 +32,7 @@ export class AppDef {
   ) {
     this.id = id;
     this.name = name;
+    this.icon = icon;
     this.version = version;
     this.dir = dir;
     this.appJs = appJs;
@@ -47,6 +49,12 @@ export class AppDef {
 
   /** App display name. */
   readonly name: string;
+
+  /**
+   * Name of its icon, from app.json `icon`, in the apps bar: one
+   * of the client's icons, such as "building".
+   */
+  readonly icon: string;
 
   /** App version. */
   readonly version: string;
