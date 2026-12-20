@@ -70,11 +70,6 @@ export function errorPage(err: unknown): MessagePage {
   return page;
 }
 
-/** Return the page shown while a page loads. */
-export function loadingPage(): MessagePage {
-  return { title: "Loading", body: [html`<p class="astra-loading">Loading...</p>`] };
-}
-
 /**
  * Return a message page: a big `code`, a heading, a line of
  * text, and a link: home, unless `action` says.

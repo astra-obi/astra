@@ -26,20 +26,20 @@
 // without its own.
 //
 // A page that is not found, or fails, shows Astra's Not found or
-// Error page (error-page.ts) instead; a page slow to load shows
-// "Loading..." until it is ready. The router drives each page's
-// lifecycle (page.ts): it loads and renders the page once, and
-// ends its context before it shows the next.
+// Error page (error-page.ts) instead. The router drives each
+// page's lifecycle (page.ts): it loads and renders the page
+// once, and ends its context before it shows the next.
 //
 // While the next page loads, the shell dims the one leaving,
-// which no longer takes clicks; what comes next fades in
-// (shell.ts).
+// which no longer takes clicks; a bar slides along the header's
+// bottom edge if it is slow, and a spinner shows over it if it
+// is slower still; what comes next fades in (shell.ts).
 //
 
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import { html } from "./dom.ts";
-import { errorPage, loadingPage, type MessagePage, notFoundPage } from "./error-page.ts";
+import { errorPage, type MessagePage, notFoundPage } from "./error-page.ts";
 import type { App } from "./app.ts";
 import type { AppRoute, AppRouteArgs } from "./app-route.ts";
 import { HttpError } from "./fetch-json.ts";
@@ -48,12 +48,6 @@ import type { Page } from "./page.ts";
 import type { Session } from "./session.ts";
 import type { Shell } from "./shell.ts";
 import { pageUrl, projIdOf } from "./urls.ts";
-
-/**
- * How long a page may load before the router shows "Loading...",
- * in ms: a page quicker than this shows with no flash.
- */
-const LOADING_DELAY = 200;
 
 /** An app with pages: its client side, which its pages get, and its routes. */
 export interface RouterApp {
@@ -119,6 +113,7 @@ export class Router {
     this.#sidebarNext = undefined;
     this.#hideCurrent();
     this.#shell.dimContent();
+    this.#shell.startLoading();
     const segs = splitPath(location.pathname);
     if (segs === undefined || segs[0] !== "proj" || segs.length < 2) {
       this.#hideSidebar();
@@ -151,14 +146,12 @@ export class Router {
     // read the project and type defs, make the page, and load it
     let page: Page | undefined;
     try {
-      await this.#whileLoading(shown, async () => {
-        const [proj, typeDefs] = await Promise.all([this.#session.proj(), this.#session.typeDefs()]);
-        if (shown === this.#shown) {
-          this.#sidebarNext = () => this.#showSidebar(id, app, proj, typeDefs);
-        }
-        page = this.#pageAt(id, app, segs.slice(4), proj, typeDefs);
-        await page?.load();
-      });
+      const [proj, typeDefs] = await Promise.all([this.#session.proj(), this.#session.typeDefs()]);
+      if (shown === this.#shown) {
+        this.#sidebarNext = () => this.#showSidebar(id, app, proj, typeDefs);
+      }
+      page = this.#pageAt(id, app, segs.slice(4), proj, typeDefs);
+      await page?.load();
       if (page === undefined) {
         this.#renderMessage(notFoundPage());
         return;
@@ -192,6 +185,7 @@ export class Router {
     this.#current = page;
     document.title = `${page.title} - Astra`;
     this.#swapSidebar();
+    this.#shell.stopLoading();
     this.#shell.setContent(html`<div class="app-${id}">${content}</div>`);
   }
 
@@ -213,24 +207,6 @@ export class Router {
       }
     }
     return undefined;
-  }
-
-  /**
-   * Run `load`, showing "Loading..." if it takes longer than
-   * LOADING_DELAY, and page `shown` is still the one asked for.
-   * Throw if `load` does.
-   */
-  async #whileLoading(shown: number, load: () => Promise<void>): Promise<void> {
-    const timer = setTimeout(() => {
-      if (shown === this.#shown) {
-        this.#renderMessage(loadingPage());
-      }
-    }, LOADING_DELAY);
-    try {
-      await load();
-    } finally {
-      clearTimeout(timer);
-    }
   }
 
   /**
@@ -282,9 +258,10 @@ export class Router {
     }
   }
 
-  /** Show one of Astra's pages: Not found, Error, Loading. */
+  /** Show one of Astra's pages: Not found, Error. */
   #renderMessage(page: MessagePage): void {
     document.title = `${page.title} - Astra`;
+    this.#shell.stopLoading();
     this.#swapSidebar();
     this.#shell.setContent(...page.body);
   }

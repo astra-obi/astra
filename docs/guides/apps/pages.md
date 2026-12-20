@@ -73,10 +73,9 @@ export default class HomePage extends Page {
 markup, and treats every `${}` value as text or nodes, never as markup, so
 names from the project need no escaping.
 
-`load()` reads anything the page needs before it renders. Astra shows
-"Loading..." while a slow one runs, and its Error page if it throws. A page
-whose `{name}` matches nothing calls `notFound()`, to show the Not found
-page:
+`load()` reads anything the page needs before it renders. Astra shows a
+spinner while a slow one runs, and its Error page if it throws. A page whose
+`{name}` matches nothing calls `notFound()`, to show the Not found page:
 
 ```ts title="src/client/pages/type-page.ts"
 import type { Asset } from "@astra-obi/shared/model";

@@ -7,9 +7,12 @@
 //   rail     the apps bar, down the left side: brand (a link to /), a
 //            link per app, and a handle on its edge to collapse it to
 //            icons
-//   header   the project menu, and the account menu
+//   header   the project menu, and the account menu; along its
+//            bottom edge, a bar that slides while the next view loads
 //   sidebar  the current app's sidebar, left of the content; hidden if none
-//   content  the current view; dimmed while the next one loads
+//   content  the current view; dimmed while the next one loads,
+//            and, if that is slow, a spinner over it naming the
+//            app loading
 //
 // A new view, or a new sidebar, fades in (shell.css).
 //   live     the live values indicator, in the bottom-right corner while
@@ -67,6 +70,24 @@ export class Shell {
   /** List of app links in the rail. */
   readonly #apps: HTMLElement;
 
+  /** Bar along the header's bottom edge, shown while loading. */
+  readonly #progress: HTMLElement;
+
+  /** Timer that shows `#progress`, while it is waiting to. */
+  #progressTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Spinner over the content, with a label naming the app
+   * loading; shown while a slow view loads.
+   */
+  readonly #busy: HTMLElement;
+
+  /** Label under the spinner in `#busy`. */
+  readonly #busyLabel: HTMLElement;
+
+  /** Timer that shows `#busy`, while it is waiting to. */
+  #busyTimer: ReturnType<typeof setTimeout> | undefined;
+
   /**
    * Build the shell for `user`, showing the state of the live
    * values in `liveStatus`, and mount it into `root`, replacing
@@ -97,19 +118,26 @@ export class Shell {
     this.rail = rail(this.#apps);
 
     // init header
+    this.#progress = html`<div class="shell-progress" role="progressbar" aria-label="Loading" hidden></div>`;
     this.header = html`
       <header class="shell-header">
         ${this.#proj}
         ${accountMenu(user)}
+        ${this.#progress}
       </header>`;
 
     // init sidebar and content
     this.sidebar = html`<aside class="shell-sidebar" hidden></aside>`;
     this.content = html`<main class="shell-content"></main>`;
+    this.#busyLabel = html`<span class="shell-busy-label"></span>`;
+    this.#busy = html`
+      <div class="shell-busy" role="status" hidden>
+        <div class="shell-busy-panel">${spinner()}${this.#busyLabel}</div>
+      </div>`;
 
     // mount
     root.classList.add("shell");
-    root.replaceChildren(this.rail, this.header, this.sidebar, this.content, liveIndicator(liveStatus));
+    root.replaceChildren(this.rail, this.header, this.sidebar, this.content, this.#busy, liveIndicator(liveStatus));
   }
 
   /**
@@ -135,6 +163,50 @@ export class Shell {
     this.content.replaceChildren(...nodes);
     this.content.classList.remove("is-leaving");
     fadeIn(this.content);
+  }
+
+  /**
+   * Show that the next view is loading: the bar along the
+   * header's bottom edge, after PROGRESS_DELAY, so a view that
+   * loads at once never flashes it; and, after BUSY_DELAY, the
+   * spinner over the content, so a slow one never looks stuck.
+   * `stopLoading` hides both.
+   */
+  startLoading(): void {
+    this.stopLoading();
+    this.#progressTimer = setTimeout(() => {
+      this.#progressTimer = undefined;
+      this.#progress.hidden = false;
+    }, PROGRESS_DELAY);
+    this.#busyTimer = setTimeout(() => {
+      this.#busyTimer = undefined;
+      this.#busyLabel.textContent = this.#busyText();
+      this.#busy.hidden = false;
+    }, BUSY_DELAY);
+  }
+
+  /**
+   * Hide the loading bar and spinner, or keep them from
+   * showing.
+   */
+  stopLoading(): void {
+    clearTimeout(this.#progressTimer);
+    clearTimeout(this.#busyTimer);
+    this.#progressTimer = undefined;
+    this.#busyTimer = undefined;
+    this.#progress.hidden = true;
+    this.#busy.hidden = true;
+  }
+
+  /**
+   * Return the spinner's label: "Loading Comfort…", naming the
+   * current app by its rail label, or "Loading…" if there is
+   * none yet.
+   */
+  #busyText(): string {
+    const tab = this.#apps.querySelector("a[aria-current]");
+    const name = tab?.getAttribute("title");
+    return name ? `Loading ${name}…` : "Loading…";
   }
 
   /**
@@ -213,6 +285,31 @@ export class Shell {
       return link;
     }));
   }
+}
+
+/** How long a view may load before the loading bar shows, in ms. */
+const PROGRESS_DELAY = 150;
+
+/**
+ * How long a view may load before the spinner shows, in ms:
+ * long enough that only a slow load brings it up.
+ */
+const BUSY_DELAY = 800;
+
+//////////////////////////////////////////////////////////////////////////
+// Spinner
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return the loading spinner: an arc on a faint ring, turning,
+ * that grows and shrinks as it turns (shell.css).
+ */
+function spinner(): HTMLElement {
+  return html`
+    <svg class="shell-spinner" viewBox="0 0 44 44" aria-hidden="true">
+      <circle class="shell-spinner-track" cx="22" cy="22" r="16"/>
+      <g><circle class="shell-spinner-arc" cx="22" cy="22" r="16"/></g>
+    </svg>`;
 }
 
 //////////////////////////////////////////////////////////////////////////

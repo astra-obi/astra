@@ -17,7 +17,7 @@ import { HttpError } from "./fetch-json.ts";
  * When the page leaves the screen, its `cx` ends, which stops
  * everything watched through it.
  *
- * Astra shows "Loading..." while a slow `load()` runs, and its
+ * Astra shows a spinner while a slow `load()` runs, and its
  * Error or Not found page in place of a page that fails.
  *
  *     class ProjPage extends Page {
