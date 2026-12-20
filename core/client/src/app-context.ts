@@ -18,6 +18,12 @@ import type { UserInfo } from "./user-info.ts";
 /** Trend frames cached for every page in this session. */
 const trendCache = new TrendCache(fetchFrame);
 
+/**
+ * Each source's last values read, for every page in this
+ * session, so a page can show them at once (see ValueBatch).
+ */
+const valueCache = new Map<string, CachedVals>();
+
 //////////////////////////////////////////////////////////////////////////
 // AppContext
 //////////////////////////////////////////////////////////////////////////
@@ -120,7 +126,9 @@ export class AppContext {
    * The sources watched with the same point types are read
    * together, in one request, and watchers of the same source
    * share its values; so watch each source a page needs, and
-   * Astra reads them all at once.
+   * Astra reads them all at once. Values read in the last
+   * minute, by any page, are passed on at once, while they are
+   * read again, so a page shown again shows them with no wait.
    *
    *     cx.watchValues("s.3", (vals) => show(vals), {
    *       pointTypes: ["zone_air_temp_sensor"],
@@ -135,7 +143,8 @@ export class AppContext {
     const key = pointTypes.join(",");
     let batch = this.#batches.get(key);
     if (batch === undefined) {
-      batch = new ValueBatch(this.#session, pointTypes, this.#abort.signal);
+      const cacheKey = `${this.#proj.meta.id}\n${key}`;
+      batch = new ValueBatch(this.#session, pointTypes, cacheKey, this.#abort.signal);
       this.#batches.set(key, batch);
     }
     batch.watch(sourceId, fn, opts?.onFail);
@@ -220,34 +229,41 @@ export interface WatchOpts {
  * The sources a context watches with the same point types, read
  * together: as soon as each is first watched, and then every
  * LIVE_INTERVAL, all of them at once, in requests of at most
- * BATCH_MAX_SOURCES sources.
+ * BATCH_MAX_SOURCES sources. Each read goes in `valueCache`,
+ * and a source first watched with values there at most
+ * CACHE_MAX_AGE old starts with those.
  */
 class ValueBatch {
 
   /**
    * Ctor, reading through `session`'s project, the points of
    * types `pointTypes`, or every point if none, until `signal`
-   * aborts.
+   * aborts; `cacheKey` names the project and the point types in
+   * `valueCache`.
    */
-  constructor(session: Session, pointTypes: readonly string[], signal: AbortSignal) {
+  constructor(session: Session, pointTypes: readonly string[], cacheKey: string, signal: AbortSignal) {
     this.#session = session;
     this.#pointTypes = pointTypes;
+    this.#cacheKey = cacheKey;
     this.#signal = signal;
   }
 
   /**
    * Watch source `sourceId`: call `fn` with its values each time
    * they are read, and `onFail`, if given, each time a read
-   * fails. A source already watched calls a new `fn` with its
-   * last values at once, if it has any.
+   * fails. Call `fn` at once with its last values, if it has
+   * any: read for another watcher, or recent in `valueCache`.
    */
   watch(sourceId: string, fn: (vals: readonly PointVal[]) => void, onFail?: (err: unknown) => void): void {
     let w = this.#watches.get(sourceId);
     if (w === undefined) {
-      w = { fns: [], onFails: [], last: undefined, feed: this.#session.liveStatus.feed() };
+      const cached = valueCache.get(this.#keyOf(sourceId));
+      const recent = cached !== undefined && Date.now() - cached.at <= CACHE_MAX_AGE;
+      w = { fns: [], onFails: [], last: recent ? cached.vals : undefined, feed: this.#session.liveStatus.feed() };
       this.#watches.set(sourceId, w);
       this.#readSoon(sourceId);
-    } else if (w.last !== undefined) {
+    }
+    if (w.last !== undefined) {
       const last = w.last;
       queueMicrotask(() => {
         if (!this.#signal.aborted) call(fn, last);
@@ -333,14 +349,23 @@ class ValueBatch {
       const w = this.#watches.get(id);
       if (w !== undefined && !this.#signal.aborted) {
         w.last = bySource.get(id) ?? [];
+        valueCache.set(this.#keyOf(id), { vals: w.last, at: Date.now() });
         w.feed.ok();
         for (const f of w.fns) call(f, w.last);
       }
     }
   }
 
+  /** Return source `sourceId`'s key in `valueCache`. */
+  #keyOf(sourceId: string): string {
+    return `${this.#cacheKey}\n${sourceId}`;
+  }
+
   /** Session whose project's values are read. */
   readonly #session: Session;
+
+  /** Names the project and point types in `valueCache`. */
+  readonly #cacheKey: string;
 
   /** Point types to read the values of; all if none. */
   readonly #pointTypes: readonly string[];
@@ -384,6 +409,22 @@ interface SourceWatch {
  * stays short.
  */
 const BATCH_MAX_SOURCES = 100;
+
+/** A source's values in `valueCache`, and when read. */
+interface CachedVals {
+  /** Its values. */
+  vals: readonly PointVal[];
+
+  /** When they were read, in ms. */
+  at: number;
+}
+
+/**
+ * How old values in `valueCache` may be, in ms, to show while
+ * they are read again: about how often a source is polled, so
+ * they are seldom far behind.
+ */
+const CACHE_MAX_AGE = 60_000;
 
 //////////////////////////////////////////////////////////////////////////
 // Support
