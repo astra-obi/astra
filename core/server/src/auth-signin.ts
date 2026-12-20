@@ -10,6 +10,8 @@
 // dark setting.
 //
 
+import { faviconLinks } from "./brand.ts";
+
 /** Return the sign-in page; `username` and `error` are shown again after a failure. */
 export function signinPage(opts: { next: string; username?: string; error?: string }): string {
   const { next, username = "", error = "" } = opts;
@@ -19,7 +21,7 @@ export function signinPage(opts: { next: string; username?: string; error?: stri
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in - Astra</title>
-  <link rel="icon" type="image/png" href="/static/brand/astra-icon.png">
+  ${faviconLinks}
   <style>${css}</style>
 </head>
 <body>

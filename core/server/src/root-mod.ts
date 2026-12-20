@@ -42,6 +42,7 @@ import type { TrendAggregate, TrendInterval, TrendQuery } from "@astra-obi/share
 import { can, isRouteAccess, routeAccesses } from "./access.ts";
 import type { Astrad } from "./astrad.ts";
 import { type Auth, signinUrl } from "./auth.ts";
+import { faviconLinks } from "./brand.ts";
 import { type Dx, DxRequestError } from "./dx.ts";
 import type { AppDef } from "./app-def.ts";
 import type { AppServerContext } from "./app-server-context.ts";
@@ -551,7 +552,7 @@ function page(title: string, css: string[], head: string, body = "", v: Versione
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title}</title>
-  <link rel="icon" type="image/png" href="/static/brand/astra-icon.png">
+  ${faviconLinks}
   <link rel="preload" href="/static/fonts/inter-4-1.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     // apply the saved color scheme before the first paint, so it never flashes
