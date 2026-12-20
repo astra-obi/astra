@@ -7,7 +7,7 @@
 //   {
 //     "host": "127.0.0.1",
 //     "port": 8080,
-//     "apps": ["equip"]
+//     "apps": ["comfort", "equip", "findings"]
 //   }
 //
 // Public settings only: secrets come from env vars or .env (server/secrets).

@@ -1,0 +1,14 @@
+{
+  "name": "@astra-obi/app-comfort",
+  "private": true,
+  "type": "module",
+  "description": "Comfort app",
+  "exports": {
+    "./app.json": "./app.json",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@astra-obi/client": "*",
+    "@astra-obi/shared": "*"
+  }
+}

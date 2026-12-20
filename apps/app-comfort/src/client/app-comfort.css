@@ -1,0 +1,628 @@
+/* Copyright (c) Novant, LLC */
+/* SPDX-License-Identifier: MIT */
+
+/*
+ * Comfort app styles. Every rule is inside @scope
+ * (.app-comfort), which wraps the app's pages, so short names
+ * like .breadcrumb are safe.
+ */
+
+@scope (.app-comfort) {
+
+  /* the colors of a room's state: in range is quiet, and only
+     a room out of range stands out */
+
+  :scope {
+    --comfort-ok: var(--astra-chart-3);
+    --comfort-warm: var(--astra-chart-2);
+    --comfort-cold: var(--astra-chart-1);
+    --comfort-air: var(--astra-color-warn);
+    --comfort-unknown: var(--astra-color-border);
+  }
+
+  [data-state="ok"] { --state-color: var(--comfort-ok); }
+  [data-state="warm"] { --state-color: var(--comfort-warm); }
+  [data-state="cold"] { --state-color: var(--comfort-cold); }
+  [data-state="unknown"] { --state-color: var(--comfort-unknown); }
+
+  /* rooms (rooms-view.ts): a header, the rooms that need
+     attention, then a tile per room by floor */
+
+  .comfort {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-7);
+    max-width: 1200px;
+  }
+
+  .comfort > .breadcrumb {
+    margin-bottom: calc(-1 * var(--astra-space-5));
+  }
+
+  .comfort h2.astra-overline {
+    margin: 0 0 var(--astra-space-4);
+  }
+
+  .comfort-head p {
+    margin: 0;
+  }
+
+  .comfort-head h1 {
+    margin: var(--astra-space-2) 0 0;
+    font-size: var(--astra-text-2xl);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .comfort-sub {
+    margin-top: var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+  }
+
+  /* the mix of states: a thin bar of segments, a gap apart,
+     then its legend */
+  .comfort-mix {
+    display: flex;
+    gap: 2px;
+    height: 6px;
+    margin-top: var(--astra-space-5);
+    overflow: hidden;
+    border-radius: 3px;
+  }
+
+  .comfort-mix span {
+    background: var(--state-color);
+  }
+
+  .comfort-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--astra-space-2) var(--astra-space-5);
+    margin: var(--astra-space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-xs);
+  }
+
+  .comfort-legend li::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: var(--astra-space-2);
+    border-radius: 50%;
+    background: var(--state-color);
+  }
+
+  /* none: a quiet note */
+
+  .comfort-none {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--astra-space-8) 0;
+    color: var(--astra-color-fg-muted);
+    text-align: center;
+  }
+
+  .comfort-none .astra-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: var(--astra-space-4);
+    color: var(--astra-color-accent);
+  }
+
+  .comfort-none h2 {
+    margin: 0 0 var(--astra-space-3);
+    color: var(--astra-color-fg);
+    font-size: var(--astra-text-lg);
+    font-weight: 600;
+  }
+
+  .comfort-none p {
+    margin: 0;
+  }
+
+  .comfort-note {
+    color: var(--astra-color-fg-muted);
+  }
+
+  /* needs attention: a row per room, worst first */
+
+  .comfort-ok {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-3);
+    margin: 0;
+    color: var(--astra-color-fg-muted);
+  }
+
+  .comfort-ok .astra-icon {
+    color: var(--comfort-ok);
+  }
+
+  .comfort-issues {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--astra-color-border);
+  }
+
+  .comfort-issue {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.5fr) auto;
+    align-items: start;
+    gap: var(--astra-space-5);
+    padding: var(--astra-space-4) 0 var(--astra-space-4) var(--astra-space-4);
+    border-bottom: 1px solid var(--astra-color-border);
+    border-left: 3px solid var(--issue-color);
+  }
+
+  .is-warm { --issue-color: var(--comfort-warm); }
+  .is-cold { --issue-color: var(--comfort-cold); }
+  .is-co2, .is-dry, .is-humid { --issue-color: var(--comfort-air); }
+
+  .comfort-issue-where {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-1);
+    min-width: 0;
+  }
+
+  .comfort-issue-room {
+    color: var(--astra-color-fg);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .comfort-issue-room:hover {
+    color: var(--astra-color-accent);
+    text-decoration: underline;
+  }
+
+  .comfort-issue-served {
+    overflow: hidden;
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* the reading stands out, in its issue's color; how far out
+     is quieter */
+  .comfort-issue-what {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-1);
+  }
+
+  .comfort-issue-what strong {
+    color: var(--issue-color);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .comfort-issue-off {
+    margin-left: var(--astra-space-3);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+  }
+
+  .comfort-issue-note {
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+  }
+
+  /* floors: a heading each, over its room tiles */
+
+  .comfort-floors {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-6);
+  }
+
+  .comfort-floor h3 {
+    display: flex;
+    align-items: baseline;
+    gap: var(--astra-space-3);
+    margin: 0 0 var(--astra-space-4);
+    font-size: var(--astra-text-lg);
+    font-weight: 600;
+  }
+
+  .comfort-floor h3 a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .comfort-floor h3 a:hover {
+    color: var(--astra-color-accent);
+    text-decoration: underline;
+  }
+
+  .comfort-floor h3 span {
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+    font-weight: 400;
+  }
+
+  /* a tile per room: tinted, and edged, in its state's color;
+     a button, opening its popup */
+
+  .comfort-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: var(--astra-space-3);
+  }
+
+  .comfort-tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-1);
+    width: 100%;
+    padding: var(--astra-space-4);
+    border: 1px solid var(--astra-color-border);
+    border-top: 3px solid var(--state-color);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-bg);
+    color: var(--astra-color-fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 120ms, opacity 120ms;
+  }
+
+  .comfort-tile[data-state="warm"],
+  .comfort-tile[data-state="cold"] {
+    background: color-mix(in srgb, var(--state-color) 8%, var(--astra-color-bg));
+  }
+
+  .comfort-tile:hover {
+    border-color: var(--astra-color-fg-muted);
+    border-top-color: var(--state-color);
+  }
+
+  .comfort-tile:focus-visible {
+    outline: 2px solid var(--astra-color-accent);
+    outline-offset: 1px;
+  }
+
+  /* while its values cannot be read, it dims, keeping them */
+  .comfort-tile.is-stale,
+  .room-now.is-stale {
+    opacity: .5;
+  }
+
+  .comfort-tile-name {
+    overflow: hidden;
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .comfort-tile-temp {
+    font-size: var(--astra-text-xl);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .comfort-tile-range {
+    min-height: 1lh;
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* a room's popup: its readings, what serves it, a link on */
+
+  .comfort-popup {
+    position: fixed;
+    inset: auto;
+    width: 260px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-bg);
+    color: var(--astra-color-fg);
+    box-shadow: var(--astra-shadow);
+  }
+
+  .comfort-popup-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--astra-space-3);
+    padding: var(--astra-space-4) var(--astra-space-5);
+    border-bottom: 1px solid var(--astra-color-border);
+    font-weight: 600;
+  }
+
+  .comfort-popup-state {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-xs);
+    font-weight: 500;
+  }
+
+  .comfort-popup-state::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--state-color);
+  }
+
+  .comfort-popup-body {
+    margin: 0;
+    padding: var(--astra-space-3) var(--astra-space-5);
+  }
+
+  .comfort-popup-body div {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--astra-space-2) 0;
+    font-size: var(--astra-text-sm);
+  }
+
+  .comfort-popup-body dt {
+    color: var(--astra-color-fg-muted);
+  }
+
+  .comfort-popup-body dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .comfort-popup-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--astra-space-4);
+    padding: var(--astra-space-3) var(--astra-space-5);
+    border-top: 1px solid var(--astra-color-border);
+    font-size: var(--astra-text-sm);
+  }
+
+  .comfort-popup-foot span {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--astra-color-fg-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .comfort-popup-foot a {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--astra-space-2);
+    color: var(--astra-color-accent);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .comfort-popup-foot a:hover {
+    text-decoration: underline;
+  }
+
+  .comfort-popup-foot .astra-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* a room (space-page.ts): its head, how it is now beside its
+     name, then its trends */
+
+  .comfort-room {
+    max-width: 1200px;
+  }
+
+  .room-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--astra-space-5) var(--astra-space-7);
+    margin-bottom: var(--astra-space-6);
+    padding: var(--astra-space-5) var(--astra-space-6);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+  }
+
+  .room-title p {
+    margin: 0;
+  }
+
+  .room-title h1 {
+    margin: var(--astra-space-2) 0 0;
+    font-size: var(--astra-text-2xl);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .room-sub {
+    margin-top: var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+  }
+
+  .room-now {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-3);
+    transition: opacity 120ms;
+  }
+
+  .room-now-main {
+    display: flex;
+    align-items: baseline;
+    gap: var(--astra-space-4);
+  }
+
+  .room-temp {
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .room-verdict {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-2);
+    font-weight: 500;
+  }
+
+  .room-verdict::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--state-color);
+  }
+
+  .room-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--astra-space-2) var(--astra-space-5);
+    margin: 0;
+    font-size: var(--astra-text-sm);
+  }
+
+  .room-facts div {
+    display: flex;
+    gap: var(--astra-space-2);
+  }
+
+  .room-facts dt {
+    color: var(--astra-color-fg-muted);
+  }
+
+  .room-facts dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .room-issues {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+  }
+
+  .room-issues:empty {
+    display: none;
+  }
+
+  .room-issues strong {
+    color: var(--issue-color);
+    font-weight: 600;
+  }
+
+  .room-trends {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-6);
+    margin-top: var(--astra-space-6);
+  }
+
+  /* sticks to the top as the page scrolls, over the charts */
+  .room-trends-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--astra-space-5);
+    padding: var(--astra-space-3) 0;
+    background: var(--astra-color-bg);
+  }
+
+  .room-trends-bar h2 {
+    margin: 0;
+    font-size: var(--astra-text-lg);
+    font-weight: 600;
+  }
+
+  /* breadcrumb (breadcrumb.ts): Comfort › Floor 2 › Room 201 */
+
+  .breadcrumb {
+    margin-bottom: var(--astra-space-5);
+  }
+
+  .breadcrumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--astra-text-sm);
+    color: var(--astra-color-fg-muted);
+  }
+
+  .breadcrumb li + li::before {
+    content: "›";
+    padding: 0 var(--astra-space-3);
+  }
+
+  .breadcrumb a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .breadcrumb a:hover {
+    color: var(--astra-color-fg);
+    text-decoration: underline;
+  }
+
+  .breadcrumb [aria-current="page"] {
+    color: var(--astra-color-fg);
+  }
+
+  /* range picker (range-picker.ts): a segmented control */
+
+  .range-picker {
+    display: inline-flex;
+    box-sizing: border-box;
+    height: var(--astra-control-height);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    overflow: hidden;
+  }
+
+  .range-picker button {
+    padding: 0 var(--astra-space-4);
+    border: 0;
+    background: var(--astra-color-hover);
+    color: var(--astra-color-fg);
+    font: inherit;
+    font-size: var(--astra-text-base);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .range-picker button + button {
+    border-left: 1px solid var(--astra-color-border);
+  }
+
+  .range-picker button:hover {
+    background: var(--astra-color-bg);
+  }
+
+  .range-picker button[aria-pressed="true"] {
+    background: var(--astra-color-highlight);
+    color: var(--astra-color-highlight-fg);
+    cursor: default;
+  }
+
+  .range-picker button:focus-visible {
+    outline: 2px solid var(--astra-color-accent);
+    outline-offset: -2px;
+  }
+}

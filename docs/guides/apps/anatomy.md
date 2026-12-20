@@ -48,7 +48,7 @@ List the app's id in `astra.json`, then restart Astra:
 
 ```json title="astra.json"
 {
-  "apps": ["equip", "refine"]
+  "apps": ["comfort", "equip", "findings", "refine"]
 }
 ```
 
