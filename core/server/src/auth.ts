@@ -13,6 +13,7 @@
 
 import type { HttpRoute } from "./http-route.ts";
 import { signinPage } from "./auth-signin.ts";
+import { Brand } from "./brand.ts";
 import type { Store } from "./store/store.ts";
 import type { User } from "./user.ts";
 
@@ -30,12 +31,23 @@ const SIGN_IN_DELAY_MS = 1000;
 const COOKIE_MAX_AGE_S = 400 * 24 * 60 * 60;
 
 export class Auth {
+  /** Users and their sessions. */
   readonly #store: Store;
+
+  /** How long a failed sign-in waits to answer, in ms. */
   readonly #delayMs: number;
 
-  /** Ctor; `delayMs` shortens the failed sign-in delay, for tests. */
-  constructor(store: Store, opts: { delayMs?: number } = {}) {
+  /** The name and artwork on the sign-in page. */
+  readonly #brand: Brand;
+
+  /**
+   * Ctor; `brand` marks the sign-in page, Astra's own if not
+   * given; `delayMs` shortens the failed sign-in delay, for
+   * tests.
+   */
+  constructor(store: Store, opts: { brand?: Brand; delayMs?: number } = {}) {
     this.#store = store;
+    this.#brand = opts.brand ?? Brand.of();
     this.#delayMs = opts.delayMs ?? SIGN_IN_DELAY_MS;
   }
 
@@ -64,7 +76,7 @@ export class Auth {
     if ((await this.currentUser(req)) !== undefined) {
       return redirect(next);
     }
-    return page(200, signinPage({ next }));
+    return page(200, signinPage(this.#brand, { next }));
   }
 
   /**
@@ -81,14 +93,14 @@ export class Auth {
     const next = safeNext(typeof nextField === "string" ? nextField : null);
     if (typeof username !== "string" || typeof password !== "string" || username === "" || password === "") {
       const error = "Enter your username and password.";
-      return page(400, signinPage({ next, username: typeof username === "string" ? username : "", error }));
+      return page(400, signinPage(this.#brand, { next, username: typeof username === "string" ? username : "", error }));
     }
 
     const user = await this.#store.users.authenticate(username, password);
     if (user === undefined) {
       // answer every failure at the same time after it arrived, to slow guessing
       await sleep(arrived + this.#delayMs - Date.now());
-      return page(401, signinPage({ next, username, error: "Wrong username or password." }));
+      return page(401, signinPage(this.#brand, { next, username, error: "Wrong username or password." }));
     }
 
     // a session this browser already had is replaced, not left behind

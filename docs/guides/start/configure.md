@@ -28,3 +28,8 @@ The port to listen on for HTTP. Defaults to `8080`.
 ## apps
 
 The ids of the apps to load, in order. Defaults to none.
+
+## brand
+
+Your name and artwork, in place of Astra's own; the Brand guide has the
+details. Defaults to none, for Astra's own.

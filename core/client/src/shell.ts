@@ -20,6 +20,7 @@
 //
 
 import { signout } from "./auth.ts";
+import type { BrandInfo } from "./brand-info.ts";
 import type { UserInfo } from "./user-info.ts";
 import { type ColorScheme, getColorScheme, setColorScheme } from "./color-scheme.ts";
 import { html, placeAbove, placeUnder } from "./dom.ts";
@@ -89,11 +90,11 @@ export class Shell {
   #busyTimer: ReturnType<typeof setTimeout> | undefined;
 
   /**
-   * Build the shell for `user`, showing the state of the live
-   * values in `liveStatus`, and mount it into `root`, replacing
-   * what it holds.
+   * Build the shell for `user`, marked with `brand`, showing the
+   * state of the live values in `liveStatus`, and mount it into
+   * `root`, replacing what it holds.
    */
-  constructor(root: HTMLElement, user: UserInfo, liveStatus: LiveStatus) {
+  constructor(root: HTMLElement, user: UserInfo, brand: BrandInfo, liveStatus: LiveStatus) {
     // init the project menu; hidden until the name loads, and
     // a plain label until there are other projects to move to
     this.#projName = html`<span class="shell-proj-name"></span>`;
@@ -115,7 +116,7 @@ export class Shell {
 
     // init rail
     this.#apps = html`<div class="shell-rail-apps"></div>`;
-    this.rail = rail(this.#apps);
+    this.rail = rail(brand, this.#apps);
 
     // init header
     this.#progress = html`<div class="shell-progress" role="progressbar" aria-label="Loading" hidden></div>`;
@@ -338,7 +339,7 @@ function fadeIn(elem: HTMLElement): void {
 const RAIL_KEY = "astra.rail";
 
 /**
- * The rail: the apps bar down the left side, holding the brand
+ * The rail: the apps bar down the left side, holding `brand`
  * and `apps`. Expanded, it shows the logo and each app's icon and
  * name; collapsed, only the brand's mark and the icons. The
  * choice is saved in the browser; with none, it starts collapsed
@@ -348,19 +349,19 @@ const RAIL_KEY = "astra.rail";
  * the pointer is over the rail or the handle has focus; a click
  * on its empty space; and the "[" key, outside a text field.
  */
-function rail(apps: HTMLElement): HTMLElement {
+function rail(brand: BrandInfo, apps: HTMLElement): HTMLElement {
   const handle = html`
     <button type="button" class="shell-rail-handle" aria-keyshortcuts="["></button>` as HTMLButtonElement;
   const elem = html`
     <nav class="shell-rail" aria-label="Apps">
       <a class="shell-brand" href="/" title="Home">
         <span class="shell-brand-logo">
-          <img class="shell-logo-light" src="/static/brand/astra-logo-shell-light.svg" alt="Astra">
-          <img class="shell-logo-dark" src="/static/brand/astra-logo-shell-dark.svg" alt="Astra">
+          <img class="shell-logo-light" src="${brand.logo.light}" alt="${brand.name}">
+          <img class="shell-logo-dark" src="${brand.logo.dark}" alt="${brand.name}">
         </span>
         <span class="shell-brand-mark">
-          <img class="shell-logo-light" src="/static/brand/astra-mark-shell-light.svg" alt="Astra">
-          <img class="shell-logo-dark" src="/static/brand/astra-mark-shell-dark.svg" alt="Astra">
+          <img class="shell-logo-light" src="${brand.mark.light}" alt="${brand.name}">
+          <img class="shell-logo-dark" src="${brand.mark.dark}" alt="${brand.name}">
         </span>
       </a>
       ${apps}

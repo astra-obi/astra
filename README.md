@@ -37,8 +37,10 @@ as needed:
 }
 ```
 
-Set `host` to `0.0.0.0` to reach Astra from other machines. Secrets go
-in `.env`, never in `astra.json`.
+Set `host` to `0.0.0.0` to reach Astra from other machines. Add a
+`brand` to show your own name and logos (see
+[docs/guides/start/brand.md](docs/guides/start/brand.md)). Secrets go in
+`.env`, never in `astra.json`.
 
 ## Commands
 

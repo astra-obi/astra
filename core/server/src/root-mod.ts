@@ -42,7 +42,7 @@ import type { TrendAggregate, TrendInterval, TrendQuery } from "@astra-obi/share
 import { can, isRouteAccess, routeAccesses } from "./access.ts";
 import type { Astrad } from "./astrad.ts";
 import { type Auth, signinUrl } from "./auth.ts";
-import { faviconLinks } from "./brand.ts";
+import type { Brand } from "./brand.ts";
 import { type Dx, DxRequestError } from "./dx.ts";
 import type { AppDef } from "./app-def.ts";
 import type { AppServerContext } from "./app-server-context.ts";
@@ -58,7 +58,6 @@ import type { User } from "./user.ts";
 // look up static resource dirs
 const clientJsDir    = dirname(fileURLToPath(import.meta.resolve("@astra-obi/client/internal/astra-ui")));
 const clientCssDir   = join(clientJsDir, "..", "css");
-const clientBrandDir = join(clientJsDir, "..", "brand");
 const clientFontsDir = join(clientJsDir, "..", "fonts");
 const clientIconsDir = join(clientJsDir, "..", "icons");
 const sharedDir      = dirname(fileURLToPath(import.meta.resolve("@astra-obi/shared/proj")));
@@ -86,7 +85,7 @@ export class RootMod extends HttpMod {
 
     super([
       // public endpoints
-      { method: "GET", path: "/static/brand/*", access: "public", handler: staticRouteHandler(clientBrandDir) },
+      ...astrad.brand.routes(),
       { method: "GET", path: "/static/fonts/*", access: "public", handler: staticRouteHandler(clientFontsDir) },
       ...auth.routes(),
 
@@ -136,9 +135,13 @@ export class RootMod extends HttpMod {
     ], {
       currentUser: (req) => auth.currentUser(req),
       // a page refused: signed out, go sign in and come back; else, say so
-      refusedPage: (req, status) => status === 401 ? redirect(signinUrl(pathOf(req))) : htmlResponse(noAccessHtml(), 403),
+      refusedPage: (req, status) => status === 401 ? redirect(signinUrl(pathOf(req))) : htmlResponse(noAccessHtml(astrad.brand), 403),
     });
+    this.#brand = astrad.brand;
   }
+
+  /** The brand, for the pages the server answers with itself. */
+  readonly #brand: Brand;
 
   /**
    * Service `req` by Astra's routes; for a browser asking for a page, a 404
@@ -153,13 +156,13 @@ export class RootMod extends HttpMod {
       res = await super.service(req);
     } catch (err) {
       console.error(err);
-      return htmlResponse(errorHtml(), 500);
+      return htmlResponse(errorHtml(this.#brand), 500);
     }
     if (res.status === 404) {
-      return htmlResponse(notFoundHtml(), 404);
+      return htmlResponse(notFoundHtml(this.#brand), 404);
     }
     if (res.status === 503) {
-      const page = htmlResponse(unavailableHtml(pathOf(req)), 503);
+      const page = htmlResponse(unavailableHtml(this.#brand, pathOf(req)), 503);
       page.headers.set("retry-after", res.headers.get("retry-after") ?? String(RETRY_AFTER));
       return page;
     }
@@ -454,6 +457,7 @@ function clientContext(astrad: Astrad, user: User) {
   return {
     version: astrad.cx.version,
     user: { username: user.username, name: user.name, admin: user.admin },
+    brand: { name: astrad.brand.name, logo: astrad.brand.logo, mark: astrad.brand.mark },
     apps: readableApps(astrad, user).map((app) => ({
       id: app.id,
       name: app.name,
@@ -527,7 +531,7 @@ async function indexHtml(astrad: Astrad, user: User): Promise<string> {
     .flatMap((app) => app.appCss.map((file) => clientUrl(app, file)))
     .map((url) => `\n  <link rel="stylesheet" href="${attr(v(url))}">`)
     .join("");
-  return page("Astra", coreCss, `
+  return page(astrad.brand, astrad.brand.name, coreCss, `
   <!-- boot: the import map, the client context, then the client: imported, so the import map versions it too -->
   <script type="importmap">${scriptJson({ imports })}</script>
   <script type="application/json" id="astra-client-context">${scriptJson(clientContext(astrad, user))}</script>
@@ -541,18 +545,19 @@ type Versioned = (url: string) => string;
 const coreCss = ["/static/css/tokens.css", "/static/css/icon.css", "/static/css/chart.css", "/static/css/shell.css"];
 
 /**
- * Return an HTML page titled `title`, with the stylesheets at the URLs `css`,
- * and `head`, in its head; `v` versions the stylesheet URLs.
+ * Return an HTML page titled `title`, with `brand`'s favicon,
+ * the stylesheets at the URLs `css`, and `head`, in its head;
+ * `v` versions the stylesheet URLs.
  */
-function page(title: string, css: string[], head: string, body = "", v: Versioned = (url) => url): string {
+function page(brand: Brand, title: string, css: string[], head: string, body = "", v: Versioned = (url) => url): string {
   const links = css.map((url) => `\n  <link rel="stylesheet" href="${attr(v(url))}">`).join("");
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${title}</title>
-  ${faviconLinks}
+  <title>${attr(title)}</title>
+  ${brand.faviconLink()}
   <link rel="preload" href="/static/fonts/inter-4-1.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     // apply the saved color scheme before the first paint, so it never flashes
@@ -568,13 +573,13 @@ function page(title: string, css: string[], head: string, body = "", v: Versione
 }
 
 /** Return the page for a page someone signed in cannot read. */
-function noAccessHtml(): string {
-  return messageHtml("403", "No access", "You do not have access to this page. Ask your admin if you need it.");
+function noAccessHtml(brand: Brand): string {
+  return messageHtml(brand, "403", "No access", "You do not have access to this page. Ask your admin if you need it.");
 }
 
 /** Return the Not found page: the same as the client's (error-page.ts). */
-function notFoundHtml(): string {
-  return messageHtml("404", "Page not found",
+function notFoundHtml(brand: Brand): string {
+  return messageHtml(brand, "404", "Page not found",
     "There is no page at this address. The link may be wrong, or the page may have moved.");
 }
 
@@ -583,8 +588,8 @@ function notFoundHtml(): string {
  * cannot be read now: the same as the client's (error-page.ts),
  * offering to try `path` again.
  */
-function unavailableHtml(path: string): string {
-  return messageHtml("503", "Project data unavailable",
+function unavailableHtml(brand: Brand, path: string): string {
+  return messageHtml(brand, "503", "Project data unavailable",
     "The project's data cannot be read right now. Try again in a minute, and if it keeps happening, tell your admin.",
     { href: path, label: "Try again" });
 }
@@ -593,17 +598,18 @@ function unavailableHtml(path: string): string {
  * Return the Error page for a page the server failed: the same as the
  * client's (error-page.ts), but with no details, which stay in the log.
  */
-function errorHtml(): string {
-  return messageHtml("500", "Something went wrong",
+function errorHtml(brand: Brand): string {
+  return messageHtml(brand, "500", "Something went wrong",
     "The server could not finish this request. Try again, and if it keeps happening, tell your admin.");
 }
 
 /**
- * Return a message page: a big `code`, a heading, a line of
- * text, and a link: home, unless `action` says.
+ * Return a message page, marked with `brand`: a big `code`, a
+ * heading, a line of text, and a link: home, unless `action`
+ * says.
  */
-function messageHtml(code: string, title: string, text: string, action = { href: "/", label: "Go home" }): string {
-  return page(`${title} - Astra`, coreCss, "", `
+function messageHtml(brand: Brand, code: string, title: string, text: string, action = { href: "/", label: "Go home" }): string {
+  return page(brand, `${title} - ${brand.name}`, coreCss, "", `
   <main class="shell-content">
     <div class="astra-error">
       <p class="astra-error-code">${code}</p>

@@ -1,7 +1,7 @@
 [
   {
     "label": "Getting started",
-    "items": ["index", "start/install", "start/configure"]
+    "items": ["index", "start/install", "start/configure", "start/brand"]
   },
   {
     "label": "Build apps",

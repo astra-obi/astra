@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import type { Astrad } from "../src/astrad.ts";
 import type { Auth } from "../src/auth.ts";
+import { Brand } from "../src/brand.ts";
 import { loadApp } from "../src/app-load.ts";
 import { RootMod } from "../src/root-mod.ts";
 import type { CoreContext } from "../src/core-context.ts";
@@ -60,11 +61,12 @@ afterEach(async () => {
  * from `u`. With `dxDown`, the dx fails every read, so the
  * project is unavailable; with `authDown`, finding the user
  * fails, so every page does. With `other`, it serves project 9
- * too, after 7, whose dx is "up" or "down".
+ * too, after 7, whose dx is "up" or "down". With `brand`, its
+ * pages are marked with that, not Astra's own.
  */
 async function modAs(
   u: User,
-  opts: { dxDown?: boolean; authDown?: boolean; other?: "up" | "down" } = {},
+  opts: { dxDown?: boolean; authDown?: boolean; other?: "up" | "down"; brand?: Brand } = {},
 ): Promise<RootMod> {
   const dx = fakeDx({ id: 7, name: "Test" }, opts.dxDown ?? false, 72.5);
   const dxs = [dx as unknown as Dx];
@@ -77,7 +79,7 @@ async function modAs(
   const projs = new ProjService(dxs, log, { retryGap: 0 });
   const cx = { version: "0.0.0", log, projs } as unknown as CoreContext;
   const app = await loadApp(appDir, "demo", log);
-  const astrad = { cx, apps: [app] } as unknown as Astrad;
+  const astrad = { cx, apps: [app], brand: opts.brand ?? Brand.of() } as unknown as Astrad;
   const currentUser = async () => {
     if (opts.authDown) {
       throw new Error("auth down");
@@ -327,6 +329,23 @@ describe("RootMod error pages", () => {
 
   test("a fetch the server fails still throws, for httpd to answer 500", async () => {
     await assert.rejects(get(await modAs(user(), { authDown: true }), "/data/proj/7", "application/json"), /auth down/);
+  });
+});
+
+describe("RootMod brand", () => {
+  test("pages show the brand's name and favicon, and the client gets its artwork", async () => {
+    const mod = await modAs(user(), { brand: Brand.of({ name: "Kestrel" }) });
+    const html = await (await get(mod, "/proj/7/app/demo", PAGE)).text();
+    assert.match(html, /<title>Kestrel<\/title>/);
+    assert.match(html, /<link rel="icon" href="\/static\/brand\/favicon.svg">/);
+    assert.match(html, /"brand":\{"name":"Kestrel","logo":\{"light":"\/static\/brand\/logo-light.svg"/);
+    assert.match(await (await get(mod, "/nope", PAGE)).text(), /<title>Page not found - Kestrel<\/title>/);
+  });
+
+  test("its images are served at their URLs", async () => {
+    const res = await get(await modAs(user(), { brand: Brand.of({ name: "Kestrel" }) }), "/static/brand/signin-light.png");
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "image/png");
   });
 });
 

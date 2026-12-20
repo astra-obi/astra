@@ -126,7 +126,7 @@ export class Router {
       const first = this.#apps.keys().next();
       if (first.done) {
         this.#hideSidebar();
-        this.#renderMessage({ title: "Astra", body: [document.createTextNode("No apps")] });
+        this.#renderMessage({ title: "No apps", body: [document.createTextNode("No apps")] });
         return;
       }
       history.replaceState(null, "", pageUrl(first.value));
@@ -183,7 +183,7 @@ export class Router {
       return;
     }
     this.#current = page;
-    document.title = `${page.title} - Astra`;
+    document.title = `${page.title} - ${this.#session.brand.name}`;
     this.#swapSidebar();
     this.#shell.stopLoading();
     this.#shell.setContent(html`<div class="app-${id}">${content}</div>`);
@@ -260,7 +260,7 @@ export class Router {
 
   /** Show one of Astra's pages: Not found, Error. */
   #renderMessage(page: MessagePage): void {
-    document.title = `${page.title} - Astra`;
+    document.title = `${page.title} - ${this.#session.brand.name}`;
     this.#shell.stopLoading();
     this.#swapSidebar();
     this.#shell.setContent(...page.body);

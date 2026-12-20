@@ -13,6 +13,7 @@
 //
 
 import { Auth } from "./auth.ts";
+import { Brand } from "./brand.ts";
 import { Crond } from "./crond.ts";
 import type { AppDef } from "./app-def.ts";
 import { loadApp } from "./app-load.ts";
@@ -44,9 +45,13 @@ export class Astrad {
   /** Background jobs for this daemon. */
   #crond: Crond | undefined;
 
+  /** Name and artwork marking every page, from astra.json. */
+  readonly brand: Brand;
+
   /** Ctor. */
   constructor(cx: CoreContext) {
     this.cx = cx;
+    this.brand = Brand.of(cx.config.brand);
   }
 
   /**
@@ -106,7 +111,7 @@ export class Astrad {
     this.#crond = crond;
 
     // start httpd
-    this.#httpd = await serve({ host, port, mod: new RootMod(this, new Auth(store)) });
+    this.#httpd = await serve({ host, port, mod: new RootMod(this, new Auth(store, { brand: this.brand })) });
     log.ok(`listening on http://${host}:${port}`);
   }
 

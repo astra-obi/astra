@@ -10,26 +10,29 @@
 // dark setting.
 //
 
-import { faviconLinks } from "./brand.ts";
+import type { Brand } from "./brand.ts";
 
-/** Return the sign-in page; `username` and `error` are shown again after a failure. */
-export function signinPage(opts: { next: string; username?: string; error?: string }): string {
+/**
+ * Return the sign-in page, marked with `brand`; `username` and
+ * `error` are shown again after a failure.
+ */
+export function signinPage(brand: Brand, opts: { next: string; username?: string; error?: string }): string {
   const { next, username = "", error = "" } = opts;
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in - Astra</title>
-  ${faviconLinks}
+  <title>Sign in - ${escape(brand.name)}</title>
+  ${brand.faviconLink()}
   <style>${css}</style>
 </head>
 <body>
   <main>
     <form method="post" action="/auth/signin">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="/static/brand/astra-logo-dark.png">
-        <img src="/static/brand/astra-logo-light.png" alt="Astra">
+        <source media="(prefers-color-scheme: dark)" srcset="${brand.signin.dark}">
+        <img src="${brand.signin.light}" alt="${escape(brand.name)}">
       </picture>
       <input type="hidden" name="next" value="${escape(next)}">
       <label for="username">Username</label>
