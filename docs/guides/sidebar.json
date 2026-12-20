@@ -2,5 +2,9 @@
   {
     "label": "Getting started",
     "items": ["index", "start/install", "start/configure"]
+  },
+  {
+    "label": "Build apps",
+    "items": ["apps/anatomy", "apps/pages", "apps/server"]
   }
 ]
