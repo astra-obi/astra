@@ -125,6 +125,316 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* home (equip-page.ts): an overview, a column of sections */
+
+  .equip-home {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-7);
+    max-width: 960px;
+  }
+
+  .equip-home h2 {
+    margin: 0 0 var(--astra-space-4);
+  }
+
+  .equip-home-head h1 {
+    margin: var(--astra-space-2) 0 0;
+    font-size: var(--astra-text-2xl);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .equip-home-head p {
+    margin: 0;
+  }
+
+  .equip-home-sub {
+    margin-top: var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+  }
+
+  /* the mix by kind: a thin bar of segments, a gap apart */
+  .equip-mix {
+    display: flex;
+    gap: 2px;
+    height: 6px;
+    margin-top: var(--astra-space-5);
+    overflow: hidden;
+    border-radius: 3px;
+  }
+
+  /* a tile per kind: a dot of its bar color, a big count, its
+     name; a button, opening its popup */
+
+  .equip-kinds {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--astra-space-4);
+  }
+
+  .equip-kind {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--astra-space-1) var(--astra-space-4);
+    width: 100%;
+    padding: var(--astra-space-5);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-bg);
+    color: var(--astra-color-fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 120ms, box-shadow 120ms;
+  }
+
+  .equip-kind:hover {
+    border-color: var(--astra-color-fg-muted);
+  }
+
+  .equip-kind:focus-visible {
+    outline: 2px solid var(--astra-color-accent);
+    outline-offset: 1px;
+  }
+
+  .equip-kind-icon {
+    display: grid;
+    grid-row: span 2;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-selected);
+    color: var(--astra-color-accent);
+    position: relative;
+  }
+
+  /* its bar color, a dot on the icon's corner */
+  .equip-kind-icon::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 8px;
+    height: 8px;
+    border: 2px solid var(--astra-color-bg);
+    border-radius: 50%;
+    background: var(--kind-color);
+  }
+
+  .equip-kind-icon .astra-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .equip-kind-count {
+    font-size: var(--astra-text-2xl);
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .equip-kind-label {
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+  }
+
+  /* a kind's popup: its equipment by type, scrolling if long */
+
+  .equip-popup {
+    position: fixed;
+    inset: auto;
+    width: 280px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-bg);
+    color: var(--astra-color-fg);
+    box-shadow: var(--astra-shadow);
+  }
+
+  .equip-popup-head {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-3);
+    padding: var(--astra-space-4) var(--astra-space-5);
+    border-bottom: 1px solid var(--astra-color-border);
+    font-weight: 600;
+  }
+
+  .equip-popup-head .astra-icon {
+    color: var(--astra-color-accent);
+  }
+
+  .equip-popup-count {
+    margin-left: auto;
+    color: var(--astra-color-fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .equip-popup-body {
+    max-height: 320px;
+    overflow-y: auto;
+    padding: var(--astra-space-3) var(--astra-space-5) var(--astra-space-4);
+  }
+
+  .equip-popup-group + .equip-popup-group {
+    margin-top: var(--astra-space-4);
+  }
+
+  .equip-popup-group p {
+    margin: 0 0 var(--astra-space-2);
+  }
+
+  .equip-popup-group ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .equip-popup-group a {
+    display: block;
+    margin: 0 calc(-1 * var(--astra-space-3));
+    padding: var(--astra-space-2) var(--astra-space-3);
+    border-radius: var(--astra-radius-md);
+    color: var(--astra-color-fg);
+    text-decoration: none;
+  }
+
+  .equip-popup-group a:hover {
+    background: var(--astra-color-hover);
+    color: var(--astra-color-accent);
+  }
+
+  /* systems: a row each, its top's icon and name, then chips of
+     the kinds under it, then its size */
+
+  .equip-systems {
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    list-style: none;
+  }
+
+  .equip-system {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-4);
+    padding: var(--astra-space-4) var(--astra-space-5);
+  }
+
+  .equip-system + .equip-system {
+    border-top: 1px solid var(--astra-color-border);
+  }
+
+  .equip-system-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+    color: var(--astra-color-fg-muted);
+  }
+
+  .equip-system-icon .astra-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .equip-system-title {
+    display: flex;
+    flex-direction: column;
+    width: 220px;
+    min-width: 0;
+  }
+
+  .equip-system-title a {
+    color: var(--astra-color-fg);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .equip-system-title a:hover {
+    color: var(--astra-color-accent);
+    text-decoration: underline;
+  }
+
+  .equip-system-title span {
+    overflow: hidden;
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .equip-system-mix {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: var(--astra-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .equip-system-mix li {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-2);
+    padding: var(--astra-space-1) var(--astra-space-3);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+    font-size: var(--astra-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .equip-system-mix .astra-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--astra-color-fg-muted);
+  }
+
+  .equip-system-size {
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+    white-space: nowrap;
+  }
+
+  /* home with no equipment: a quiet note in the middle */
+
+  .equip-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 360px;
+    margin: var(--astra-space-8) auto 0;
+    color: var(--astra-color-fg-muted);
+    text-align: center;
+  }
+
+  .equip-empty .astra-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: var(--astra-space-4);
+  }
+
+  .equip-empty h1 {
+    margin: 0 0 var(--astra-space-3);
+    color: var(--astra-color-fg);
+    font-size: var(--astra-text-lg);
+    font-weight: 600;
+  }
+
+  .equip-empty p {
+    margin: 0;
+  }
+
   /* breadcrumb (breadcrumb.ts): Equipment › AHU-1 › VAV-2 */
 
   .breadcrumb {
