@@ -9,7 +9,9 @@
 //            icons
 //   header   the project menu, and the account menu
 //   sidebar  the current app's sidebar, left of the content; hidden if none
-//   content  the current view
+//   content  the current view; dimmed while the next one loads
+//
+// A new view, or a new sidebar, fades in (shell.css).
 //   live     the live values indicator, in the bottom-right corner while
 //            the page reads live values
 //
@@ -110,7 +112,10 @@ export class Shell {
     root.replaceChildren(this.rail, this.header, this.sidebar, this.content, liveIndicator(liveStatus));
   }
 
-  /** Show `elem` in the sidebar, or hide the sidebar if null. */
+  /**
+   * Show `elem` in the sidebar, fading it in, or hide the
+   * sidebar if null.
+   */
   setSidebar(elem: HTMLElement | null): void {
     if (elem === null) {
       this.sidebar.replaceChildren();
@@ -118,7 +123,27 @@ export class Shell {
     } else {
       this.sidebar.replaceChildren(elem);
       this.sidebar.hidden = false;
+      fadeIn(this.sidebar);
     }
+  }
+
+  /**
+   * Show `nodes` as the content, in place of what it holds,
+   * fading them in.
+   */
+  setContent(...nodes: Node[]): void {
+    this.content.replaceChildren(...nodes);
+    this.content.classList.remove("is-leaving");
+    fadeIn(this.content);
+  }
+
+  /**
+   * Dim the content, and stop it taking clicks: the view it
+   * holds is leaving, and the next is loading. `setContent`
+   * undoes it.
+   */
+  dimContent(): void {
+    this.content.classList.add("is-leaving");
   }
 
   /** Show `name` as the current project's; its title holds it whole, for a name cut short. */
@@ -188,6 +213,21 @@ export class Shell {
       return link;
     }));
   }
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Fade in
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Fade `elem` in from clear, starting over if it is already
+ * fading: its animation runs again only after a style change
+ * without the class, so reading its width in between makes one.
+ */
+function fadeIn(elem: HTMLElement): void {
+  elem.classList.remove("is-entering");
+  void elem.offsetWidth;
+  elem.classList.add("is-entering");
 }
 
 //////////////////////////////////////////////////////////////////////////

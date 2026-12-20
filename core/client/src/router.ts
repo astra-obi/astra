@@ -31,6 +31,10 @@
 // lifecycle (page.ts): it loads and renders the page once, and
 // ends its context before it shows the next.
 //
+// While the next page loads, the shell dims the one leaving,
+// which no longer takes clicks; what comes next fades in
+// (shell.ts).
+//
 
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
@@ -114,6 +118,7 @@ export class Router {
     const shown = ++this.#shown;
     this.#sidebarNext = undefined;
     this.#hideCurrent();
+    this.#shell.dimContent();
     const segs = splitPath(location.pathname);
     if (segs === undefined || segs[0] !== "proj" || segs.length < 2) {
       this.#hideSidebar();
@@ -187,7 +192,7 @@ export class Router {
     this.#current = page;
     document.title = `${page.title} - Astra`;
     this.#swapSidebar();
-    this.#shell.content.replaceChildren(html`<div class="app-${id}">${content}</div>`);
+    this.#shell.setContent(html`<div class="app-${id}">${content}</div>`);
   }
 
   /**
@@ -281,7 +286,7 @@ export class Router {
   #renderMessage(page: MessagePage): void {
     document.title = `${page.title} - Astra`;
     this.#swapSidebar();
-    this.#shell.content.replaceChildren(...page.body);
+    this.#shell.setContent(...page.body);
   }
 
   /** Follow a plain left click on a link within the current project in the page. */

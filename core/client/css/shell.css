@@ -564,6 +564,29 @@ body {
   grid-area: content;
   min-width: 0;
   padding: var(--astra-space-6);
+  transition: opacity 120ms ease-out;
+}
+
+/* moving to another page (shell.ts): the page leaving dims at
+   once, while the next loads, and takes no clicks, as it has
+   ended; the next, and a new app's sidebar, fade in. Both are
+   quick and quiet: they smooth the change, not draw the eye.
+   Each fades in from clear, so a dim cut short by a quick load
+   never shows */
+.shell-content.is-leaving {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.shell-content.is-entering,
+.shell-sidebar.is-entering {
+  animation: shell-fade-in 150ms ease-out;
+}
+
+@keyframes shell-fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* loading, and the Not found and Error pages (error-page.ts; root-mod.ts
