@@ -16,8 +16,8 @@ export interface AppInfo {
   /** App display name. */
   readonly name: string;
 
-  /** Name of the app's icon, such as "building". */
-  readonly icon: string;
+  /** URL of the app's icon, if it has one. */
+  readonly icon?: string;
 
   /** App version. */
   readonly version: string;

@@ -46,13 +46,21 @@
     background: var(--astra-color-hover);
   }
 
+  /* the selected row: highlighted, its text, icons and count in
+     the highlight's text color */
   [role="treeitem"][aria-selected="true"] > .tree-row {
-    background: var(--astra-color-selected);
+    background: var(--astra-color-highlight);
+    color: var(--astra-color-highlight-fg);
   }
 
   [role="treeitem"]:focus-visible > .tree-row {
     outline: 2px solid var(--astra-color-accent);
     outline-offset: -2px;
+  }
+
+  /* on the highlight, the accent ring would not show */
+  [role="treeitem"][aria-selected="true"]:focus-visible > .tree-row {
+    outline-color: var(--astra-color-highlight-fg);
   }
 
   .tree-toggle {
@@ -85,8 +93,14 @@
     color: var(--astra-color-fg-muted);
   }
 
-  [role="treeitem"][aria-selected="true"] > .tree-row > .astra-icon {
+  [role="treeitem"][aria-selected="true"] > .tree-row > .astra-icon,
+  [role="treeitem"][aria-selected="true"] > .tree-row > .tree-toggle,
+  [role="treeitem"][aria-selected="true"] > .tree-row > .tree-count {
     color: inherit;
+  }
+
+  [role="treeitem"][aria-selected="true"] > .tree-row > .tree-toggle:not(:empty):hover {
+    background: color-mix(in srgb, var(--astra-color-highlight-fg) 20%, transparent);
   }
 
   .tree-label {
@@ -368,8 +382,8 @@
   }
 
   .range-picker button[aria-pressed="true"] {
-    background: var(--astra-color-selected);
-    color: var(--astra-color-accent);
+    background: var(--astra-color-highlight);
+    color: var(--astra-color-highlight-fg);
     cursor: default;
   }
 

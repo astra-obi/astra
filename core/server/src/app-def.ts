@@ -23,7 +23,7 @@ export class AppDef {
   constructor(
     id: string,
     name: string,
-    icon: string,
+    icon: string | undefined,
     version: string,
     dir: string,
     appJs: string,
@@ -51,10 +51,10 @@ export class AppDef {
   readonly name: string;
 
   /**
-   * Name of its icon, from app.json `icon`, in the apps bar: one
-   * of the client's icons, such as "building".
+   * Path of its app.json `icon`, relative to `dir`, if it has
+   * one: a one-color SVG, which the shell draws in its own colors.
    */
-  readonly icon: string;
+  readonly icon: string | undefined;
 
   /** App version. */
   readonly version: string;

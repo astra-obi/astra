@@ -86,20 +86,33 @@ describe("loadApp client files", () => {
 });
 
 describe("loadApp icon", () => {
-  test("uses the icon app.json names", async () => {
-    await writeApp({ icon: "building", app: "src/client/demo.ts" }, ["src/client/demo.ts"]);
+  test("loads the icon app.json names", async () => {
+    await writeApp({ icon: "src/client/icon.svg", app: "src/client/demo.ts" },
+      ["src/client/demo.ts", "src/client/icon.svg"]);
     const app = await loadApp(appDir, "demo", log);
-    assert.equal(app.icon, "building");
+    assert.equal(app.icon, "src/client/icon.svg");
   });
 
-  test("uses a plain app icon when app.json names none", async () => {
+  test("loads an app with no icon", async () => {
     await writeApp({ app: "src/client/demo.ts" }, ["src/client/demo.ts"]);
     const app = await loadApp(appDir, "demo", log);
-    assert.equal(app.icon, "app-window");
+    assert.equal(app.icon, undefined);
   });
 
-  test("refuses an icon that is not an icon name", async () => {
-    await writeApp({ icon: "../logo.svg", app: "src/client/demo.ts" }, ["src/client/demo.ts"]);
-    await assertBad(/icon must be an icon name/);
+  test("refuses an icon that is not an SVG", async () => {
+    await writeApp({ icon: "src/client/icon.png", app: "src/client/demo.ts" },
+      ["src/client/demo.ts", "src/client/icon.png"]);
+    await assertBad(/icon must be the path of an .svg file/);
+  });
+
+  test("refuses an icon outside the client's folder", async () => {
+    await writeApp({ icon: "icon.svg", app: "src/client/demo.ts" },
+      ["src/client/demo.ts", "icon.svg"]);
+    await assertBad(/icon must be in the client's folder/);
+  });
+
+  test("refuses a missing icon", async () => {
+    await writeApp({ icon: "src/client/icon.svg", app: "src/client/demo.ts" }, ["src/client/demo.ts"]);
+    await assertBad(/no such file: src\/client\/icon.svg/);
   });
 });

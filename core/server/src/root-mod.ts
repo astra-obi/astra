@@ -389,7 +389,7 @@ function clientContext(astrad: Astrad, user: User) {
     apps: readableApps(astrad, user).map((app) => ({
       id: app.id,
       name: app.name,
-      icon: app.icon,
+      icon: app.icon === undefined ? undefined : clientUrl(app, app.icon),
       version: app.version,
       appJs: clientUrl(app, app.appJs),
     })),

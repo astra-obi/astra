@@ -30,7 +30,11 @@ body {
 /* rail: the apps bar (shell.ts). It stays in view as the page
    scrolls. Its items line their icons up on one column, whether
    it is expanded or collapsed, so collapsing moves nothing but the
-   labels; collapsed, the brand's mark takes the logo's place */
+   labels; collapsed, the brand's mark takes the logo's place. Its
+   items clip their own overflow, not the rail, so the handle can
+   sit across its edge; it stacks over the header for the handle
+   too. A click on its empty space toggles it: the pointer shows
+   which way */
 
 .shell-rail {
   grid-area: rail;
@@ -42,15 +46,60 @@ body {
   box-sizing: border-box;
   width: 200px;
   height: 100vh;
+  z-index: 3;
   padding: 0 var(--astra-space-3) var(--astra-space-4);
-  overflow: hidden;
   border-right: 1px solid var(--astra-color-border);
   background: var(--astra-color-chrome);
+  cursor: w-resize;
   transition: width 120ms ease-out;
 }
 
 .shell-rail.is-collapsed {
   width: 56px;
+  cursor: e-resize;
+}
+
+/* the handle: a round button across the rail's right edge, near
+   its bottom, away from the brand and the header; shown while the
+   pointer is over the rail, or it has focus */
+.shell-rail-handle {
+  position: absolute;
+  bottom: var(--astra-space-6);
+  right: -12px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--astra-color-border);
+  border-radius: 50%;
+  background: var(--astra-color-bg);
+  color: var(--astra-color-fg-muted);
+  box-shadow: 0 1px 3px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 40%));
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+
+.shell-rail:hover .shell-rail-handle,
+.shell-rail-handle:focus-visible {
+  opacity: 1;
+}
+
+.shell-rail-handle:hover {
+  border-color: var(--astra-color-fg-muted);
+  color: var(--astra-color-fg);
+}
+
+.shell-rail-handle:focus-visible {
+  outline: 2px solid var(--astra-color-accent);
+  outline-offset: 2px;
+}
+
+.shell-rail-handle svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* the brand link is as tall as the header, beside it, and as wide
@@ -62,6 +111,7 @@ body {
   height: 56px;
   margin: 0 calc(-1 * var(--astra-space-3)) var(--astra-space-3);
   padding: 0 14px;
+  overflow: hidden;
 }
 
 /* clicks go to the link, never the image: Safari's Live Text lays
@@ -92,32 +142,42 @@ body {
   gap: var(--astra-space-1);
 }
 
-/* an app link, or the collapse button: icon, then label */
+/* an app link: icon, then label */
 .shell-rail-item {
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--astra-space-4);
   box-sizing: border-box;
   width: 100%;
-  height: 36px;
-  padding: 0 10px;
-  border: 0;
+  height: 40px;
+  padding: 0 6px;
+  overflow: hidden;
   border-radius: var(--astra-radius-md);
-  background: none;
   color: var(--astra-color-fg-muted);
-  font: inherit;
   font-weight: 500;
-  text-align: left;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
 
+/* an app's own icon is 28px, as wide as the brand's mark, and the
+   plain icon of an app with none 20px in the same room, so every
+   icon centers on one column, under the mark */
 .shell-rail-item svg {
   flex: none;
   width: 20px;
   height: 20px;
+  margin: 4px;
+}
+
+/* an app's own icon (shell.ts appIcon): its SVG as a mask over the
+   text color */
+.shell-rail-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: currentColor;
+  mask: var(--app-icon) center / contain no-repeat;
 }
 
 .shell-rail.is-collapsed .shell-rail-label {
@@ -134,26 +194,12 @@ body {
   outline-offset: -2px;
 }
 
-/* the current app: accent, with a bar on the rail's left edge */
+/* the current app: filled with the selection color, as a selected
+   row is; collapsed, that is a tile behind its icon */
 .shell-rail-item[aria-current="page"] {
-  background: var(--astra-color-hover);
+  background: var(--astra-color-selected);
   color: var(--astra-color-accent);
   font-weight: 600;
-}
-
-.shell-rail-item[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: calc(-1 * var(--astra-space-3));
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: currentColor;
-}
-
-.shell-rail-toggle {
-  margin-top: auto;
 }
 
 /* header */
@@ -422,7 +468,8 @@ body {
 }
 
 .shell-segmented button[aria-pressed="true"] {
-  background: var(--astra-color-selected);
+  background: var(--astra-color-highlight);
+  color: var(--astra-color-highlight-fg);
 }
 
 /* live values indicator (shell.ts): fixed in the bottom-right

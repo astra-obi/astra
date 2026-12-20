@@ -19,9 +19,6 @@ import type { Log } from "./log.ts";
  */
 const KNOWN = ["id", "name", "icon", "version", "astra", "app", "app_css", "server"];
 
-/** The icon of an app whose app.json names none. */
-const DEFAULT_ICON = "app-window";
-
 /**
  * Load app `id` from {appDir}/app-{id}/app.json, and construct its server
  * side: the class its "server" module default-exports, or a plain
@@ -67,12 +64,12 @@ export async function loadApp(appDir: string, id: string, log: Log): Promise<App
   if (fields.id !== id) {
     throw bad(`id must be "${id}", to match its folder: ${JSON.stringify(fields.id)}`);
   }
-  const { name, icon = DEFAULT_ICON, version, app: appJs, app_css: appCss = [], server: serverJs } = fields;
+  const { name, icon, version, app: appJs, app_css: appCss = [], server: serverJs } = fields;
   if (typeof name !== "string" || name === "") {
     throw bad("name must be a non-empty string");
   }
-  if (typeof icon !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(icon)) {
-    throw bad(`icon must be an icon name, such as "building": ${JSON.stringify(icon)}`);
+  if (icon !== undefined && (typeof icon !== "string" || !isInside(icon) || !icon.endsWith(".svg"))) {
+    throw bad(`icon must be the path of an .svg file inside the app's folder: ${JSON.stringify(icon)}`);
   }
   if (typeof version !== "string" || version === "") {
     throw bad(`version must be a non-empty string, such as "1.0.0"`);
@@ -99,13 +96,16 @@ export async function loadApp(appDir: string, id: string, log: Log): Promise<App
       throw bad(`app_css must be in the client's folder, ${clientDir}/: ${JSON.stringify(css)}`);
     }
   }
+  if (icon !== undefined && !isInside(relative(clientDir, normalize(icon)))) {
+    throw bad(`icon must be in the client's folder, ${clientDir}/: ${JSON.stringify(icon)}`);
+  }
   if (serverJs !== undefined && isInside(relative(clientDir, normalize(serverJs)))) {
     throw bad(`server must not be in the client's folder, which is served to browsers: ${JSON.stringify(serverJs)}`);
   }
 
   // the client's files must be there: browsers ask for them later, where a
   // missing one would fail quietly
-  for (const f of [appJs, ...appCss]) {
+  for (const f of [appJs, ...appCss, ...(icon === undefined ? [] : [icon])]) {
     try {
       await access(join(dir, f));
     } catch {

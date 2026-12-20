@@ -76,7 +76,11 @@
   --astra-color-fg-muted: light-dark(#5b616b, #9aa1ab);
   --astra-color-border: light-dark(#e2e8f0, #1e293b);
   --astra-color-hover: light-dark(#f1f5f9, #1e293b);
-  --astra-color-selected: light-dark(#ebe9fa, #24214b);
+  --astra-color-selected: light-dark(#e6ebfe, #1f2a55);
+  --astra-color-highlight: #5b4bd6;
+  --astra-color-highlight-fg: #ffffff;
+  --astra-color-primary: #5b4bd6;
+  --astra-color-primary-fg: #ffffff;
   --astra-color-accent: light-dark(#5b4bd6, #a59cf7);
   --astra-color-fault: light-dark(#b42318, #f97066);
   --astra-color-warn: light-dark(#b54708, #fdb022);

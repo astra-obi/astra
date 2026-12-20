@@ -5,7 +5,8 @@
 // Shell: the frame around every view
 //
 //   rail     the apps bar, down the left side: brand (a link to /), a
-//            link per app, and a button to collapse it to icons
+//            link per app, and a handle on its edge to collapse it to
+//            icons
 //   header   the project menu, and the account menu
 //   sidebar  the current app's sidebar, left of the content; hidden if none
 //   content  the current view
@@ -142,12 +143,13 @@ export class Shell {
   /**
    * Set the apps in the rail: a link per app, in order, to its
    * home in the current project, with its icon and name; the name
-   * is its tooltip too, for the collapsed rail.
+   * is its tooltip too, for the collapsed rail. `icon` is the URL
+   * of the app's icon, if it has one.
    */
-  setApps(apps: { id: string; label: string; icon: string }[]): void {
+  setApps(apps: { id: string; label: string; icon?: string }[]): void {
     this.#apps.replaceChildren(...apps.map((app) => html`
       <a class="shell-rail-item" href="${pageUrl(app.id)}" data-app="${app.id}" title="${app.label}">
-        ${icon(app.icon)}<span class="shell-rail-label">${app.label}</span>
+        ${appIcon(app.icon)}<span class="shell-rail-label">${app.label}</span>
       </a>`));
   }
 
@@ -196,14 +198,19 @@ export class Shell {
 const RAIL_KEY = "astra.rail";
 
 /**
- * The rail: the apps bar down the left side, holding the brand,
- * `apps`, and a button to collapse it. Expanded, it shows the
- * logo and each app's icon and name; collapsed, only the brand's
- * mark and the icons. The choice is saved in the browser; with
- * none, it starts collapsed on a narrow window.
+ * The rail: the apps bar down the left side, holding the brand
+ * and `apps`. Expanded, it shows the logo and each app's icon and
+ * name; collapsed, only the brand's mark and the icons. The
+ * choice is saved in the browser; with none, it starts collapsed
+ * on a narrow window.
+ *
+ * Three ways toggle it: the handle on its right edge, shown while
+ * the pointer is over the rail or the handle has focus; a click
+ * on its empty space; and the "[" key, outside a text field.
  */
 function rail(apps: HTMLElement): HTMLElement {
-  const toggle = html`<button type="button" class="shell-rail-item shell-rail-toggle"></button>` as HTMLButtonElement;
+  const handle = html`
+    <button type="button" class="shell-rail-handle" aria-keyshortcuts="["></button>` as HTMLButtonElement;
   const elem = html`
     <nav class="shell-rail" aria-label="Apps">
       <a class="shell-brand" href="/" title="Home">
@@ -217,27 +224,46 @@ function rail(apps: HTMLElement): HTMLElement {
         </span>
       </a>
       ${apps}
-      ${toggle}
+      ${handle}
     </nav>`;
 
   const show = (collapsed: boolean) => {
     elem.classList.toggle("is-collapsed", collapsed);
     const label = collapsed ? "Expand" : "Collapse";
-    toggle.replaceChildren(
-      icon(collapsed ? "layout-sidebar-left-expand" : "layout-sidebar-left-collapse"),
-      html`<span class="shell-rail-label">${label}</span>`,
-    );
-    toggle.title = label;
-    toggle.setAttribute("aria-expanded", String(!collapsed));
+    handle.replaceChildren(icon(collapsed ? "chevron-right" : "chevron-left"));
+    handle.title = `${label} ([)`;
+    handle.setAttribute("aria-label", label);
+    handle.setAttribute("aria-expanded", String(!collapsed));
   };
-  toggle.addEventListener("click", () => {
-    const collapsed = !elem.classList.contains("is-collapsed");
+  const set = (collapsed: boolean) => {
     try {
       localStorage.setItem(RAIL_KEY, collapsed ? "collapsed" : "expanded");
     } catch {
       // not saved, but still applied for this visit
     }
     show(collapsed);
+  };
+  const isCollapsed = () => elem.classList.contains("is-collapsed");
+
+  handle.addEventListener("click", () => set(!isCollapsed()));
+
+  // empty space: not a link or button, nor inside one. The path
+  // is the one at the click: the handle's own click may already
+  // have replaced the element clicked, which then has no parent
+  elem.addEventListener("click", (e) => {
+    const onControl = e.composedPath().some((n) => n instanceof Element && n.matches("a, button"));
+    if (!onControl) {
+      set(!isCollapsed());
+    }
+  });
+
+  // the key, unless it is typing into a field or held with others
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "[" || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) {
+      return;
+    }
+    e.preventDefault();
+    set(!isCollapsed());
   });
 
   let saved: string | null = null;
@@ -247,6 +273,29 @@ function rail(apps: HTMLElement): HTMLElement {
     // storage unavailable (private modes): use the default
   }
   show(saved === null ? matchMedia("(max-width: 1399px)").matches : saved === "collapsed");
+  return elem;
+}
+
+/** Whether `target` takes typed text: a text field, or editable content. */
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return target.isContentEditable || target.matches("input, textarea, select");
+}
+
+/**
+ * Return an app's icon for the rail, from the URL of its SVG: the
+ * SVG is a mask, filled with the rail's text color, so the icon
+ * takes the rail's colors, for hover and the current app too.
+ * With no URL, a plain app icon.
+ */
+function appIcon(url: string | undefined): Element {
+  if (url === undefined) {
+    return icon("app-window");
+  }
+  const elem = html`<span class="shell-rail-icon"></span>`;
+  elem.style.setProperty("--app-icon", `url("${url}")`);
   return elem;
 }
 

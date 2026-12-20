@@ -63,7 +63,9 @@ const css = `
     --fg: light-dark(#111318, #e6e8eb);
     --muted: light-dark(#5b616b, #9aa1ab);
     --border: light-dark(#e2e8f0, #1e293b);
-    --focus: light-dark(#ebe9fa, #24214b);
+    --focus: light-dark(#5b4bd6, #a59cf7);
+    --primary: #5b4bd6;
+    --primary-fg: #ffffff;
     --error: light-dark(#b42318, #f97066);
   }
   body { margin: 0; background: var(--bg); color: var(--fg); font-family: "Inter", system-ui, sans-serif;
@@ -71,22 +73,24 @@ const css = `
   main { display: grid; place-items: center; min-height: 100vh; padding: 24px; box-sizing: border-box; }
   form {
     display: flex; flex-direction: column; width: 100%; max-width: 320px; padding: 32px;
-    border: 1px solid var(--border); border-radius: 12px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 4px; background: var(--bg);
     box-shadow: 0 8px 24px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 50%));
   }
   picture { align-self: center; margin-bottom: 24px; }
   picture img { display: block; height: 32px; }
   label { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
   input {
-    margin-bottom: 16px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+    margin-bottom: 16px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 4px;
     background: var(--bg); color: inherit; font: inherit;
   }
-  input:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+  input:focus { outline: 2px solid var(--focus); outline-offset: -1px; }
   .error { min-height: 1.4em; margin: 0 0 12px; color: var(--error); font-size: 13px; }
   button {
-    padding: 9px; border: 0; border-radius: 6px; background: var(--fg); color: var(--bg);
+    padding: 9px; border: 0; border-radius: 4px; background: var(--primary); color: var(--primary-fg);
     font: inherit; font-weight: 600; cursor: pointer;
   }
+  button:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 88%, black); }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   button:disabled { opacity: 0.6; cursor: default; }
 `;
 
