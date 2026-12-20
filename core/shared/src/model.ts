@@ -16,6 +16,7 @@
 
 export type { Asset } from "./model/asset.ts";
 export type { Entity, EntityList } from "./model/entity.ts";
+export type { Finding } from "./model/finding.ts";
 export type { EnumState, Point } from "./model/point.ts";
 export type { PointVal } from "./model/point-val.ts";
 export type { ProjMeta } from "./model/proj-meta.ts";
