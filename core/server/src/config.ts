@@ -7,7 +7,7 @@
 //   {
 //     "host": "127.0.0.1",
 //     "port": 8080,
-//     "apps": ["hello"]
+//     "apps": ["equip"]
 //   }
 //
 // Public settings only: secrets come from env vars or .env (server/secrets).
@@ -85,7 +85,7 @@ export function checkConfig(json: unknown, path: string): Config {
     throw bad("port must be a whole number from 0 to 65535");
   }
   if (!Array.isArray(apps) || !apps.every((e) => typeof e === "string")) {
-    throw bad('apps must be a list of app ids, such as ["hello"]');
+    throw bad('apps must be a list of app ids, such as ["equip"]');
   }
   const dup = apps.find((e, i) => apps.indexOf(e) !== i);
   if (dup !== undefined) {

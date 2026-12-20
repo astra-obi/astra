@@ -8,7 +8,7 @@
 //     astra.json       public settings
 //     .env             secrets
 //     apps/            appDir: one app-{id} folder per app
-//       app-hello/
+//       app-equip/
 //         app.json
 //         ...
 //     var/             var data
