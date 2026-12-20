@@ -6,7 +6,7 @@
 //
 
 import type {
-  Asset, PointVal, ProjMeta, Source, SourceMap, Space, TrendQuery, Zone,
+  Asset, Finding, PointVal, ProjMeta, Source, SourceMap, Space, TrendQuery, Zone,
 } from "@astra-obi/shared/model";
 import type { TrendFrame } from "@astra-obi/shared/trend-frame";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
@@ -43,6 +43,12 @@ export abstract class Dx {
    * request: a span longer than it keeps, say.
    */
   abstract trends(query: TrendQuery): Promise<TrendFrame>;
+
+  /**
+   * Return the project's findings from month `startMonth` to
+   * `endMonth`, inclusive, each as "YYYY-MM".
+   */
+  abstract findings(startMonth: string, endMonth: string): Promise<Finding[]>;
 
   /** Return the entity types and props: the same for every project. */
   abstract typeDefs(): Promise<TypeDefs>;

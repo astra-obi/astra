@@ -7,12 +7,12 @@
 
 import { Dx, DxRequestError } from "@astra-obi/server/internal/dx";
 import type {
-  Asset, PointVal, ProjMeta, Props, Source, SourceMap, Space, TrendQuery, Zone,
+  Asset, Finding, PointVal, ProjMeta, Props, Source, SourceMap, Space, TrendQuery, Zone,
 } from "@astra-obi/shared/model";
 import { TrendFrame } from "@astra-obi/shared/trend-frame";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import {
-  type EnumState, NovantClient, NovantError, type Project, type SourceMapPoint, type TrendData as NovantTrendData,
+  type EnumState, type Finding as NovantFinding, NovantClient, NovantError, type Project, type SourceMapPoint, type TrendData as NovantTrendData,
   type TypedefList,
 } from "@novant/sdk";
 
@@ -151,6 +151,25 @@ export class NovantDx extends Dx {
     }
   }
 
+  /**
+   * Novant reads at most 12 months at a time, so read a longer
+   * span 12 months at a time.
+   */
+  async findings(startMonth: string, endMonth: string): Promise<Finding[]> {
+    try {
+      const reads = monthSpans(startMonth, endMonth, 12).map(async ([start, end]) => {
+        const res = await this.#client.findings({ start_month: start, end_month: end });
+        return res.findings.map((f) => finding(f, res.currency));
+      });
+      return (await Promise.all(reads)).flat();
+    } catch (err) {
+      if (err instanceof NovantError && err.status === 400) {
+        throw new DxRequestError(err.message);
+      }
+      throw err;
+    }
+  }
+
   async typeDefs(): Promise<TypeDefs> {
     const [zones, spaces, assets] = await Promise.all([
       this.#client.typedefZones(),
@@ -200,6 +219,56 @@ export function trendFrame(res: NovantTrendData, pointIds: readonly string[]): T
     pointIds,
     vals: Object.fromEntries(pointIds.map((id) => [id, res.trends.map((row) => row[id] ?? null)])),
   });
+}
+
+/**
+ * Return Novant's finding `f` as Astra's: its avoidable cost,
+ * which Novant gives in minor units of `currency`, such as
+ * cents, in whole units, such as dollars.
+ */
+export function finding(f: NovantFinding, currency: string): Finding {
+  return {
+    id: f.id,
+    inspector: f.inspector,
+    rule: f.inspector_rule,
+    month: f.month,
+    title: f.title,
+    details: f.details ?? undefined,
+    recommendation: f.recommendation ?? undefined,
+    zoneIds: f.zone_ids ?? [],
+    spaceIds: f.space_ids ?? [],
+    assetIds: f.asset_ids ?? [],
+    sourceIds: f.source_ids ?? [],
+    minutes: f.minutes ?? undefined,
+    avoidableCost: f.avoidable_cost == null ? undefined : f.avoidable_cost / 10 ** minorDigits(currency),
+  };
+}
+
+/**
+ * Return months `start` to `end`, each "YYYY-MM", as spans of at
+ * most `max` months, in order: [first, last] of each.
+ */
+export function monthSpans(start: string, end: string, max: number): [string, string][] {
+  const index = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
+  const month = (i: number) => `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
+  const spans: [string, string][] = [];
+  for (let i = index(start); i <= index(end); i += max) {
+    spans.push([month(i), month(Math.min(i + max - 1, index(end)))]);
+  }
+  return spans;
+}
+
+/**
+ * Return how many digits currency `currency` has after the
+ * point: 2 for "USD", 0 for "JPY"; 2 if `Intl` does not know
+ * it.
+ */
+function minorDigits(currency: string): number {
+  try {
+    return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
 }
 
 /** Return the types of one of Novant's typedef lists. */

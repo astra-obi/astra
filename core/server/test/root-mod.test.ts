@@ -119,6 +119,14 @@ function fakeDx(proj: { id: number; name: string }, down: boolean, val: number) 
       });
     },
     trendQueries: [] as TrendQuery[],
+    findings: async (startMonth: string, endMonth: string) => {
+      dx.findingMonths.push([startMonth, endMonth]);
+      if (startMonth === "2001-01") {
+        throw new DxRequestError("too long ago");
+      }
+      return [{ id: "f.1", inspector: "skyspark", rule: "heat_cool", month: startMonth, title: "Heat and cool" }];
+    },
+    findingMonths: [] as [string, string][],
     typeDefs: async () => {
       if (down) {
         throw new Error("dx down");
@@ -130,7 +138,7 @@ function fakeDx(proj: { id: number; name: string }, down: boolean, val: number) 
 }
 
 /** The fake dx of the last RootMod made for each user. */
-const mods = new Map<User, { reads: number; trendQueries: TrendQuery[] }>();
+const mods = new Map<User, { reads: number; trendQueries: TrendQuery[]; findingMonths: [string, string][] }>();
 
 /** Return the response `mod` answers GET `path` with; `accept` sets the Accept header. */
 function get(mod: RootMod, path: string, accept?: string): Promise<Response> {
@@ -404,5 +412,40 @@ describe("RootMod trends", () => {
     assert.equal(res.status, 400);
     assert.equal(await res.text(), "too long ago");
     assert.equal((await get(mod, "/data/proj/8/trends?point_ids=s.1.1&start_date=2026-12-17")).status, 404);
+  });
+});
+
+describe("RootMod findings", () => {
+  test("the findings of the months a query asks for, from the dx", async () => {
+    const u = user();
+    const mod = await modAs(u);
+    const res = await get(mod, "/data/proj/7/findings?start_month=2026-10&end_month=2026-12");
+    assert.equal(res.status, 200);
+    assert.equal(((await res.json()) as { id: string }[])[0]?.id, "f.1");
+    await get(mod, "/data/proj/7/findings?start_month=2026-11");
+    assert.deepEqual(mods.get(u)?.findingMonths, [["2026-10", "2026-12"], ["2026-11", "2026-11"]]);
+  });
+
+  test("a bad query is a 400 saying why, not asked of the dx; another project a 404", async () => {
+    const u = user();
+    const mod = await modAs(u);
+    const why = async (query: string) => {
+      const res = await get(mod, `/data/proj/7/findings?${query}`);
+      assert.equal(res.status, 400);
+      return res.text();
+    };
+    assert.match(await why(""), /start_month must be a month/);
+    assert.match(await why("start_month=2026-13"), /start_month must be a month/);
+    assert.match(await why("start_month=2026-11&end_month=2026-1"), /end_month must be a month/);
+    assert.match(await why("start_month=2026-11&end_month=2026-10"), /before start_month/);
+    assert.deepEqual(mods.get(u)?.findingMonths, []);
+    assert.equal((await get(mod, "/data/proj/8/findings?start_month=2026-11")).status, 404);
+  });
+
+  test("a query the dx refuses is a 400 with its reason", async () => {
+    const mod = await modAs(user());
+    const res = await get(mod, "/data/proj/7/findings?start_month=2001-01");
+    assert.equal(res.status, 400);
+    assert.equal(await res.text(), "too long ago");
   });
 });

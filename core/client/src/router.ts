@@ -20,7 +20,10 @@
 // Each app's page is shown inside <div class="app-{id}">, so an app's CSS
 // can put its rules inside @scope (.app-{id}) and style only its own pages.
 // So is its sidebar (App.sidebar), which the router asks for when the app
-// becomes current, and keeps while the app's pages change.
+// becomes current, and keeps while the app's pages change. A new
+// sidebar goes on the screen with the content that comes next, so
+// the old page never shows beside the new app's sidebar, or
+// without its own.
 //
 // A page that is not found, or fails, shows Astra's Not found or
 // Error page (error-page.ts) instead; a page slow to load shows
@@ -85,6 +88,12 @@ export class Router {
   /** Context of the sidebar shown, ended when it hides. */
   #sidebarCx: AppContext | undefined;
 
+  /**
+   * The sidebar to show with the next content, if the app
+   * changes: shown by #swapSidebar.
+   */
+  #sidebarNext: (() => void) | undefined;
+
   /** Ctor; starts following links and history. */
   constructor(shell: Shell, session: Session, apps: ReadonlyMap<string, RouterApp>) {
     this.#shell = shell;
@@ -103,6 +112,7 @@ export class Router {
   /** Show the page for the current URL. */
   async show(): Promise<void> {
     const shown = ++this.#shown;
+    this.#sidebarNext = undefined;
     this.#hideCurrent();
     const segs = splitPath(location.pathname);
     if (segs === undefined || segs[0] !== "proj" || segs.length < 2) {
@@ -139,7 +149,7 @@ export class Router {
       await this.#whileLoading(shown, async () => {
         const [proj, typeDefs] = await Promise.all([this.#session.proj(), this.#session.typeDefs()]);
         if (shown === this.#shown) {
-          this.#showSidebar(id, app, proj, typeDefs);
+          this.#sidebarNext = () => this.#showSidebar(id, app, proj, typeDefs);
         }
         page = this.#pageAt(id, app, segs.slice(4), proj, typeDefs);
         await page?.load();
@@ -176,6 +186,7 @@ export class Router {
     }
     this.#current = page;
     document.title = `${page.title} - Astra`;
+    this.#swapSidebar();
     this.#shell.content.replaceChildren(html`<div class="app-${id}">${content}</div>`);
   }
 
@@ -243,6 +254,13 @@ export class Router {
     this.#shell.setSidebar(html`<div class="app-${id}">${elem}</div>`);
   }
 
+  /** Show the sidebar waiting to go with the next content, if any. */
+  #swapSidebar(): void {
+    const next = this.#sidebarNext;
+    this.#sidebarNext = undefined;
+    next?.();
+  }
+
   /** Hide the sidebar on the screen, if any, and end its context. */
   #hideSidebar(): void {
     this.#sidebarCx?.end();
@@ -262,6 +280,7 @@ export class Router {
   /** Show one of Astra's pages: Not found, Error, Loading. */
   #renderMessage(page: MessagePage): void {
     document.title = `${page.title} - Astra`;
+    this.#swapSidebar();
     this.#shell.content.replaceChildren(...page.body);
   }
 

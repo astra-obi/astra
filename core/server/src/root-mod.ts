@@ -17,6 +17,8 @@
 //                                          Their current values
 //            GET /data/proj/{proj}/trends?point_ids={ids}&start_date={day}...
 //                                          Their trend data (see trendsQuery)
+//            GET /data/proj/{proj}/findings?start_month={month}...
+//                                          Its findings (see findingsQuery)
 //            GET /data/type-defs           The type defs, the same for every project
 //
 //   each app's routes under /app/{id}/proj/{proj}
@@ -125,6 +127,7 @@ export class RootMod extends HttpMod {
       { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async (req, args) => Response.json(await projs.get(projId(args.proj)))) },
       { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(bySource((id, args) => dxOf(args).values(id))) },
       { method: "GET", path: "/data/proj/{proj}/trends", access: "read", handler: inProj(trends(dxOf)) },
+      { method: "GET", path: "/data/proj/{proj}/findings", access: "read", handler: inProj(findings(dxOf)) },
       { method: "GET", path: "/data/type-defs",          access: "read", handler: orUnavailable(async () => Response.json(await projs.types())) },
 
       // apps
@@ -302,6 +305,50 @@ export function trendsQuery(params: URLSearchParams): TrendQuery | string {
     interval: interval as TrendInterval,
     aggregate: aggregate as TrendAggregate,
   };
+}
+
+/**
+ * Return a handler answering the findings a request's query
+ * asks for (see findingsQuery), from its project's dx, which
+ * `dxOf` returns: 400 if the query is bad, or the dx refuses
+ * it, saying why.
+ */
+function findings(dxOf: (args: HttpRouteArgs) => Dx): HttpRouteHandler {
+  return async (req, args) => {
+    const query = findingsQuery(new URL(req.url).searchParams);
+    if (typeof query === "string") {
+      return badRequest(query);
+    }
+    try {
+      return Response.json(await dxOf(args).findings(query.startMonth, query.endMonth));
+    } catch (err) {
+      if (err instanceof DxRequestError) {
+        return badRequest(err.message);
+      }
+      throw err;
+    }
+  };
+}
+
+/**
+ * Return the months URL query `params` asks for findings of, or
+ * why it is bad:
+ *
+ *   start_month   the first month: "2026-11"
+ *   end_month     the last month, inclusive; start_month if none
+ */
+export function findingsQuery(params: URLSearchParams): { startMonth: string; endMonth: string } | string {
+  const startMonth = params.get("start_month") ?? "";
+  const endMonth = params.get("end_month") ?? startMonth;
+  for (const [name, month] of [["start_month", startMonth], ["end_month", endMonth]]) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      return `${name} must be a month, such as "2026-11": ${JSON.stringify(month)}`;
+    }
+  }
+  if (endMonth < startMonth) {
+    return "end_month is before start_month";
+  }
+  return { startMonth, endMonth };
 }
 
 /** The intervals and aggregates a TrendQuery may have. */

@@ -3,8 +3,8 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { TrendData as NovantTrendData } from "@novant/sdk";
-import { trendFrame } from "../src/novant-dx.ts";
+import type { Finding as NovantFinding, TrendData as NovantTrendData } from "@novant/sdk";
+import { finding, monthSpans, trendFrame } from "../src/novant-dx.ts";
 
 describe("trendFrame", () => {
   /** Novant's trend data for two hours, as /v1/trends has it. */
@@ -36,5 +36,61 @@ describe("trendFrame", () => {
 
   test("a point with no column has a null for each time", () => {
     assert.deepEqual(trendFrame(res, ["s.9.9"]).vals("s.9.9"), [null, null]);
+  });
+});
+
+describe("finding", () => {
+  /** A finding as /v1/findings has it. */
+  const f: NovantFinding = {
+    id: "f.12",
+    inspector: "skyspark",
+    inspector_rule: "heat_cool",
+    month: "2026-11",
+    title: "Simultaneous heating and cooling",
+    details: "Heating and cooling **at once**.",
+    recommendation: null,
+    zone_ids: [],
+    space_ids: ["sp.3"],
+    asset_ids: ["a.1", "a.2"],
+    source_ids: [],
+    minutes: 2460,
+    avoidable_cost: 124050,
+    created_at: "2026-11-02T00:00:00Z",
+    updated_at: "2026-11-30T00:00:00Z",
+  };
+
+  test("its fields in Astra's names, and what was not reported left out", () => {
+    assert.deepEqual(finding(f, "USD"), {
+      id: "f.12",
+      inspector: "skyspark",
+      rule: "heat_cool",
+      month: "2026-11",
+      title: "Simultaneous heating and cooling",
+      details: "Heating and cooling **at once**.",
+      recommendation: undefined,
+      zoneIds: [],
+      spaceIds: ["sp.3"],
+      assetIds: ["a.1", "a.2"],
+      sourceIds: [],
+      minutes: 2460,
+      avoidableCost: 1240.5,
+    });
+  });
+
+  test("its avoidable cost in whole units of the currency", () => {
+    assert.equal(finding(f, "JPY").avoidableCost, 124050);
+    assert.equal(finding({ ...f, avoidable_cost: null }, "USD").avoidableCost, undefined);
+  });
+});
+
+describe("monthSpans", () => {
+  test("a span of at most the max is one", () => {
+    assert.deepEqual(monthSpans("2026-01", "2026-12", 12), [["2026-01", "2026-12"]]);
+    assert.deepEqual(monthSpans("2026-11", "2026-11", 12), [["2026-11", "2026-11"]]);
+  });
+
+  test("a longer span is split, across years", () => {
+    assert.deepEqual(monthSpans("2025-01", "2026-12", 12), [["2025-01", "2025-12"], ["2026-01", "2026-12"]]);
+    assert.deepEqual(monthSpans("2025-06", "2026-08", 12), [["2025-06", "2026-05"], ["2026-06", "2026-08"]]);
   });
 });

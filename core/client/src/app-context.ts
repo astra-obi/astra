@@ -1,7 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { PointVal, TrendQuery } from "@astra-obi/shared/model";
+import type { Finding, PointVal, TrendQuery } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import { TrendFrame } from "@astra-obi/shared/trend-frame";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
@@ -171,6 +171,20 @@ export class AppContext {
       return trendCache.read(this.#proj, query, s);
     };
     return trendSource(read, this.#proj, pointIds, opts);
+  }
+
+  /**
+   * Return the project's findings from month `startMonth` to
+   * `endMonth`, inclusive, each as "YYYY-MM"; `endMonth` is
+   * `startMonth` if not given. Throw an HttpError if they
+   * cannot be read. A read still running when the page hides is
+   * aborted.
+   *
+   *     const nov = await cx.findings("2026-11");
+   */
+  findings(startMonth: string, endMonth = startMonth): Promise<Finding[]> {
+    const params = new URLSearchParams({ start_month: startMonth, end_month: endMonth });
+    return fetchJson<Finding[]>(`${projDataUrl("findings")}?${params}`, { signal: this.#abort.signal });
   }
 
   /** @nodoc End this context: stop everything watched through it. */
