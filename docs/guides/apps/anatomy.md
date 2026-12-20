@@ -92,12 +92,15 @@ file it names is missing, and says which and why.
 
 ### The icon
 
-Draw the icon in one color on a 24 by 24 grid, with 2 pixel strokes, like
-the icons in the rest of Astra. Astra uses it as a stencil and paints it in
-its own colors: gray, darker on hover, and the accent color for the current
-app, in light and dark mode alike. The colors in the file don't matter, and
-anything half transparent shows lighter. An app without an icon gets a
-plain one.
+Draw the icon in one color on a 32 by 32 grid, shown at 32 pixels: an app
+icon, with more to it than the small icons in the rest of Astra. Outlines
+take 1.5 pixel strokes, details inside them 0.75, and a half transparent
+fill gives a second, lighter tone, such as glass, or a dial's face. Astra
+uses it as a stencil and paints it in its own colors: gray, darker on
+hover, and the accent color for the current app, in light and dark mode
+alike. The colors in the file don't matter, only how opaque each part is,
+so cut a part out with a mask rather than painting it in the background
+color. An app without an icon gets a plain one.
 
 ## Two sides
 
