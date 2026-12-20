@@ -1,0 +1,533 @@
+/* Copyright (c) Novant, LLC */
+/* SPDX-License-Identifier: MIT */
+
+/*
+ * Findings app styles. Every rule is inside @scope
+ * (.app-findings), which wraps the app's pages, so short names
+ * like .breadcrumb are safe.
+ */
+
+@scope (.app-findings) {
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* home (findings-page.ts): the months shown and the picker,
+     then tiles, then the table */
+
+  .findings {
+    max-width: 1200px;
+  }
+
+  .findings-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--astra-space-5);
+    margin-bottom: var(--astra-space-6);
+  }
+
+  .findings-head p {
+    margin: 0;
+  }
+
+  .findings-head h1 {
+    margin: var(--astra-space-2) 0 0;
+    font-size: var(--astra-text-2xl);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  /* while another range is read, the one shown fades */
+  .findings-body {
+    transition: opacity 120ms;
+  }
+
+  .findings-body[aria-busy="true"] {
+    opacity: .5;
+  }
+
+  .findings-error {
+    color: var(--astra-color-fault);
+  }
+
+  /* none: a quiet note */
+
+  .findings-none {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--astra-space-8) 0;
+    color: var(--astra-color-fg-muted);
+    text-align: center;
+  }
+
+  .findings-none .astra-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: var(--astra-space-4);
+    color: var(--astra-color-accent);
+  }
+
+  .findings-none h2 {
+    margin: 0 0 var(--astra-space-3);
+    color: var(--astra-color-fg);
+    font-size: var(--astra-text-lg);
+    font-weight: 600;
+  }
+
+  .findings-none p {
+    margin: 0;
+  }
+
+  /* tiles: a label, a big value, how it compares */
+
+  .findings-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--astra-space-4);
+    margin-bottom: var(--astra-space-7);
+  }
+
+  .findings-tile {
+    padding: var(--astra-space-5);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+  }
+
+  .findings-tile p {
+    margin: 0;
+  }
+
+  .findings-tile .findings-tile-value {
+    margin: var(--astra-space-3) 0 var(--astra-space-2);
+    font-size: var(--astra-text-2xl);
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .findings-delta {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+  }
+
+  .findings-delta.is-more {
+    color: var(--astra-color-warn);
+  }
+
+  .findings-delta .astra-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* the table: a row per rule */
+
+  .findings-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--astra-text-base);
+  }
+
+  .findings-table th {
+    padding: 0 var(--astra-space-4) var(--astra-space-3);
+    border-bottom: 1px solid var(--astra-color-border);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-2xs);
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .findings-table th.num {
+    text-align: right;
+  }
+
+  .findings-table td {
+    padding: var(--astra-space-4);
+    border-bottom: 1px solid var(--astra-color-border);
+    vertical-align: top;
+  }
+
+  .findings-table th:first-child,
+  .findings-table td:first-child {
+    padding-left: 0;
+  }
+
+  .findings-table th:last-child,
+  .findings-table td:last-child {
+    padding-right: 0;
+  }
+
+  .findings-title {
+    color: var(--astra-color-fg);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .findings-title:hover {
+    color: var(--astra-color-accent);
+    text-decoration: underline;
+  }
+
+  .findings-preview {
+    display: -webkit-box;
+    margin: var(--astra-space-2) 0 0;
+    overflow: hidden;
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .findings-where {
+    max-width: 260px;
+  }
+
+  .findings-name {
+    white-space: nowrap;
+  }
+
+  .findings-name + .findings-name::before {
+    content: " ";
+    white-space: normal;
+  }
+
+  .findings-more,
+  .findings-months {
+    color: var(--astra-color-fg-muted);
+  }
+
+  .findings-months {
+    white-space: nowrap;
+  }
+
+  .findings-cost {
+    font-weight: 600;
+  }
+
+  /* each rule's cost against the costliest, a bar beside it */
+  .findings-table td.findings-bar-cell {
+    width: 120px;
+    padding-right: 0;
+    vertical-align: middle;
+  }
+
+  .findings-bar {
+    display: block;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--astra-color-surface);
+  }
+
+  .findings-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--astra-color-accent);
+  }
+
+  /* a finding (finding-page.ts) */
+
+  .finding {
+    max-width: 1200px;
+  }
+
+  .finding-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--astra-space-5) var(--astra-space-7);
+    margin-bottom: var(--astra-space-6);
+    padding: var(--astra-space-5) var(--astra-space-6);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+  }
+
+  .finding-title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .finding-title p {
+    margin: 0;
+  }
+
+  .finding-title h1 {
+    margin: var(--astra-space-2) 0 0;
+    font-size: var(--astra-text-2xl);
+    line-height: 1.2;
+  }
+
+  .finding-title .finding-where {
+    margin-top: var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+  }
+
+  .finding-facts {
+    display: flex;
+    gap: var(--astra-space-7);
+    margin: 0;
+  }
+
+  .finding-facts dd {
+    margin: var(--astra-space-2) 0 0;
+    font-size: var(--astra-text-xl);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .finding-facts .finding-cost {
+    color: var(--astra-color-accent);
+  }
+
+  /* what was found beside its months; one column when narrow */
+
+  .finding-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--astra-space-5);
+    align-items: start;
+    margin-bottom: var(--astra-space-7);
+  }
+
+  @media (width < 1000px) {
+    .finding-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .finding-card {
+    padding: var(--astra-space-5) var(--astra-space-6);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+  }
+
+  .finding-card h2,
+  .finding-about h2 {
+    margin: 0 0 var(--astra-space-4);
+  }
+
+  .finding-md {
+    line-height: 1.55;
+  }
+
+  .finding-md > :first-child {
+    margin-top: 0;
+  }
+
+  .finding-md > :last-child {
+    margin-bottom: 0;
+  }
+
+  .finding-md code {
+    font-family: var(--astra-font-mono);
+    font-size: .9em;
+  }
+
+  .finding-md a {
+    color: var(--astra-color-accent);
+  }
+
+  .finding-none {
+    color: var(--astra-color-fg-muted);
+  }
+
+  .finding-rec {
+    margin-top: var(--astra-space-5);
+    padding-top: var(--astra-space-5);
+    border-top: 1px solid var(--astra-color-border);
+  }
+
+  /* the last 12 months: a column a month, as tall as its cost */
+
+  .finding-cols {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    align-items: end;
+    gap: 4px;
+    height: 72px;
+  }
+
+  .finding-col {
+    display: flex;
+    align-items: flex-end;
+    height: 100%;
+    border-radius: 2px;
+  }
+
+  a.finding-col:hover {
+    background: var(--astra-color-hover);
+  }
+
+  .finding-col-bar {
+    width: 100%;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--astra-color-accent) 45%, transparent);
+  }
+
+  a.finding-col:hover .finding-col-bar {
+    background: var(--astra-color-accent);
+  }
+
+  .finding-col.is-this .finding-col-bar {
+    background: var(--astra-color-accent);
+  }
+
+  .finding-col-none {
+    width: 100%;
+    height: 2px;
+    background: var(--astra-color-border);
+  }
+
+  .finding-cols-axis {
+    display: flex;
+    justify-content: space-between;
+    margin: var(--astra-space-2) 0 var(--astra-space-5);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-xs);
+  }
+
+  .finding-history {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--astra-text-sm);
+  }
+
+  .finding-history th {
+    padding: 0 0 var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .finding-history th.num {
+    text-align: right;
+  }
+
+  .finding-history td {
+    padding: var(--astra-space-2) 0;
+    border-top: 1px solid var(--astra-color-border);
+  }
+
+  .finding-history a {
+    color: var(--astra-color-accent);
+    text-decoration: none;
+  }
+
+  .finding-history a:hover {
+    text-decoration: underline;
+  }
+
+  .finding-history .is-this td {
+    font-weight: 600;
+  }
+
+  /* everything it is about, by kind */
+
+  .finding-about dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--astra-space-3) var(--astra-space-6);
+    margin: 0;
+  }
+
+  .finding-about dt {
+    color: var(--astra-color-fg-muted);
+  }
+
+  .finding-about dt span {
+    margin-left: var(--astra-space-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .finding-about dd {
+    margin: 0;
+  }
+
+  /* breadcrumb (breadcrumb.ts): Findings › a finding */
+
+  .breadcrumb {
+    margin-bottom: var(--astra-space-5);
+  }
+
+  .breadcrumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--astra-text-sm);
+    color: var(--astra-color-fg-muted);
+  }
+
+  .breadcrumb li + li::before {
+    content: "›";
+    padding: 0 var(--astra-space-3);
+  }
+
+  .breadcrumb a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .breadcrumb a:hover {
+    color: var(--astra-color-fg);
+    text-decoration: underline;
+  }
+
+  .breadcrumb [aria-current="page"] {
+    color: var(--astra-color-fg);
+  }
+
+  /* range picker (range-picker.ts): a segmented control */
+
+  .range-picker {
+    display: inline-flex;
+    box-sizing: border-box;
+    height: var(--astra-control-height);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    overflow: hidden;
+  }
+
+  .range-picker button {
+    padding: 0 var(--astra-space-4);
+    border: 0;
+    background: var(--astra-color-hover);
+    color: var(--astra-color-fg);
+    font: inherit;
+    font-size: var(--astra-text-base);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .range-picker button + button {
+    border-left: 1px solid var(--astra-color-border);
+  }
+
+  .range-picker button:hover {
+    background: var(--astra-color-bg);
+  }
+
+  .range-picker button[aria-pressed="true"] {
+    background: var(--astra-color-highlight);
+    color: var(--astra-color-highlight-fg);
+    cursor: default;
+  }
+
+  .range-picker button:focus-visible {
+    outline: 2px solid var(--astra-color-accent);
+    outline-offset: -2px;
+  }
+}

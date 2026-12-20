@@ -1,0 +1,9 @@
+{
+  "id": "findings",
+  "name": "Findings",
+  "icon": "src/client/app-icon.svg",
+  "version": "0.1.0",
+  "astra": "*",
+  "app": "src/client/findings-app.ts",
+  "app_css": ["src/client/app-findings.css"]
+}

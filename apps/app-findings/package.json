@@ -1,0 +1,14 @@
+{
+  "name": "@astra-obi/app-findings",
+  "private": true,
+  "type": "module",
+  "description": "Findings app",
+  "exports": {
+    "./app.json": "./app.json",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@astra-obi/client": "*",
+    "@astra-obi/shared": "*"
+  }
+}
