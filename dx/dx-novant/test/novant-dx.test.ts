@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Finding as NovantFinding, TrendData as NovantTrendData } from "@novant/sdk";
-import { finding, monthSpans, trendFrame } from "../src/novant-dx.ts";
+import { chunks, finding, monthSpans, trendFrame } from "../src/novant-dx.ts";
 
 describe("trendFrame", () => {
   /** Novant's trend data for two hours, as /v1/trends has it. */
@@ -92,5 +92,15 @@ describe("monthSpans", () => {
   test("a longer span is split, across years", () => {
     assert.deepEqual(monthSpans("2025-01", "2026-12", 12), [["2025-01", "2025-12"], ["2026-01", "2026-12"]]);
     assert.deepEqual(monthSpans("2025-06", "2026-08", 12), [["2025-06", "2026-05"], ["2026-06", "2026-08"]]);
+  });
+});
+
+describe("chunks", () => {
+  test("items come in groups of the size, the last holding what is left", () => {
+    assert.deepEqual(chunks(["s.1", "s.2", "s.3", "s.4", "s.5"], 2), [["s.1", "s.2"], ["s.3", "s.4"], ["s.5"]]);
+  });
+
+  test("no items make no groups", () => {
+    assert.deepEqual(chunks([], 10), []);
   });
 });

@@ -51,8 +51,10 @@ export function liveValues(cx: AppContext, asset: Asset): HTMLElement {
         first = false;
         for (const c of sourceCells) c.classList.remove("is-stale");
       },
-      () => {
-        for (const c of sourceCells) c.classList.add("is-stale");
+      {
+        onFail: () => {
+          for (const c of sourceCells) c.classList.add("is-stale");
+        },
       },
     );
   }

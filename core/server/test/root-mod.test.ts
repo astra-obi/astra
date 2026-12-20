@@ -108,7 +108,10 @@ function fakeDx(proj: { id: number; name: string }, down: boolean, val: number) 
     assets: async () => [],
     sources: async () => [],
     sourceMaps: async () => [],
-    values: async (id: string) => [{ id: `${id}.1`, val, status: "ok" }],
+    values: async (sourceIds: readonly string[], pointTypes?: readonly string[]) => {
+      dx.valueReads.push(pointTypes === undefined ? { sourceIds } : { sourceIds, pointTypes });
+      return sourceIds.map((id) => ({ id: `${id}.1`, val, status: "ok" }));
+    },
     trends: async (query: TrendQuery) => {
       dx.trendQueries.push(query);
       if (query.startDate === "2001-01-01") {
@@ -119,6 +122,7 @@ function fakeDx(proj: { id: number; name: string }, down: boolean, val: number) 
       });
     },
     trendQueries: [] as TrendQuery[],
+    valueReads: [] as ValueRead[],
     findings: async (startMonth: string, endMonth: string) => {
       dx.findingMonths.push([startMonth, endMonth]);
       if (startMonth === "2001-01") {
@@ -138,7 +142,21 @@ function fakeDx(proj: { id: number; name: string }, down: boolean, val: number) 
 }
 
 /** The fake dx of the last RootMod made for each user. */
-const mods = new Map<User, { reads: number; trendQueries: TrendQuery[]; findingMonths: [string, string][] }>();
+const mods = new Map<User, {
+  reads: number; trendQueries: TrendQuery[]; valueReads: ValueRead[]; findingMonths: [string, string][];
+}>();
+
+/**
+ * A read of a fake dx's values: the sources, and the point
+ * types, if any.
+ */
+interface ValueRead {
+  /** The sources read. */
+  sourceIds: readonly string[];
+
+  /** The point types read, if only some. */
+  pointTypes?: readonly string[];
+}
 
 /** Return the response `mod` answers GET `path` with; `accept` sets the Accept header. */
 function get(mod: RootMod, path: string, accept?: string): Promise<Response> {
@@ -253,7 +271,7 @@ describe("RootMod projects", () => {
     const mod = await modAs(user(), { other: "up" });
     assert.equal((await get(mod, "/proj/9/app/demo")).status, 200);
     assert.equal(await (await get(mod, "/app/demo/proj/9/proj-name")).json(), "Other");
-    const values = await (await get(mod, "/data/proj/9/values?source_id=s.1")).json();
+    const values = await (await get(mod, "/data/proj/9/values?source_ids=s.1")).json();
     assert.deepEqual(values, [{ id: "s.1.1", val: 60, status: "ok" }]);
     const trends = await (await get(mod, "/data/proj/9/trends?point_ids=s.1.1&start_date=2026-12-17")).json();
     assert.deepEqual((trends as { vals: unknown }).vals, { "s.1.1": [60] });
@@ -341,7 +359,7 @@ describe("RootMod project cache", () => {
   test("requests share one read of the project", async () => {
     const u = user();
     const mod = await modAs(u);
-    for (const path of ["/", "/proj/7", "/data/proj/7", "/data/proj/7/values?source_id=s.1", "/data/type-defs"]) {
+    for (const path of ["/", "/proj/7", "/data/proj/7", "/data/proj/7/values?source_ids=s.1", "/data/type-defs"]) {
       assert.equal((await get(mod, path)).status, path === "/" ? 302 : 200, path);
     }
     assert.equal(mods.get(u)?.reads, 1);
@@ -355,16 +373,31 @@ describe("RootMod project cache", () => {
 });
 
 describe("RootMod values", () => {
-  test("a source's values, by source_id", async () => {
-    const mod = await modAs(user());
-    const values = await (await get(mod, "/data/proj/7/values?source_id=s.1")).json();
-    assert.deepEqual(values, [{ id: "s.1.1", val: 72.5, status: "ok" }]);
+  test("the values of several sources, in one read of the dx", async () => {
+    const u = user();
+    const mod = await modAs(u);
+    const values = await (await get(mod, "/data/proj/7/values?source_ids=s.1,s.2")).json();
+    assert.deepEqual(values, [
+      { id: "s.1.1", val: 72.5, status: "ok" },
+      { id: "s.2.1", val: 72.5, status: "ok" },
+    ]);
+    assert.deepEqual(mods.get(u)?.valueReads, [{ sourceIds: ["s.1", "s.2"] }]);
   });
 
-  test("without source_id is a 400; another project a 404", async () => {
+  test("only the point types asked for, if any", async () => {
+    const u = user();
+    const mod = await modAs(u);
+    await get(mod, "/data/proj/7/values?source_ids=s.1&point_types=zone_air_temp_sensor,zone_co2_sensor");
+    assert.deepEqual(mods.get(u)?.valueReads, [
+      { sourceIds: ["s.1"], pointTypes: ["zone_air_temp_sensor", "zone_co2_sensor"] },
+    ]);
+  });
+
+  test("without source_ids is a 400; another project a 404", async () => {
     const mod = await modAs(user());
     assert.equal((await get(mod, "/data/proj/7/values")).status, 400);
-    assert.equal((await get(mod, "/data/proj/8/values?source_id=s.1")).status, 404);
+    assert.equal((await get(mod, "/data/proj/7/values?source_ids=")).status, 400);
+    assert.equal((await get(mod, "/data/proj/8/values?source_ids=s.1")).status, 404);
   });
 });
 

@@ -3,16 +3,17 @@
 
 import type { PointVal } from "@astra-obi/shared/model";
 import type { AppContext } from "@astra-obi/client/app-context";
-import { type Reading, readingOf, type Room } from "./comfort.ts";
+import { type Reading, readingOf, type Room, ROOM_POINT_TYPES } from "./comfort.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // LiveReadings
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * How some rooms are now, kept live through a page's `cx`: each
- * source of their points is read now and again every few
- * seconds, until the page hides. Watchers are called once
+ * How some rooms are now, kept live through a page's `cx`: the
+ * sources of their points are read now, and again every few
+ * seconds, until the page hides; only the points a room shows,
+ * not every point of each source. Watchers are called once
  * after each burst of reads, not once per source.
  */
 export class LiveReadings {
@@ -37,10 +38,13 @@ export class LiveReadings {
           heard(sourceId);
           this.#changed();
         },
-        () => {
-          this.#failed.add(sourceId);
-          heard(sourceId);
-          this.#changed();
+        {
+          pointTypes: ROOM_POINT_TYPES,
+          onFail: () => {
+            this.#failed.add(sourceId);
+            heard(sourceId);
+            this.#changed();
+          },
         },
       );
     }

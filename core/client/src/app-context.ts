@@ -113,45 +113,32 @@ export class AppContext {
   /**
    * Watch the current values of source `sourceId`'s points: call
    * `fn` with them now and each time they are read again, until
-   * the page hides. If a read fails, call `onFail`, if given, and
-   * try again next time. Watchers of the same source share one
-   * read.
+   * the page hides; with `opts.pointTypes`, only of the points
+   * of those types. If a read fails, call `opts.onFail`, if
+   * given, and try again next time.
+   *
+   * The sources watched with the same point types are read
+   * together, in one request, and watchers of the same source
+   * share its values; so watch each source a page needs, and
+   * Astra reads them all at once.
+   *
+   *     cx.watchValues("s.3", (vals) => show(vals), {
+   *       pointTypes: ["zone_air_temp_sensor"],
+   *       onFail: () => showStale(),
+   *     });
    */
-  watchValues(
-    sourceId: string,
-    fn: (vals: readonly PointVal[]) => void,
-    onFail?: (err: unknown) => void,
-  ): void {
+  watchValues(sourceId: string, fn: (vals: readonly PointVal[]) => void, opts?: WatchOpts): void {
     if (this.#ended) {
       return;
     }
-    let watch = this.#watches.get(sourceId);
-    if (watch === undefined) {
-      const url = `${projDataUrl("values")}?source_id=${encodeURIComponent(sourceId)}`;
-      const w: Watch = { fns: [], onFails: [], timer: undefined, feed: this.#session.liveStatus.feed() };
-      const read = async () => {
-        try {
-          const vals = await fetchJson<PointVal[]>(url);
-          if (!this.#ended) {
-            w.feed.ok();
-            for (const f of w.fns) call(f, vals);
-          }
-        } catch (err) {
-          if (!this.#ended) {
-            w.feed.fail(err);
-            for (const f of w.onFails) call(f, err);
-          }
-        }
-      };
-      w.timer = setInterval(() => void read(), LIVE_INTERVAL);
-      this.#watches.set(sourceId, w);
-      watch = w;
-      queueMicrotask(() => void read());
+    const pointTypes = [...new Set(opts?.pointTypes ?? [])].sort();
+    const key = pointTypes.join(",");
+    let batch = this.#batches.get(key);
+    if (batch === undefined) {
+      batch = new ValueBatch(this.#session, pointTypes, this.#abort.signal);
+      this.#batches.set(key, batch);
     }
-    watch.fns.push(fn);
-    if (onFail !== undefined) {
-      watch.onFails.push(onFail);
-    }
+    batch.watch(sourceId, fn, opts?.onFail);
   }
 
   /**
@@ -191,35 +178,216 @@ export class AppContext {
   end(): void {
     this.#ended = true;
     this.#abort.abort();
-    for (const w of this.#watches.values()) {
-      clearInterval(w.timer);
-      w.feed.end();
+    for (const b of this.#batches.values()) {
+      b.end();
     }
-    this.#watches.clear();
+    this.#batches.clear();
   }
 
   readonly #session: Session;
   readonly #proj: Proj;
   readonly #typeDefs: TypeDefs;
-  readonly #watches = new Map<string, Watch>();
+  /**
+   * The sources watched, by their point types, comma
+   * separated.
+   */
+  readonly #batches = new Map<string, ValueBatch>();
   readonly #abort = new AbortController();
   #ended = false;
 }
 
 //////////////////////////////////////////////////////////////////////////
-// Support
+// WatchOpts
+//////////////////////////////////////////////////////////////////////////
+
+/** Options of AppContext.watchValues. */
+export interface WatchOpts {
+  /**
+   * Point types to watch the values of, such as
+   * "zone_air_temp_sensor"; every point's if none.
+   */
+  pointTypes?: readonly string[];
+
+  /** Called with what went wrong each time a read fails. */
+  onFail?: (err: unknown) => void;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// ValueBatch
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * The watchers of one source's values, the timer reading them,
- * and the feed reporting each read to the live status.
+ * The sources a context watches with the same point types, read
+ * together: as soon as each is first watched, and then every
+ * LIVE_INTERVAL, all of them at once, in requests of at most
+ * BATCH_MAX_SOURCES sources.
  */
-interface Watch {
+class ValueBatch {
+
+  /**
+   * Ctor, reading through `session`'s project, the points of
+   * types `pointTypes`, or every point if none, until `signal`
+   * aborts.
+   */
+  constructor(session: Session, pointTypes: readonly string[], signal: AbortSignal) {
+    this.#session = session;
+    this.#pointTypes = pointTypes;
+    this.#signal = signal;
+  }
+
+  /**
+   * Watch source `sourceId`: call `fn` with its values each time
+   * they are read, and `onFail`, if given, each time a read
+   * fails. A source already watched calls a new `fn` with its
+   * last values at once, if it has any.
+   */
+  watch(sourceId: string, fn: (vals: readonly PointVal[]) => void, onFail?: (err: unknown) => void): void {
+    let w = this.#watches.get(sourceId);
+    if (w === undefined) {
+      w = { fns: [], onFails: [], last: undefined, feed: this.#session.liveStatus.feed() };
+      this.#watches.set(sourceId, w);
+      this.#readSoon(sourceId);
+    } else if (w.last !== undefined) {
+      const last = w.last;
+      queueMicrotask(() => {
+        if (!this.#signal.aborted) call(fn, last);
+      });
+    }
+    w.fns.push(fn);
+    if (onFail !== undefined) {
+      w.onFails.push(onFail);
+    }
+    this.#timer ??= setInterval(() => void this.#read([...this.#watches.keys()]), LIVE_INTERVAL);
+  }
+
+  /** Stop reading. */
+  end(): void {
+    clearInterval(this.#timer);
+    for (const w of this.#watches.values()) {
+      w.feed.end();
+    }
+    this.#watches.clear();
+  }
+
+  /**
+   * Read source `sourceId` soon, with every other source first
+   * watched until then: all those watched one after another,
+   * as a page starts, in one read.
+   */
+  #readSoon(sourceId: string): void {
+    this.#fresh.add(sourceId);
+    if (this.#fresh.size > 1) {
+      return;
+    }
+    queueMicrotask(() => {
+      const ids = [...this.#fresh];
+      this.#fresh.clear();
+      void this.#read(ids);
+    });
+  }
+
+  /** Read the values of sources `ids`, and pass them on. */
+  async #read(ids: readonly string[]): Promise<void> {
+    const reads = [];
+    for (let i = 0; i < ids.length; i += BATCH_MAX_SOURCES) {
+      reads.push(this.#readSome(ids.slice(i, i + BATCH_MAX_SOURCES)));
+    }
+    await Promise.all(reads);
+  }
+
+  /**
+   * Read the values of sources `ids` in one request, and pass
+   * each source's on to its watchers: none, for a source with
+   * no points of the types read. A failed read goes to the
+   * watchers of every source in it.
+   */
+  async #readSome(ids: readonly string[]): Promise<void> {
+    const params = new URLSearchParams({ source_ids: ids.join(",") });
+    if (this.#pointTypes.length > 0) {
+      params.set("point_types", this.#pointTypes.join(","));
+    }
+    let vals: PointVal[];
+    try {
+      vals = await fetchJson<PointVal[]>(`${projDataUrl("values")}?${params}`, { signal: this.#signal });
+    } catch (err) {
+      for (const id of ids) {
+        const w = this.#watches.get(id);
+        if (w !== undefined && !this.#signal.aborted) {
+          w.feed.fail(err);
+          for (const f of w.onFails) call(f, err);
+        }
+      }
+      return;
+    }
+    const bySource = new Map<string, PointVal[]>();
+    for (const v of vals) {
+      const sourceId = v.id.slice(0, v.id.lastIndexOf("."));
+      let list = bySource.get(sourceId);
+      if (list === undefined) {
+        list = [];
+        bySource.set(sourceId, list);
+      }
+      list.push(v);
+    }
+    for (const id of ids) {
+      const w = this.#watches.get(id);
+      if (w !== undefined && !this.#signal.aborted) {
+        w.last = bySource.get(id) ?? [];
+        w.feed.ok();
+        for (const f of w.fns) call(f, w.last);
+      }
+    }
+  }
+
+  /** Session whose project's values are read. */
+  readonly #session: Session;
+
+  /** Point types to read the values of; all if none. */
+  readonly #pointTypes: readonly string[];
+
+  /**
+   * Aborts when the context ends: reads stop, and none is
+   * passed on.
+   */
+  readonly #signal: AbortSignal;
+
+  /** Who watches each source, by source id. */
+  readonly #watches = new Map<string, SourceWatch>();
+
+  /** Sources watched and not yet read, to be read soon. */
+  readonly #fresh = new Set<string>();
+
+  /** Timer reading every source watched, each LIVE_INTERVAL. */
+  #timer: ReturnType<typeof setInterval> | undefined;
+}
+
+/**
+ * The watchers of one source's values, its last values, and the
+ * feed reporting each read of it to the live status.
+ */
+interface SourceWatch {
+  /** Called with its values on each read. */
   fns: ((vals: readonly PointVal[]) => void)[];
+
+  /** Called with what went wrong on each failed read. */
   onFails: ((err: unknown) => void)[];
-  timer: ReturnType<typeof setInterval> | undefined;
+
+  /** Its values in the last read that worked, if any. */
+  last: readonly PointVal[] | undefined;
+
+  /** Reports each read of it to the live status. */
   feed: LiveFeed;
 }
+
+/**
+ * The most sources one request reads the values of, so its URL
+ * stays short.
+ */
+const BATCH_MAX_SOURCES = 100;
+
+//////////////////////////////////////////////////////////////////////////
+// Support
+//////////////////////////////////////////////////////////////////////////
 
 /** Call `f` with `arg`, logging a failure, so one watcher cannot stop the rest. */
 function call<T>(f: (arg: T) => void, arg: T): void {

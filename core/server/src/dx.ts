@@ -34,8 +34,12 @@ export abstract class Dx {
   /** Return the project's source maps, with their points. */
   abstract sourceMaps(): Promise<SourceMap[]>;
 
-  /** Return the current values of the points of source `sourceId`. */
-  abstract values(sourceId: string): Promise<PointVal[]>;
+  /**
+   * Return the current values of the points of sources
+   * `sourceIds`, all in one list; with `pointTypes`, only of
+   * the points of those types.
+   */
+  abstract values(sourceIds: readonly string[], pointTypes?: readonly string[]): Promise<PointVal[]>;
 
   /**
    * Return the trend data `query` asks for. Throw a

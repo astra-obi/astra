@@ -123,14 +123,22 @@ export class NovantDx extends Dx {
     }));
   }
 
-  async values(sourceId: string): Promise<PointVal[]> {
-    const res = await this.#client.values({ source_id: sourceId });
-    return res.values.map((v) => ({
-      id: v.id,
-      val: v.val,
-      status: v.status,
-      errCode: v.err_code,
-    }));
+  /**
+   * Novant reads at most VALUES_MAX_SOURCES sources at a time,
+   * so read more in groups that size, all at once.
+   */
+  async values(sourceIds: readonly string[], pointTypes?: readonly string[]): Promise<PointVal[]> {
+    const types = pointTypes === undefined || pointTypes.length === 0 ? undefined : [...pointTypes];
+    const reads = chunks(sourceIds, VALUES_MAX_SOURCES).map(async (ids) => {
+      const res = await this.#client.values({ source_ids: ids, point_types: types });
+      return res.values.map((v) => ({
+        id: v.id,
+        val: v.val,
+        status: v.status,
+        errCode: v.err_code,
+      }));
+    });
+    return (await Promise.all(reads)).flat();
   }
 
   async trends(query: TrendQuery): Promise<TrendFrame> {
@@ -185,6 +193,9 @@ export class NovantDx extends Dx {
     };
   }
 }
+
+/** How many sources Novant reads the values of at a time. */
+const VALUES_MAX_SOURCES = 10;
 
 //////////////////////////////////////////////////////////////////////////
 // Mapping
@@ -256,6 +267,18 @@ export function monthSpans(start: string, end: string, max: number): [string, st
     spans.push([month(i), month(Math.min(i + max - 1, index(end)))]);
   }
   return spans;
+}
+
+/**
+ * Return `items` in groups of at most `size`, in order: the last
+ * group holds what is left.
+ */
+export function chunks<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(items.slice(i, i + size));
+  }
+  return out;
 }
 
 /**

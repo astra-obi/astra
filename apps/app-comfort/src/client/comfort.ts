@@ -365,6 +365,9 @@ const CO2 = ["zone_co2_sensor", "co2_sensor"];
 /** Point types of whether a room is occupied, best first. */
 const OCCUPIED = ["zone_occ_sensor", "occ_sensor", "occ_mode_sensor"];
 
+/** Point types of every point a room shows (see roomsOf). */
+export const ROOM_POINT_TYPES: readonly string[] = [TEMP, SETPOINT, ...HUMIDITY, ...CO2, ...OCCUPIED];
+
 /**
  * Compare names as people read them: "Room 2" before
  * "Room 10".

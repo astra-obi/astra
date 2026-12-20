@@ -302,14 +302,17 @@ const BUSY_DELAY = 800;
 
 /**
  * Return the loading spinner: an arc on a faint ring, turning,
- * that grows and shrinks as it turns (shell.css).
+ * that grows and shrinks as it turns (shell.css). Its SVG is in
+ * a div, as `html` returns only HTML elements.
  */
 function spinner(): HTMLElement {
   return html`
-    <svg class="shell-spinner" viewBox="0 0 44 44" aria-hidden="true">
-      <circle class="shell-spinner-track" cx="22" cy="22" r="16"/>
-      <g><circle class="shell-spinner-arc" cx="22" cy="22" r="16"/></g>
-    </svg>`;
+    <div class="shell-spinner">
+      <svg viewBox="0 0 44 44" aria-hidden="true">
+        <circle class="shell-spinner-track" cx="22" cy="22" r="16"/>
+        <g><circle class="shell-spinner-arc" cx="22" cy="22" r="16"/></g>
+      </svg>
+    </div>`;
 }
 
 //////////////////////////////////////////////////////////////////////////
