@@ -778,6 +778,13 @@
     color: var(--astra-color-fg);
   }
 
+  /* sidebar (comfort-app.ts), with no rooms to show */
+
+  .sidebar-empty {
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-base);
+  }
+
   /* range picker (range-picker.ts): a segmented control */
 
   .range-picker {

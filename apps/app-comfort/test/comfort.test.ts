@@ -6,6 +6,7 @@ import { describe, test } from "node:test";
 import type { Asset, PointVal, SourceMapPoint, Space } from "@astra-obi/shared/model";
 import { Proj } from "@astra-obi/shared/proj";
 import { formatPct, formatRange, issuesOf, rank, readingOf, roomsOf, tempState } from "../src/client/comfort.ts";
+import { spaceIcon, type SpaceNode, spaceTree } from "../src/client/space-tree.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Fixtures
@@ -242,5 +243,26 @@ describe("scores", () => {
     assert.equal(formatPct({ inRange: 1, counted: 1000, pct: 0.1 }), "1%");
     assert.equal(formatPct({ inRange: 10, counted: 10, pct: 100 }), "100%");
     assert.equal(formatPct({ inRange: 0, counted: 10, pct: 0 }), "0%");
+  });
+});
+
+//////////////////////////////////////////////////////////////////////////
+// Space tree
+//////////////////////////////////////////////////////////////////////////
+
+describe("space tree", () => {
+  /** Return `nodes` as names, each with its children's. */
+  const names = (nodes: readonly SpaceNode[]): unknown[] =>
+    nodes.map((n) => (n.children.length === 0 ? n.space.name : [n.space.name, names(n.children)]));
+
+  test("the tree nests the spaces holding rooms, by name, and leaves out the rest", () => {
+    const p = proj();
+    assert.deepEqual(names(spaceTree(p, roomsOf(p))), [["HQ", [["Floor 2", ["Room 201", "Room 202", "Room 210"]]]]]);
+  });
+
+  test("a space's icon is its type's, or a pin for a type with none", () => {
+    const p = proj();
+    assert.equal(spaceIcon(p.space("sp.201")!), "door");
+    assert.equal(spaceIcon({ ...p.space("sp.1")!, type: "outdoor" }), "map-pin");
   });
 });
