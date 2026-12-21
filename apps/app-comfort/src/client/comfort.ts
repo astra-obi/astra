@@ -135,6 +135,32 @@ function isInside(proj: Proj, space: Space, id: string): boolean {
 }
 
 //////////////////////////////////////////////////////////////////////////
+// Defaults
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * What Comfort assumes where the model doesn't say; the Comfort
+ * guide lists them, under Defaults.
+ */
+export const COMFORT_DEFAULTS = {
+  /** The band either side of a room's only setpoint, by unit. */
+  band: { f: 2, c: 1 },
+
+  /**
+   * When a room with no occupancy point counts as occupied: on
+   * `days`, 1 Monday to 7 Sunday, from hour `start` until hour
+   * `end`, in the project's time zone.
+   */
+  occupied: { days: [1, 2, 3, 4, 5], start: 7, end: 18 },
+
+  /** Most CO₂, in ppm, before a room is stuffy. */
+  co2: 1000,
+
+  /** The range of relative humidity, in percent. */
+  humidity: [30, 60],
+} as const;
+
+//////////////////////////////////////////////////////////////////////////
 // Reading
 //////////////////////////////////////////////////////////////////////////
 
@@ -176,14 +202,23 @@ export interface Reading {
  * a room with unoccupied setpoints reads a wider range.
  */
 export function readingOf(room: Room, vals: ReadonlyMap<string, PointVal>): Reading {
-  const num = (p: Point | undefined) => {
-    const v = p === undefined ? undefined : vals.get(p.id);
+  return readingBy(room, (p) => {
+    const v = vals.get(p.id);
     return v?.status === "ok" && typeof v.val === "number" ? v.val : undefined;
-  };
+  });
+}
+
+/**
+ * Return how `room` is, as `readingOf` does, with `valOf`
+ * returning each point's value, or `undefined` if it has none:
+ * from live values, or from trends at one time.
+ */
+export function readingBy(room: Room, valOf: (p: Point) => number | undefined): Reading {
+  const num = (p: Point | undefined) => (p === undefined ? undefined : valOf(p));
   const { temp, setpoints, humidity, co2, occupied } = room.points;
   const sps = setpoints.flatMap((p) => num(p) ?? []);
   const unit = temp?.unit ?? setpoints[0]?.unit;
-  const band = unit !== undefined && unit.includes("C") ? 1 : 2;
+  const band = unit !== undefined && unit.includes("C") ? COMFORT_DEFAULTS.band.c : COMFORT_DEFAULTS.band.f;
   const r: Reading = {
     temp: num(temp),
     low: sps.length === 0 ? undefined : sps.length === 1 ? sps[0] - band : Math.min(...sps),
@@ -234,14 +269,6 @@ export interface Issue {
   off: string;
 }
 
-/** Targets for a room's air. */
-export const AIR_TARGETS = {
-  /** Most CO₂, in ppm, before a room is stuffy. */
-  co2: 1000,
-
-  /** The range of relative humidity, in percent. */
-  humidity: [30, 60],
-} as const;
 
 /**
  * Return the issues of reading `r`, worst first: warmer or
@@ -259,16 +286,16 @@ export function issuesOf(r: Reading): Issue[] {
     const by = r.low - r.temp;
     out.push({ kind: "cold", severity: by, reading: deg(r.temp), off: `${by.toFixed(1)}° below setpoint` });
   }
-  if (r.co2 !== undefined && r.co2 > AIR_TARGETS.co2) {
+  if (r.co2 !== undefined && r.co2 > COMFORT_DEFAULTS.co2) {
     out.push({
       kind: "co2",
       // 100 ppm over is as bad as a degree out
-      severity: (r.co2 - AIR_TARGETS.co2) / 100,
+      severity: (r.co2 - COMFORT_DEFAULTS.co2) / 100,
       reading: `CO₂ ${formatCo2(r.co2)}`,
-      off: `above ${AIR_TARGETS.co2.toLocaleString()}`,
+      off: `above ${COMFORT_DEFAULTS.co2.toLocaleString()}`,
     });
   }
-  const [lo, hi] = AIR_TARGETS.humidity;
+  const [lo, hi] = COMFORT_DEFAULTS.humidity;
   if (r.humidity !== undefined && (r.humidity < lo || r.humidity > hi)) {
     const dry = r.humidity < lo;
     out.push({
