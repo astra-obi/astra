@@ -49,8 +49,7 @@ export class RoomsView {
         <div class="comfort">
           ${this.#head.crumbs}
           <header class="comfort-head">
-            <p class="astra-overline">${this.#head.overline}</p>
-            <h1>${this.#head.title ?? "No rooms"}</h1>
+            ${this.#titleOf(this.#head.title ?? "No rooms")}
           </header>
           <div class="comfort-none">
             ${icon("door")}
@@ -78,8 +77,7 @@ export class RoomsView {
       <div class="comfort">
         ${this.#head.crumbs}
         <header class="comfort-head">
-          <p class="astra-overline">${this.#head.overline}</p>
-          <h1>${this.#head.title ?? count(this.#rooms.length, "room", "rooms")}</h1>
+          ${this.#titleOf(this.#head.title ?? count(this.#rooms.length, "room", "rooms"))}
           ${sub && html`<p class="comfort-sub">${sub}</p>`}
         </header>
         ${boxes.elem}
@@ -89,6 +87,18 @@ export class RoomsView {
         </section>
         ${this.#floors(tiles)}
       </div>`;
+  }
+
+  /**
+   * Return the title `text`, under the overline or after the
+   * icon, if the head has one.
+   */
+  #titleOf(text: string): HTMLElement[] {
+    const { overline, icon } = this.#head;
+    return [
+      ...(overline === undefined ? [] : [html`<p class="astra-overline">${overline}</p>`]),
+      html`<div class="space-title">${icon}<h1>${text}</h1></div>`,
+    ];
   }
 
   /** Return how many rooms are in each state now. */
@@ -257,8 +267,14 @@ export interface RoomsHead {
   /** The breadcrumb above it, if any. */
   crumbs?: HTMLElement;
 
-  /** The small label above the title: "Comfort", "Floor". */
-  overline: string;
+  /** The small label above the title, if any: "Comfort". */
+  overline?: string;
+
+  /**
+   * The icon before the title, if any: that of the type of
+   * space it is.
+   */
+  icon?: HTMLElement;
 
   /**
    * The title: a space's name. Without one, the title is how

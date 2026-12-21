@@ -59,10 +59,37 @@
   }
 
   .comfort-head h1 {
-    margin: var(--astra-space-2) 0 0;
+    margin: 0;
     font-size: var(--astra-text-2xl);
     font-weight: 600;
     line-height: 1.2;
+  }
+
+  .comfort-head .astra-overline + .space-title {
+    margin-top: var(--astra-space-2);
+  }
+
+  /* a space's title: the icon of its type, quiet, then its name,
+     then on a room's whether it is in range */
+  .space-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--astra-space-2) var(--astra-space-3);
+  }
+
+  .space-icon {
+    display: flex;
+    color: var(--astra-color-fg-muted);
+  }
+
+  .space-icon .astra-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .space-title .room-verdict {
+    margin-left: var(--astra-space-2);
   }
 
   .comfort-sub {
@@ -520,7 +547,8 @@
 
   /* while its values cannot be read, it dims, keeping them */
   .comfort-tile.is-stale,
-  .room-now.is-stale {
+  .room-now.is-stale,
+  .room-verdict.is-stale {
     opacity: .5;
   }
 
@@ -729,19 +757,18 @@
     background: var(--astra-color-surface);
   }
 
-  .room-title p {
-    margin: 0;
-  }
-
+  /* a room's heading (.space-title): its name, the one
+     headline, with whether it is in range by it; then what
+     serves it */
   .room-title h1 {
-    margin: var(--astra-space-2) 0 0;
+    margin: 0;
     font-size: var(--astra-text-2xl);
     font-weight: 600;
     line-height: 1.2;
   }
 
   .room-sub {
-    margin-top: var(--astra-space-2);
+    margin: var(--astra-space-2) 0 0;
     color: var(--astra-color-fg-muted);
   }
 
@@ -752,24 +779,12 @@
     transition: opacity 120ms;
   }
 
-  .room-now-main {
-    display: flex;
-    align-items: baseline;
-    gap: var(--astra-space-4);
-  }
-
-  .room-temp {
-    font-size: 32px;
-    font-weight: 600;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-
   .room-verdict {
     display: flex;
     align-items: center;
     gap: var(--astra-space-2);
     font-weight: 500;
+    transition: opacity 120ms;
   }
 
   .room-verdict::before {
@@ -780,25 +795,23 @@
     background: var(--state-color);
   }
 
-  .room-facts {
+  /* its readings: each a small label over its value, all alike */
+  .room-stats {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--astra-space-2) var(--astra-space-5);
+    gap: var(--astra-space-4) var(--astra-space-7);
     margin: 0;
-    font-size: var(--astra-text-sm);
   }
 
-  .room-facts div {
-    display: flex;
-    gap: var(--astra-space-2);
-  }
-
-  .room-facts dt {
+  .room-stats dt {
     color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-xs);
   }
 
-  .room-facts dd {
-    margin: 0;
+  .room-stats dd {
+    margin: var(--astra-space-1) 0 0;
+    font-size: var(--astra-text-lg);
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 

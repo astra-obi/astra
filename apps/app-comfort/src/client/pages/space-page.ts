@@ -4,6 +4,7 @@
 import type { Point, Space } from "@astra-obi/shared/model";
 import { Chart, type RangePreset, type SeriesOpts } from "@astra-obi/client/chart";
 import { html } from "@astra-obi/client/dom";
+import { icon } from "@astra-obi/client/icon";
 import { Page } from "@astra-obi/client/page";
 import { breadcrumb } from "../breadcrumb.ts";
 import {
@@ -13,6 +14,7 @@ import {
 import { LiveReadings } from "../live-readings.ts";
 import { isPickerRange, rangePicker } from "../range-picker.ts";
 import { RoomsView } from "../rooms-view.ts";
+import { spaceIcon } from "../space-tree.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // SpacePage
@@ -49,7 +51,7 @@ export default class SpacePage extends Page {
     if (!isRoom) {
       this.#view = new RoomsView(this.cx, rooms, this.#live, {
         crumbs: this.#breadcrumb(space),
-        overline: this.#typeName(space),
+        icon: this.#typeIcon(space),
         title: space.name,
       }, space.id);
     }
@@ -68,16 +70,16 @@ export default class SpacePage extends Page {
    */
   #renderRoom(space: Space, room: Room | null): HTMLElement {
     const served = room?.assets.map((a) => a.name).join(", ");
+    const now = room === null ? undefined : this.#now(room);
     return html`
       <div class="comfort-room">
         ${this.#breadcrumb(space)}
         <header class="room-head">
           <div class="room-title">
-            <p class="astra-overline">${this.#typeName(space)}</p>
-            <h1>${space.name}</h1>
+            <div class="space-title">${this.#typeIcon(space)}<h1>${space.name}</h1>${now?.verdict}</div>
             ${served && html`<p class="room-sub">Served by ${served}</p>`}
           </div>
-          ${room && this.#now(room)}
+          ${now?.readings}
         </header>
         ${room === null
           ? html`<p class="comfort-note">No equipment serves this room in the model.</p>`
@@ -89,35 +91,31 @@ export default class SpacePage extends Page {
   }
 
   /**
-   * Return how `room` is now, kept live: its temperature, and
-   * whether it is in range, then its setpoints and air, and
-   * anything wrong.
+   * Return how `room` is now, kept live: its `verdict`, whether
+   * it is in range, to go by its name; and its `readings`, its
+   * temperature, setpoints and air, then anything wrong.
    */
-  #now(room: Room): HTMLElement {
+  #now(room: Room): { verdict: HTMLElement; readings: HTMLElement } {
     const live = this.#live!;
-    const temp = html`<span class="room-temp"></span>`;
     const verdict = html`<span class="room-verdict"></span>`;
-    const facts = html`<dl class="room-facts"></dl>`;
+    const stats = html`<dl class="room-stats"></dl>`;
     const issues = html`<ul class="room-issues"></ul>`;
-    const elem = html`
-      <div class="room-now">
-        <div class="room-now-main">${temp}${verdict}</div>
-        ${facts}
-        ${issues}
-      </div>`;
+    const readings = html`<div class="room-now">${stats}${issues}</div>`;
     const update = () => {
       const r: Reading = live.reading(room) ?? {};
       const state = tempState(r);
-      elem.dataset.state = state;
-      elem.classList.toggle("is-stale", live.isStale(room));
-      temp.textContent = formatTemp(r.temp, r.unit);
+      const stale = live.isStale(room);
+      verdict.dataset.state = state;
       verdict.textContent = STATE_LABELS[state];
-      const fact = (label: string, value: string) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`;
-      facts.replaceChildren(
-        fact("Setpoints", formatRange(r)),
-        ...(r.humidity === undefined ? [] : [fact("Humidity", formatHumidity(r.humidity))]),
-        ...(r.co2 === undefined ? [] : [fact("CO₂", formatCo2(r.co2))]),
-        ...(r.occupied === undefined ? [] : [fact("Occupancy", r.occupied ? "Occupied" : "Unoccupied")]),
+      verdict.classList.toggle("is-stale", stale);
+      readings.classList.toggle("is-stale", stale);
+      const stat = (label: string, value: string) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`;
+      stats.replaceChildren(
+        stat("Temperature", formatTemp(r.temp, r.unit)),
+        stat("Setpoints", formatRange(r)),
+        ...(r.humidity === undefined ? [] : [stat("Humidity", formatHumidity(r.humidity))]),
+        ...(r.co2 === undefined ? [] : [stat("CO₂", formatCo2(r.co2))]),
+        ...(r.occupied === undefined ? [] : [stat("Occupancy", r.occupied ? "Occupied" : "Unoccupied")]),
       );
       // the verdict already says too warm or too cold
       issues.replaceChildren(...issuesOf(r)
@@ -126,7 +124,7 @@ export default class SpacePage extends Page {
     };
     update();
     live.onChange(update);
-    return elem;
+    return { verdict, readings };
   }
 
   /**
@@ -198,9 +196,13 @@ export default class SpacePage extends Page {
     ]);
   }
 
-  /** Return the name of the type of `space`: "Floor". */
-  #typeName(space: Space): string {
-    return this.cx.typeDefs().spaceTypes.find((t) => t.id === space.type)?.name ?? "Space";
+  /**
+   * Return the icon of the type of `space`, which names the type
+   * on hover: "Floor".
+   */
+  #typeIcon(space: Space): HTMLElement {
+    const name = this.cx.typeDefs().spaceTypes.find((t) => t.id === space.type)?.name ?? "Space";
+    return html`<span class="space-icon" title="${name}">${icon(spaceIcon(space))}</span>`;
   }
 
   /** The space shown, once loaded. */
