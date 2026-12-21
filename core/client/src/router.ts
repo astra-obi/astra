@@ -17,6 +17,9 @@
 // the browser's history. A link to another project loads the page anew, so
 // nothing from one project is left in the next.
 //
+// A page a link goes to shows from the top; one gone Back or
+// Forward to scrolls to where it was left.
+//
 // Each app's page is shown inside <div class="app-{id}">, so an app's CSS
 // can put its rules inside @scope (.app-{id}) and style only its own pages.
 // So is its sidebar (App.sidebar), which the router asks for when the app
@@ -92,24 +95,39 @@ export class Router {
    */
   #sidebarNext: (() => void) | undefined;
 
-  /** Ctor; starts following links and history. */
+  /**
+   * Where the window was scrolled to on each history entry, by
+   * its key, since the UI loaded.
+   */
+  readonly #scrolls = new Map<string, number>();
+
+  /** Where the window scrolls to when the next content shows. */
+  #scrollTo = 0;
+
+  /** Ctor; starts following links, history, and scrolling. */
   constructor(shell: Shell, session: Session, apps: ReadonlyMap<string, RouterApp>) {
     this.#shell = shell;
     this.#session = session;
     this.#apps = apps;
+    history.scrollRestoration = "manual";
+    if (entryKey() === undefined) {
+      history.replaceState({ key: newKey() }, "");
+    }
     document.addEventListener("click", this.#onClick);
     window.addEventListener("popstate", () => void this.show());
+    window.addEventListener("scroll", () => this.#keepScroll(), { passive: true });
   }
 
   /** Go to `path`, adding it to the history, and show its page. */
   navigate(path: string): void {
-    history.pushState(null, "", path);
+    history.pushState({ key: newKey() }, "", path);
     void this.show();
   }
 
   /** Show the page for the current URL. */
   async show(): Promise<void> {
     const shown = ++this.#shown;
+    this.#scrollTo = this.#scrolls.get(entryKey() ?? "") ?? 0;
     this.#sidebarNext = undefined;
     this.#hideCurrent();
     this.#shell.dimContent();
@@ -129,7 +147,7 @@ export class Router {
         this.#renderMessage({ title: "No apps", body: [document.createTextNode("No apps")] });
         return;
       }
-      history.replaceState(null, "", pageUrl(first.value));
+      history.replaceState(history.state, "", pageUrl(first.value));
       return this.show();
     }
 
@@ -186,7 +204,25 @@ export class Router {
     document.title = `${page.title} - ${this.#session.brand.name}`;
     this.#swapSidebar();
     this.#shell.stopLoading();
-    this.#shell.setContent(html`<div class="app-${id}">${content}</div>`);
+    this.#setContent(html`<div class="app-${id}">${content}</div>`);
+  }
+
+  /**
+   * Put `nodes` on the screen as the content, scrolled to where
+   * its history entry was left, or the top if it is new.
+   */
+  #setContent(...nodes: Node[]): void {
+    this.#shell.setContent(...nodes);
+    window.scrollTo(0, this.#scrollTo);
+    this.#keepScroll();
+  }
+
+  /** Keep where the window is scrolled to, for its history entry. */
+  #keepScroll(): void {
+    const key = entryKey();
+    if (key !== undefined) {
+      this.#scrolls.set(key, window.scrollY);
+    }
   }
 
   /**
@@ -263,7 +299,7 @@ export class Router {
     document.title = `${page.title} - ${this.#session.brand.name}`;
     this.#shell.stopLoading();
     this.#swapSidebar();
-    this.#shell.setContent(...page.body);
+    this.#setContent(...page.body);
   }
 
   /** Follow a plain left click on a link within the current project in the page. */
@@ -353,3 +389,26 @@ function splitPath(path: string): string[] | undefined {
     return undefined;
   }
 }
+
+/**
+ * Return the key of the current history entry, which the router
+ * gives each, or undefined if it has none.
+ */
+function entryKey(): string | undefined {
+  const state: unknown = history.state;
+  if (typeof state === "object" && state !== null && "key" in state && typeof state.key === "string") {
+    return state.key;
+  }
+  return undefined;
+}
+
+/**
+ * Return a new key for a history entry, unlike those of entries
+ * before a reload.
+ */
+function newKey(): string {
+  return `${Date.now().toString(36)}.${(++keys).toString(36)}`;
+}
+
+/** The count of keys made since the UI loaded. */
+let keys = 0;
