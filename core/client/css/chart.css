@@ -30,13 +30,14 @@
 
 .astra-chart-key {
   flex: none;
-  width: 12px;
-  height: 2px;
-  border-radius: 1px;
+  width: 16px;
+  height: 3px;
+  border-radius: 1.5px;
 }
 
 .astra-chart-key.is-area {
-  height: 8px;
+  width: 12px;
+  height: 10px;
   border-radius: 2px;
 }
 
@@ -63,6 +64,10 @@
 
 .astra-chart.is-loading .astra-chart-svg {
   opacity: 0.5;
+}
+
+.astra-chart-stripe {
+  fill: var(--astra-chart-stripe);
 }
 
 .astra-chart-grid {

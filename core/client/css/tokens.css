@@ -102,8 +102,13 @@
   --astra-chart-6: light-dark(#008a17, #0aac23);
   --astra-chart-7: light-dark(#6a4ce2, #9887ef);
   --astra-chart-8: light-dark(#ec4647, #eb6263);
-  --astra-chart-grid: light-dark(#eceef1, #20242b);
   --astra-chart-axis: light-dark(#c4c8ce, #464c56);
+
+  --astra-chart-grid: light-dark(#e3e6ea, #252a33);
+
+  /* every other column between time ticks: a faint stripe, so
+     times read across the plot without vertical grid lines */
+  --astra-chart-stripe: light-dark(#f8fafc, #0f172a);
 
   /* a band shaded between two series: see through, so the grid
      shows under it; over white, it comes out #f3f7fd */

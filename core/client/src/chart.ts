@@ -64,6 +64,7 @@ export class Chart {
 
     this.#svg = svg("svg", { class: "astra-chart-svg", role: "img", tabindex: 0 });
     this.#legend = html`<div class="astra-chart-legend" hidden></div>`;
+    this.#legend.style.paddingLeft = `${MIN_LEFT}px`;
     this.#tip = html`<div class="astra-chart-tip" hidden></div>`;
     this.#msg = html`<div class="astra-chart-msg" hidden></div>`;
     this.#plot = html`<div class="astra-chart-plot">${this.#svg}${this.#tip}${this.#msg}</div>`;
@@ -147,10 +148,10 @@ export class Chart {
 // Rendering
 //////////////////////////////////////////////////////////////////////////
 
-  /** Draw the legend, if there are two or more series. */
+  /** Draw the legend, naming every series. */
   #renderLegend(): void {
     const series = this.#data?.series ?? [];
-    this.#legend.hidden = series.length < 2;
+    this.#legend.hidden = series.length === 0;
     this.#legend.replaceChildren(...series.map((s, i) => html`
       <span class="astra-chart-legend-item">
         ${key(this.#color(s, i), this.#plotOf(s) === "area")}
@@ -179,37 +180,43 @@ export class Chart {
     const { range, series } = data;
     const units = new Set(series.map((s) => s.unit ?? ""));
     const unit = units.size === 1 ? [...units][0] : "";
-    const top = unit === "" ? 8 : 28;
+    const top = 8;
     const bottom = 24;
     const vs = valScale(Math.min(...vals), Math.max(...vals), Math.max(2, Math.floor((h - top - bottom) / 48)));
-    const tickText = vs.ticks.map((v) => formatVal(v));
-    const left = Math.max(...tickText.map((t) => t.length)) * 7 + 12;
+    const tickText = vs.ticks.map((v) => formatVal(v, unit));
+
+    // a fixed value gutter lines up the time axis of charts
+    // stacked on a page; it only grows for wider labels
+    const left = Math.max(MIN_LEFT, Math.max(...tickText.map((t) => t.length)) * 7 + 12);
     const right = 12;
     const pw = Math.max(1, w - left - right);
     const ph = Math.max(1, h - top - bottom);
     const x = (t: number) => left + ((t - range.start) / (range.end - range.start)) * pw;
     const y = (v: number) => top + (1 - (v - vs.min) / (vs.max - vs.min)) * ph;
     this.#layout = { x, y, left, pw, w, range };
+    this.#legend.style.paddingLeft = `${left}px`;
 
-    // frame: grid, value labels, unit, and baseline
+    // frame: stripes, grid, value labels, and baseline
     const clip = `astra-chart-clip-${++clipIds}`;
     const defs = svg("defs", {});
     defs.append(svg("clipPath", { id: clip }, [svg("rect", { x: left, y: top - 4, width: pw, height: ph + 8 })]));
     this.#svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
     this.#svg.setAttribute("aria-label", this.#opts.label ?? series.map((s) => this.#label(s)).join(", "));
     this.#svg.append(defs);
+    const ticks = timeTicks(range, this.#tz, Math.max(2, Math.floor(pw / 80)));
+    const edges = [range.start, ...ticks.map((t) => t.t).filter((t) => t > range.start && t < range.end), range.end];
+    for (let i = 0; i < edges.length - 1; i += 2) {
+      const x1 = x(edges[i]);
+      this.#svg.append(svg("rect", { class: "astra-chart-stripe", x: x1, y: top, width: x(edges[i + 1]) - x1, height: ph }));
+    }
     vs.ticks.forEach((v, i) => {
       const ty = y(v);
       if (i > 0) this.#svg.append(svg("line", { class: "astra-chart-grid", x1: left, x2: left + pw, y1: ty, y2: ty }));
       this.#svg.append(text(tickText[i], left - 8, ty, "end", "middle"));
     });
-    if (unit !== "") {
-      this.#svg.append(text(unit, left - 8, top - 20, "end", "middle"));
-    }
     this.#svg.append(svg("line", { class: "astra-chart-axis", x1: left, x2: left + pw, y1: top + ph, y2: top + ph }));
 
     // time labels
-    const ticks = timeTicks(range, this.#tz, Math.max(2, Math.floor(pw / 80)));
     for (const tick of ticks) {
       const tx = x(tick.t);
       const anchor = tx - left < 24 ? "start" : left + pw - tx < 24 ? "end" : "middle";
@@ -456,6 +463,12 @@ const REFRESH = 60_000;
 
 /** Most series one chart shows: one per palette color. */
 const MAX_SERIES = 8;
+
+/**
+ * Least width of the value gutter left of the plot, in px: room
+ * for labels such as "420 ppm".
+ */
+const MIN_LEFT = 64;
 
 /** SVG namespace. */
 const SVG_NS = "http://www.w3.org/2000/svg";
