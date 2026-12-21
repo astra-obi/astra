@@ -27,10 +27,14 @@ import {
 export class NovantDx extends Dx {
   readonly #client: NovantClient;
 
-  /** Ctor, reading the project of Novant API key `apiKey`. */
-  constructor(apiKey: string) {
+  /**
+   * Ctor, reading the project of Novant API key `apiKey`, and
+   * naming the app reading it with `userAgent`, such as
+   * "astra/0.2.0", sent in front of the SDK's own.
+   */
+  constructor(apiKey: string, userAgent?: string) {
     super();
-    this.#client = new NovantClient({ apiKey });
+    this.#client = new NovantClient({ apiKey, userAgent });
   }
 
   async projMeta(): Promise<ProjMeta> {

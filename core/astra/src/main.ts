@@ -74,7 +74,7 @@ async function start(env: Env): Promise<void> {
     // one dx per project: one for each Novant API key, in .env order
     const dxs = secrets.names()
       .filter((name) => NOVANT_API_KEY.test(name))
-      .map((name) => new NovantDx(secrets.require(name)));
+      .map((name) => new NovantDx(secrets.require(name), `astra/${pkg.version}`));
     if (dxs.length === 0) {
       throw new Error("no NOVANT_API_KEY: set it, or a NOVANT_API_KEY_{NAME} for each project, in .env");
     }
