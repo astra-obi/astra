@@ -162,40 +162,65 @@ function nodes(v: Value): Node[] {
 // Popover placement
 //////////////////////////////////////////////////////////////////////////
 
-/** @nodoc Place a popover under its button each time it opens, aligned to the button's left or right edge. */
+/**
+ * @nodoc Place a popover under its button each time it opens,
+ * aligned to the button's left or right edge, moved to fit the
+ * viewport.
+ */
 export function placeUnder(popover: HTMLElement, button: HTMLElement, align: "left" | "right"): void {
-  place(popover, button, align, (b) => {
-    popover.style.top = `${b.bottom + 6}px`;
-    popover.style.bottom = "auto";
-  });
-}
-
-/** @nodoc Place a popover above its button each time it opens, aligned to the button's left or right edge. */
-export function placeAbove(popover: HTMLElement, button: HTMLElement, align: "left" | "right"): void {
-  place(popover, button, align, (b) => {
-    popover.style.top = "auto";
-    popover.style.bottom = `${window.innerHeight - b.top + 6}px`;
-  });
+  place(popover, button, align, "under");
 }
 
 /**
- * Place `popover` by `button` each time it opens: `vertical`
- * sets its top or bottom, from the button's box; it is aligned
- * to the button's left or right edge.
+ * @nodoc Place a popover above its button each time it opens,
+ * aligned to the button's left or right edge, moved to fit the
+ * viewport.
  */
-function place(popover: HTMLElement, button: HTMLElement, align: "left" | "right", vertical: (b: DOMRect) => void): void {
+export function placeAbove(popover: HTMLElement, button: HTMLElement, align: "left" | "right"): void {
+  place(popover, button, align, "above");
+}
+
+/**
+ * Place `popover` by `button` each time it opens: on `side` of
+ * it, aligned to its left or right edge. If it doesn't fit on
+ * `side` but does on the other, it goes there; then it moves in
+ * to be wholly in the viewport, or as much of it as fits, from
+ * its top left.
+ */
+function place(popover: HTMLElement, button: HTMLElement, align: "left" | "right", side: "under" | "above"): void {
   popover.addEventListener("toggle", (e) => {
     if ((e as ToggleEvent).newState !== "open") {
       return;
     }
+    // measure it at the top left, where the viewport's edge
+    // can't squeeze it
+    Object.assign(popover.style, { top: "0px", left: "0px", right: "auto", bottom: "auto" });
     const b = button.getBoundingClientRect();
-    vertical(b);
-    if (align === "right") {
-      popover.style.left = "auto";
-      popover.style.right = `${Math.max(8, window.innerWidth - b.right)}px`;
-    } else {
-      popover.style.left = `${b.left}px`;
-      popover.style.right = "auto";
-    }
+    const { width, height } = popover.getBoundingClientRect();
+    const view = document.documentElement;
+    const under = b.bottom + GAP;
+    const above = b.top - GAP - height;
+    const fitsUnder = under + height <= view.clientHeight - EDGE;
+    const fitsAbove = above >= EDGE;
+    const top = side === "under"
+      ? (fitsUnder || !fitsAbove ? under : above)
+      : (fitsAbove || !fitsUnder ? above : under);
+    const left = align === "left" ? b.left : b.right - width;
+    popover.style.top = `${within(top, view.clientHeight - height)}px`;
+    popover.style.left = `${within(left, view.clientWidth - width)}px`;
   });
 }
+
+/**
+ * Return `v` moved to be at least `EDGE` from 0 and at most
+ * `max` less `EDGE`; at `EDGE` if it can't be both.
+ */
+function within(v: number, max: number): number {
+  return Math.max(EDGE, Math.min(v, max - EDGE));
+}
+
+/** The gap between a popover and its button, in px. */
+const GAP = 6;
+
+/** The least space between a popover and the viewport's edge. */
+const EDGE = 8;
