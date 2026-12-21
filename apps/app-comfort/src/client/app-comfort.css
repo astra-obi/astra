@@ -289,7 +289,12 @@
     color: var(--comfort-ok);
   }
 
+  /* the list sets the columns, and each row takes them, so
+     they line up from row to row */
   .comfort-issues {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) minmax(220px, 1.6fr) minmax(0, 1.2fr) auto;
+    column-gap: var(--astra-space-5);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -322,9 +327,9 @@
      and whether it is empty */
   .comfort-issue {
     display: grid;
-    grid-template-columns: minmax(120px, 1fr) minmax(220px, 1.6fr) minmax(0, 1.2fr) auto;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: baseline;
-    gap: var(--astra-space-5);
     padding: var(--astra-space-3) var(--astra-space-4);
     border-bottom: 1px solid var(--astra-color-border);
     border-left: 3px solid var(--issue-color);
@@ -382,7 +387,7 @@
 
   /* narrow: where it is gives way, for what is wrong */
   @media (width < 720px) {
-    .comfort-issue {
+    .comfort-issues {
       grid-template-columns: minmax(100px, 1fr) minmax(0, 1.6fr) auto;
     }
 
