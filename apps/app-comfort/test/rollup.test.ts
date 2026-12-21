@@ -148,6 +148,14 @@ describe("tally", () => {
     assert.deepEqual(t.get("sp.201")?.get("2026-12-18"), { inRange: 1, counted: 1 });
   });
 
+  test("an occupancy value that is none of its states falls back to the hours", () => {
+    const t = tallies(frame(R201, [
+      ["2026-12-18T05:00:00-05:00", 72, 70, 74, 0],
+      ["2026-12-18T12:00:00-05:00", 72, 70, 74, 0],
+    ]));
+    assert.deepEqual(t.get("sp.201")?.get("2026-12-18"), { inRange: 1, counted: 1 });
+  });
+
   test("an occupancy sample between states rounds to the nearest", () => {
     const t = tallies(frame(R201, [
       ["2026-12-18T12:00:00-05:00", 72, 70, 74, 1.4],

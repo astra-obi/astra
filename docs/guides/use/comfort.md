@@ -87,7 +87,9 @@ The comfort score is the share of occupied time that rooms spent in range,
 as a percent. Comfort works it out from each room's trends, at 15 minutes:
 
 - A 15-minute sample counts when the room is occupied: by its occupancy
-  point, if it has one; if not, on weekdays from 7 am to 6 pm.
+  point, if it has one; if not, on weekdays from 7 am to 6 pm. The same
+  hours are used when the occupancy point has no value, or a value that
+  is none of its states.
 - A sample that counts is in range when the temperature is within the
   room's range at that time.
 - A sample with no temperature, or no setpoint, does not count. A room

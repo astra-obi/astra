@@ -283,14 +283,20 @@ function rangeOf(
 /**
  * Return whether value `v` of occupancy point `p` says
  * occupied: an enum by its state's name, "Occupied" but not
- * "Unoccupied"; else any value but 0.
+ * "Unoccupied"; else any value but 0. Return `undefined` for
+ * an enum value with no state, since enums number their
+ * states from 0 or 1 by protocol, and a guess could read
+ * occupancy backwards.
  */
 function isOccupied(p: Point | undefined, v: number | undefined): boolean | undefined {
   if (p === undefined || v === undefined) {
     return undefined;
   }
-  const state = p.kind === "enum" ? p.enumStates?.find((s) => s.val === v) : undefined;
-  return state === undefined ? v !== 0 : /^occ/i.test(state.name);
+  if (p.kind !== "enum") {
+    return v !== 0;
+  }
+  const state = p.enumStates?.find((s) => s.val === v);
+  return state === undefined ? undefined : /^occ/i.test(state.name);
 }
 
 //////////////////////////////////////////////////////////////////////////
