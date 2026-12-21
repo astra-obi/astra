@@ -16,7 +16,9 @@ body {
 
 /* the rail runs the window's height, left of the rest; the sidebar's
    column is as wide as the sidebar, so none when it is hidden, and
-   the content takes the whole width */
+   the content takes the whole width. The shell is the window's
+   height, and the window doesn't scroll: the sidebar and the
+   content each scroll on their own, under the header */
 .shell {
   display: grid;
   grid-template-areas:
@@ -24,7 +26,7 @@ body {
     "rail sidebar content";
   grid-template-columns: auto auto 1fr;
   grid-template-rows: auto 1fr;
-  min-height: 100vh;
+  height: 100vh;
 }
 
 /* rail: the apps bar (shell.ts). It stays in view as the page
@@ -266,18 +268,13 @@ body {
 
 /* busy (shell.ts startLoading): a spinner over the content, on a
    panel, naming the app loading, for a slow load. It lies over
-   the content's area, as tall as the window under the header,
-   and stays in view as the page scrolls; it takes no clicks.
-   The spinner is an arc on a faint ring: it turns, and grows
-   and shrinks as it does; slower, with less motion */
+   the content's area, however far that is scrolled; it takes
+   no clicks. The spinner is an arc on a faint ring: it turns,
+   and grows and shrinks as it does; slower, with less motion */
 .shell-busy {
   grid-area: content;
-  position: sticky;
-  top: 0;
-  align-self: start;
   display: grid;
   place-items: center;
-  height: calc(100vh - 56px);
   pointer-events: none;
   animation: shell-busy-in 240ms ease-out;
 }
@@ -699,6 +696,7 @@ body {
 .shell-sidebar {
   grid-area: sidebar;
   width: 240px;
+  min-height: 0;
   padding: var(--astra-space-5);
   border-right: 1px solid var(--astra-color-border);
   overflow-y: auto;
@@ -710,12 +708,19 @@ body {
 
 /* content */
 
-/* min-width: 0 lets wide content scroll inside it, not widen the grid */
+/* min-width and min-height: 0 let the content scroll inside it,
+   not widen or lengthen the grid. Its body holds the padding,
+   not it, so a sticky part of a page sticks to its very top */
 .shell-content {
   grid-area: content;
   min-width: 0;
-  padding: var(--astra-space-6);
+  min-height: 0;
+  overflow-y: auto;
   transition: opacity 120ms ease-out;
+}
+
+.shell-content-body {
+  padding: var(--astra-space-6);
 }
 
 /* moving to another page (shell.ts): the page leaving dims at

@@ -158,10 +158,12 @@ export class Shell {
 
   /**
    * Show `nodes` as the content, in place of what it holds,
-   * fading them in.
+   * fading them in. They go in a padded body, so the content,
+   * which scrolls, has no padding: a sticky part of a page
+   * sticks to its very top.
    */
   setContent(...nodes: Node[]): void {
-    this.content.replaceChildren(...nodes);
+    this.content.replaceChildren(html`<div class="shell-content-body">${nodes}</div>`);
     this.content.classList.remove("is-leaving");
     fadeIn(this.content);
   }

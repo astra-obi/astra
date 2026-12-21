@@ -18,7 +18,8 @@
 // nothing from one project is left in the next.
 //
 // A page a link goes to shows from the top; one gone Back or
-// Forward to scrolls to where it was left.
+// Forward to scrolls to where it was left. The content scrolls
+// on its own, so the sidebar stays as it was scrolled.
 //
 // Each app's page is shown inside <div class="app-{id}">, so an app's CSS
 // can put its rules inside @scope (.app-{id}) and style only its own pages.
@@ -96,12 +97,12 @@ export class Router {
   #sidebarNext: (() => void) | undefined;
 
   /**
-   * Where the window was scrolled to on each history entry, by
+   * Where the content was scrolled to on each history entry, by
    * its key, since the UI loaded.
    */
   readonly #scrolls = new Map<string, number>();
 
-  /** Where the window scrolls to when the next content shows. */
+  /** Where the content scrolls to when the next shows. */
   #scrollTo = 0;
 
   /** Ctor; starts following links, history, and scrolling. */
@@ -115,7 +116,7 @@ export class Router {
     }
     document.addEventListener("click", this.#onClick);
     window.addEventListener("popstate", () => void this.show());
-    window.addEventListener("scroll", () => this.#keepScroll(), { passive: true });
+    shell.content.addEventListener("scroll", () => this.#keepScroll(), { passive: true });
   }
 
   /** Go to `path`, adding it to the history, and show its page. */
@@ -213,15 +214,15 @@ export class Router {
    */
   #setContent(...nodes: Node[]): void {
     this.#shell.setContent(...nodes);
-    window.scrollTo(0, this.#scrollTo);
+    this.#shell.content.scrollTo(0, this.#scrollTo);
     this.#keepScroll();
   }
 
-  /** Keep where the window is scrolled to, for its history entry. */
+  /** Keep the content's scroll, for its history entry. */
   #keepScroll(): void {
     const key = entryKey();
     if (key !== undefined) {
-      this.#scrolls.set(key, window.scrollY);
+      this.#scrolls.set(key, this.#shell.content.scrollTop);
     }
   }
 
