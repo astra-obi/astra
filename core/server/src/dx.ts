@@ -35,9 +35,9 @@ export abstract class Dx {
   abstract sourceMaps(): Promise<SourceMap[]>;
 
   /**
-   * Return the current values of the points of sources
-   * `sourceIds`, all in one list; with `pointTypes`, only of
-   * the points of those types.
+   * Return the current values of every point of sources
+   * `sourceIds`, all in one list. `pointTypes` is optional:
+   * give it to read only the points of those types.
    */
   abstract vals(sourceIds: readonly string[], pointTypes?: readonly string[]): Promise<PointVal[]>;
 

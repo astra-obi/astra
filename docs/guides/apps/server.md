@@ -78,9 +78,43 @@ returns a standard `Response`, or a promise of one:
 },
 ```
 
-The context has the project the request is for, as `cx.proj()`, and a log,
-as `cx.log`. The request is a standard `Request`: read its query from
+The context has the project the request is for, its data, and a log:
+
+| Member                  | What                                             |
+| ----------------------- | ------------------------------------------------ |
+| `proj()`                | The project: its zones, spaces, equipment        |
+| `vals(sources, types?)` | The current values of sources' points, in a list |
+| `trends(query)`         | Trend data of points, over whole days            |
+| `log`                   | Astra's log                                      |
+
+The request is a standard `Request`: read its query from
 `new URL(req.url).searchParams`, and its body with `await req.json()`.
+
+## Read data
+
+A handler reads current values and trends through its context, from the
+project the request is for. `vals()` reads every point of each source, or
+only those of the point types given:
+
+```ts
+const temps = await cx.vals(["s.3", "s.4"], ["zone_air_temp_sensor"]);
+```
+
+`trends()` reads whole days, in the project's time zone, at the interval
+asked for:
+
+```ts
+const week = await cx.trends({
+  pointIds: ["s.3.12", "s.3.14"],
+  startDate: "2026-12-14",
+  endDate: "2026-12-20",
+  interval: "15min",
+});
+```
+
+A query the data source refuses, such as a span longer than it keeps,
+throws. Each call reads the data source, so an app that reads the same
+data often should keep what it read, for as long as it stays fresh enough.
 
 For a failure the page should handle, return the status, with a JSON body
 whose `error` says what went wrong, as above. A handler that throws answers

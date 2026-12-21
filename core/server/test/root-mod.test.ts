@@ -38,15 +38,23 @@ beforeEach(async () => {
   await writeFile(join(dir, "src/client/demo.css"), "@scope (.app-demo) { h1 { color: red } }");
   await writeFile(join(dir, "src/client/css/more.css"), "");
 
-  // a server side with one route, answering with its context's project
+  // a server side whose routes answer with its context's
+  // project, current values, and trends
   const appServer = import.meta.resolve("../src/app-server.ts");
   await mkdir(join(dir, "src/server"), { recursive: true });
   await writeFile(join(dir, "src/server/demo-server.ts"), [
     `import { AppServer } from ${JSON.stringify(appServer)};`,
     "export default class extends AppServer {",
     "  routes() {",
-    "    return [{ method: \"GET\", path: \"/proj-name\", access: \"read\",",
-    "      handler: async (req, args, cx) => Response.json((await cx.proj()).meta.name) }];",
+    "    return [",
+    "      { method: \"GET\", path: \"/proj-name\", access: \"read\",",
+    "        handler: async (req, args, cx) => Response.json((await cx.proj()).meta.name) },",
+    "      { method: \"GET\", path: \"/temps\", access: \"read\",",
+    "        handler: async (req, args, cx) => Response.json(await cx.vals([\"s.1\", \"s.2\"], [\"zone_air_temp_sensor\"])) },",
+    "      { method: \"GET\", path: \"/week\", access: \"read\",",
+    "        handler: async (req, args, cx) => Response.json(await cx.trends({",
+    "          pointIds: [\"s.1.1\"], startDate: \"2026-12-14\", endDate: \"2026-12-20\", interval: \"15min\" })) },",
+    "    ];",
     "  }",
     "}",
   ].join("\n"));
@@ -252,6 +260,25 @@ describe("RootMod project URLs", () => {
     assert.equal((await get(mod, "/app/demo/proj/8/proj-name")).status, 404);
   });
 
+  test("an app's route reads current values through its context", async () => {
+    const u = user();
+    const res = await get(await modAs(u), "/app/demo/proj/7/temps");
+    assert.deepEqual(await res.json(), [
+      { id: "s.1.1", val: 72.5, status: "ok" },
+      { id: "s.2.1", val: 72.5, status: "ok" },
+    ]);
+    assert.deepEqual(mods.get(u)?.valReads, [{ sourceIds: ["s.1", "s.2"], pointTypes: ["zone_air_temp_sensor"] }]);
+  });
+
+  test("an app's route reads trends through its context", async () => {
+    const u = user();
+    const res = await get(await modAs(u), "/app/demo/proj/7/week");
+    assert.deepEqual(((await res.json()) as { vals: unknown }).vals, { "s.1.1": [72.5] });
+    assert.deepEqual(mods.get(u)?.trendQueries, [
+      { pointIds: ["s.1.1"], startDate: "2026-12-14", endDate: "2026-12-20", interval: "15min" },
+    ]);
+  });
+
   test("the old unscoped URLs are gone", async () => {
     const mod = await modAs(user());
     for (const path of ["/app/demo", "/data/proj"]) {
@@ -273,6 +300,7 @@ describe("RootMod projects", () => {
     const mod = await modAs(user(), { other: "up" });
     assert.equal((await get(mod, "/proj/9/app/demo")).status, 200);
     assert.equal(await (await get(mod, "/app/demo/proj/9/proj-name")).json(), "Other");
+    assert.equal(((await (await get(mod, "/app/demo/proj/9/temps")).json()) as { val: number }[])[0].val, 60);
     const vals = await (await get(mod, "/data/proj/9/vals?source_ids=s.1")).json();
     assert.deepEqual(vals, [{ id: "s.1.1", val: 60, status: "ok" }]);
     const trends = await (await get(mod, "/data/proj/9/trends?point_ids=s.1.1&start_date=2026-12-17")).json();

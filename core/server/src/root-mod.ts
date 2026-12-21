@@ -125,7 +125,7 @@ export class RootMod extends HttpMod {
       // data
       { method: "GET", path: "/data/projs",              access: "read", handler: projList(projs) },
       { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async (req, args) => Response.json(await projs.get(projId(args.proj)))) },
-      { method: "GET", path: "/data/proj/{proj}/vals", access: "read", handler: inProj(vals(dxOf)) },
+      { method: "GET", path: "/data/proj/{proj}/vals",   access: "read", handler: inProj(vals(dxOf)) },
       { method: "GET", path: "/data/proj/{proj}/trends", access: "read", handler: inProj(trends(dxOf)) },
       { method: "GET", path: "/data/proj/{proj}/findings", access: "read", handler: inProj(findings(dxOf)) },
       { method: "GET", path: "/data/type-defs",          access: "read", handler: orUnavailable(async () => Response.json(await projs.types())) },
@@ -206,7 +206,8 @@ function appRoutes(app: AppDef, projs: ProjService, log: Log): HttpRoute[] {
 
 /**
  * Return the context for a request to an app's route: the log,
- * and the project the request's {proj} names.
+ * and the project the request's {proj} names, with its data
+ * read through its dx.
  */
 function appContext(projs: ProjService, log: Log, args: HttpRouteArgs): AppServerContext {
   const id = projId(args.proj);
@@ -219,6 +220,8 @@ function appContext(projs: ProjService, log: Log, args: HttpRouteArgs): AppServe
       }
       return proj;
     },
+    vals: (sourceIds, pointTypes) => projs.dx(id).vals(sourceIds, pointTypes),
+    trends: (query) => projs.dx(id).trends(query),
   };
 }
 
