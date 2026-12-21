@@ -1,0 +1,14 @@
+{
+  "name": "@astra-obi/app-energy",
+  "private": true,
+  "type": "module",
+  "description": "Energy app",
+  "exports": {
+    "./app.json": "./app.json",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@astra-obi/client": "*",
+    "@astra-obi/shared": "*"
+  }
+}

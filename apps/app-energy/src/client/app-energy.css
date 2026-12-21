@@ -1,0 +1,365 @@
+/* Copyright (c) Novant, LLC */
+/* SPDX-License-Identifier: MIT */
+
+/*
+ * Energy app styles. Every rule is inside @scope (.app-energy),
+ * which wraps the app's pages and its sidebar, so short names
+ * like .breadcrumb are safe.
+ */
+
+@scope (.app-energy) {
+
+  /* pages: a column of sections */
+
+  .energy-home,
+  .energy-meter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-7);
+    max-width: 1080px;
+  }
+
+  .energy-meter > .breadcrumb {
+    margin-bottom: calc(-1 * var(--astra-space-5));
+  }
+
+  .energy-home h2.astra-overline,
+  .energy-meter h2.astra-overline {
+    margin: 0 0 var(--astra-space-4);
+  }
+
+  /* header: an overline, the title, and a line under it */
+
+  .energy-head p {
+    margin: 0;
+  }
+
+  .energy-head h1 {
+    margin: var(--astra-space-2) 0 0;
+    font-size: var(--astra-text-2xl);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .energy-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--astra-space-5);
+    margin-top: var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+  }
+
+  .energy-sub a {
+    color: inherit;
+  }
+
+  .energy-sub a:hover {
+    color: var(--astra-color-fg);
+  }
+
+  /* a meter's header: its icon beside it */
+
+  .energy-meter-head {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-5);
+  }
+
+  .energy-meter-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    flex: none;
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+  }
+
+  .energy-meter-icon .astra-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* a note of what can't be read */
+
+  .energy-notice {
+    margin: 0;
+    padding: var(--astra-space-4) var(--astra-space-5);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+    color: var(--astra-color-fg-muted);
+  }
+
+  /* tiles (meter-view.ts): a label, a big value, how it
+     compares with yesterday */
+
+  .energy-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--astra-space-4);
+  }
+
+  .energy-tile {
+    display: flex;
+    flex-direction: column;
+    padding: var(--astra-space-5);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+  }
+
+  .energy-tile p {
+    margin: 0;
+  }
+
+  .energy-tile-value {
+    margin: var(--astra-space-3) 0 var(--astra-space-2);
+    font-size: var(--astra-text-2xl);
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .energy-tile-note {
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+  }
+
+  /* more than yesterday is worth a look; less is quiet */
+  .energy-tile-note.is-up {
+    color: var(--astra-color-warn);
+  }
+
+  /* a live value whose source could not be read: the old
+     value, dimmed */
+  .is-stale {
+    opacity: 0.5;
+  }
+
+  /* charts */
+
+  .energy-charts,
+  .energy-trends {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-6);
+  }
+
+  .energy-charts h2.astra-overline {
+    margin-bottom: 0;
+  }
+
+  /* a toolbar, ruled off from the tiles; it sticks to the top
+     as the page scrolls, over the chart */
+  .energy-trends-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-5);
+    padding: var(--astra-space-3) 0;
+    border-bottom: 1px solid var(--astra-color-border);
+    background: var(--astra-color-bg);
+  }
+
+  /* the meters (meter-view.ts): a row each, submeters indented
+     under the meter feeding them */
+
+  .energy-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--astra-text-base);
+  }
+
+  .energy-table thead th {
+    padding: 0 var(--astra-space-4) var(--astra-space-3);
+    border-bottom: 1px solid var(--astra-color-border);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-2xs);
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-align: left;
+    text-transform: uppercase;
+  }
+
+  .energy-table tbody th,
+  .energy-table td {
+    padding: var(--astra-space-3) var(--astra-space-4);
+    border-bottom: 1px solid var(--astra-color-border);
+    font-weight: 400;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .energy-table th:first-child,
+  .energy-table td:first-child {
+    padding-left: 0;
+  }
+
+  .energy-table th:last-child,
+  .energy-table td:last-child {
+    padding-right: 0;
+  }
+
+  .energy-table .energy-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .energy-table a {
+    color: var(--astra-color-fg);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .energy-table a:hover {
+    color: var(--astra-color-accent);
+    text-decoration: underline;
+  }
+
+  .energy-rest th,
+  .energy-rest td {
+    color: var(--astra-color-fg-muted);
+  }
+
+  /* a share of the meter above: neutral, since it is not a
+     status */
+
+  .energy-share {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-3);
+    min-width: 140px;
+  }
+
+  .energy-share-bar {
+    flex: 1;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--astra-color-surface);
+  }
+
+  .energy-share-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--astra-color-fg-muted);
+  }
+
+  .energy-share-pct {
+    width: 3.5em;
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* home with no meters: a quiet note in the middle */
+
+  .energy-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 360px;
+    margin: var(--astra-space-8) auto 0;
+    color: var(--astra-color-fg-muted);
+    text-align: center;
+  }
+
+  .energy-empty .astra-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: var(--astra-space-4);
+  }
+
+  .energy-empty h1 {
+    margin: 0 0 var(--astra-space-3);
+    color: var(--astra-color-fg);
+    font-size: var(--astra-text-lg);
+    font-weight: 600;
+  }
+
+  .energy-empty p {
+    margin: 0;
+  }
+
+  /* breadcrumb (breadcrumb.ts): Energy › Main Meter › HVAC */
+
+  .breadcrumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--astra-text-sm);
+    color: var(--astra-color-fg-muted);
+  }
+
+  .breadcrumb li + li::before {
+    content: "›";
+    padding: 0 var(--astra-space-3);
+  }
+
+  .breadcrumb a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .breadcrumb a:hover {
+    color: var(--astra-color-fg);
+    text-decoration: underline;
+  }
+
+  .breadcrumb [aria-current="page"] {
+    color: var(--astra-color-fg);
+  }
+
+  /* range picker (range-picker.ts) */
+
+  .range-picker {
+    display: inline-flex;
+    box-sizing: border-box;
+    height: var(--astra-control-height);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    overflow: hidden;
+  }
+
+  .range-picker button {
+    padding: 0 var(--astra-space-4);
+    border: 0;
+    background: var(--astra-color-hover);
+    color: var(--astra-color-fg);
+    font: inherit;
+    font-size: var(--astra-text-control);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .range-picker button + button {
+    border-left: 1px solid var(--astra-color-border);
+  }
+
+  .range-picker button:hover {
+    background: var(--astra-color-bg);
+  }
+
+  .range-picker button[aria-pressed="true"] {
+    background: var(--astra-color-highlight);
+    color: var(--astra-color-highlight-fg);
+    cursor: default;
+  }
+
+  .range-picker button:focus-visible {
+    outline: 2px solid var(--astra-color-accent);
+    outline-offset: -2px;
+  }
+
+  /* sidebar (energy-app.ts), with no meters to show */
+
+  .sidebar-empty {
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-base);
+  }
+}

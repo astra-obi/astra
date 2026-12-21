@@ -1,0 +1,9 @@
+{
+  "id": "energy",
+  "name": "Energy",
+  "icon": "src/client/app-icon.svg",
+  "version": "0.1.0",
+  "astra": "*",
+  "app": "src/client/energy-app.ts",
+  "app_css": ["src/client/app-energy.css"]
+}
