@@ -97,6 +97,13 @@
   fill-opacity: 0.1;
 }
 
+/* a band between two series: a quiet, flat shade under the
+   lines, so they still read over it */
+.astra-chart-band {
+  stroke: none;
+  fill: var(--astra-chart-band);
+}
+
 .astra-chart-cross line {
   stroke: var(--astra-chart-axis);
   stroke-width: 1;

@@ -101,6 +101,10 @@
   --astra-chart-8: light-dark(#ec4647, #eb6263);
   --astra-chart-grid: light-dark(#eceef1, #20242b);
   --astra-chart-axis: light-dark(#c4c8ce, #464c56);
+
+  /* a band shaded between two series: see through, so the grid
+     shows under it; over white, it comes out #f3f7fd */
+  --astra-chart-band: light-dark(rgb(105 155 230 / 8%), rgb(105 155 230 / 10%));
 }
 
 :root[data-color-scheme="light"] {

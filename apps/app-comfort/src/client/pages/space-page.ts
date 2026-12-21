@@ -152,12 +152,15 @@ export default class SpacePage extends Page {
     const series: Record<string, SeriesOpts> = Object.fromEntries(
       setpoints.map((p) => [p.id, { plot: "step", color: "var(--astra-chart-axis)" }]),
     );
+    // a range between two setpoints is shaded
+    const bands = setpoints.length === 2 ? [{ from: setpoints[0].id, to: setpoints[1].id }] : [];
     this.#charts = groups.map((g) => new Chart({
       sources: [this.cx.trends(g.points.map((p) => p.id))],
       range: this.#range,
       tz: proj.meta.tz,
       label: `${room.space.name} ${g.label}`,
       series,
+      bands,
     }));
     return html`
       <section class="room-trends">

@@ -3,7 +3,7 @@
 
 import { ianaTz } from "@astra-obi/shared/tz";
 import {
-  areaPath, formatVal, linePath, nearestIndex, presetRange, type ScalePreset, type TimeTick, timeTicks,
+  areaPath, bandPath, formatVal, linePath, nearestIndex, presetRange, type ScalePreset, type TimeTick, timeTicks,
   valScale,
 } from "./chart-scale.ts";
 import { html } from "./dom.ts";
@@ -29,6 +29,10 @@ import { dayOf } from "./time.ts";
  * The chart fills the width of its container; set its height
  * with `--astra-chart-height` (240px by default). Hovering, or
  * the arrow keys, show every series' value at that time.
+ *
+ * A band shades the area between two series, such as a
+ * heating and a cooling setpoint, under the lines; see
+ * `ChartOpts.bands`.
  *
  * Series are colored in order from `--astra-chart-1` through
  * `--astra-chart-8`, which a theme can override. A chart shows
@@ -213,8 +217,19 @@ export class Chart {
       this.#svg.append(text(label, tx, h - 6, anchor, "auto"));
     }
 
-    // series
+    // bands, under the series
     const marks = svg("g", { "clip-path": `url(#${clip})` });
+    for (const band of this.#opts.bands ?? []) {
+      const from = series.find((s) => s.id === band.from);
+      const to = series.find((s) => s.id === band.to);
+      if (from !== undefined && to !== undefined) {
+        const ts = unionTs([from, to], range);
+        const ys = (s: Series) => heldVals(s, ts).map((v) => (v === null ? null : y(v)));
+        marks.append(svg("path", { class: "astra-chart-band", d: bandPath(ts.map(x), ys(from), ys(to)) }));
+      }
+    }
+
+    // series
     series.forEach((s, i) => {
       const color = this.#color(s, i);
       const plot = this.#plotOf(s);
@@ -388,6 +403,23 @@ export interface ChartOpts {
 
   /** Options for each series, keyed by `Series.id`. */
   series?: Readonly<Record<string, SeriesOpts>>;
+
+  /** Bands to shade between pairs of series. */
+  bands?: readonly ChartBand[];
+}
+
+/**
+ * A band a `Chart` shades between two of its series, under
+ * them, such as a heating and a cooling setpoint: each series
+ * holds its value until its next, as a step. Either may be the
+ * higher; it is shaded wherever both have a value.
+ */
+export interface ChartBand {
+  /** The `Series.id` of the series along one edge. */
+  from: string;
+
+  /** The `Series.id` of the series along the other edge. */
+  to: string;
 }
 
 /** Options for one series in a `Chart`. */
@@ -457,6 +489,18 @@ function unionTs(series: readonly Series[], range: TimeRange): number[] {
     }
   }
   return [...all].sort((a, b) => a - b);
+}
+
+/**
+ * Return the value of `s` at each of `ts`: the one at or last
+ * before it, as a step holds it; `null` before its first.
+ */
+function heldVals(s: Series, ts: readonly number[]): (number | null)[] {
+  let j = -1;
+  return ts.map((t) => {
+    while (j + 1 < s.ts.length && s.ts[j + 1] <= t) j++;
+    return j < 0 ? null : s.vals[j];
+  });
 }
 
 /** Return the values of `s` within `range`, without gaps. */

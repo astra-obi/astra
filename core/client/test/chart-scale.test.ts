@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Point } from "@astra-obi/shared/model";
-import { areaPath, formatVal, linePath, nearestIndex, presetRange, timeTicks, valScale } from "../src/chart-scale.ts";
+import { areaPath, bandPath, formatVal, linePath, nearestIndex, presetRange, timeTicks, valScale } from "../src/chart-scale.ts";
 
 const NY = "America/New_York";
 const HOUR = 3_600_000;
@@ -102,6 +102,14 @@ describe("paths", () => {
 
   test("an area closes each run down to the base", () => {
     assert.equal(areaPath([0, 10, 20, 30], [5, 6, null, 8], false, 50), "M0,5L10,6V50H0ZM30,8V50H30Z");
+  });
+
+  test("a band steps along one edge, then back along the other", () => {
+    assert.equal(bandPath([0, 10, 20], [5, 5, 3], [9, 9, 7]), "M0,5H10V5H20V3V7V9H10V9H0Z");
+  });
+
+  test("a band breaks wherever either edge has a gap", () => {
+    assert.equal(bandPath([0, 10, 20, 30], [5, 5, null, 4], [9, 9, 9, 8]), "M0,5H10V5V9V9H0ZM30,4V8Z");
   });
 });
 

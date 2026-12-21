@@ -209,6 +209,35 @@ export function areaPath(xs: readonly number[], ys: readonly (number | null)[], 
   return d;
 }
 
+/**
+ * @nodoc Return SVG path data for the area between two step
+ * paths through `xs`, `ys1` and `ys2`: shaded wherever both
+ * have a y, broken wherever either is `null`.
+ */
+export function bandPath(xs: readonly number[], ys1: readonly (number | null)[], ys2: readonly (number | null)[]): string {
+  let d = "";
+  let first = -1;
+  for (let i = 0; i <= xs.length; i++) {
+    const has = i < xs.length && ys1[i] !== null && ys2[i] !== null;
+    if (has && first < 0) {
+      first = i;
+    } else if (!has && first >= 0) {
+      // along one edge, then back along the other
+      d += `M${r(xs[first])},${r(ys1[first]!)}`;
+      for (let j = first + 1; j < i; j++) {
+        d += `H${r(xs[j])}V${r(ys1[j]!)}`;
+      }
+      d += `V${r(ys2[i - 1]!)}`;
+      for (let j = i - 2; j >= first; j--) {
+        d += `V${r(ys2[j]!)}H${r(xs[j])}`;
+      }
+      d += "Z";
+      first = -1;
+    }
+  }
+  return d;
+}
+
 /** Return `n` rounded to a tenth of a pixel. */
 function r(n: number): number {
   return Math.round(n * 10) / 10;
