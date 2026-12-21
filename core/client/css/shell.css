@@ -414,6 +414,7 @@ body {
   background: var(--astra-color-bg);
   color: inherit;
   font: inherit;
+  font-size: var(--astra-text-control);
   font-weight: 600;
   cursor: pointer;
 }
@@ -607,7 +608,7 @@ body {
   background: none;
   color: inherit;
   font: inherit;
-  font-size: var(--astra-text-sm);
+  font-size: var(--astra-text-control);
   cursor: pointer;
 }
 
@@ -785,6 +786,7 @@ body {
   border: 1px solid var(--astra-color-border);
   border-radius: var(--astra-radius-md);
   color: var(--astra-color-fg);
+  font-size: var(--astra-text-control);
   text-decoration: none;
 }
 

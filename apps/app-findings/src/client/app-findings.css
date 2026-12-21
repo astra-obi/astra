@@ -507,7 +507,7 @@
     background: var(--astra-color-hover);
     color: var(--astra-color-fg);
     font: inherit;
-    font-size: var(--astra-text-base);
+    font-size: var(--astra-text-control);
     font-weight: 500;
     cursor: pointer;
   }

@@ -69,6 +69,9 @@
   --astra-row-height-compact: 28px;
   --astra-control-height: 32px;
 
+  /* The text size of a control, such as a button, so all match. */
+  --astra-text-control: var(--astra-text-sm);
+
   --astra-color-bg: light-dark(#ffffff, #020617);
   --astra-color-chrome: light-dark(#f8fafc, #0f172a);
   --astra-color-surface: light-dark(#f1f5f9, #0f172a);
