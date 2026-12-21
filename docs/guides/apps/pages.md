@@ -144,8 +144,26 @@ override sidebar(cx: AppContext): HTMLElement | null {
 
 Astra asks for it when the app becomes current, and keeps it while the
 app's pages change, so it should follow the URL itself to mark what is
-selected. Equipment's tree is an example. Return `null`, the default, for
-no sidebar.
+selected. Return `null`, the default, for no sidebar.
+
+Most sidebars are a tree. `Tree` draws one, with the keys and selection a
+tree should have; how its items are organized is up to the app:
+
+```ts
+import { Tree } from "@astra-obi/client/tree";
+
+override sidebar(cx: AppContext): HTMLElement | null {
+  const tree = new Tree([
+    { id: "sp.2", label: "Floor 1", href: cx.pageUrl("sp.2"), children: [
+      { id: "sp.5", label: "Room 101", href: cx.pageUrl("sp.5"),
+        children: [] },
+    ] },
+  ], { label: "Spaces" });
+  return tree.elem;
+}
+```
+
+Equipment's sidebar is a `Tree` of its equipment, by system.
 
 ## Styles
 

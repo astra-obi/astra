@@ -4,8 +4,8 @@
 import type { Asset } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
+import type { TreeItem } from "@astra-obi/client/tree";
 import { equipIcon } from "./equip-icon.ts";
-import type { TreeItem } from "./tree-view.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // equipTree

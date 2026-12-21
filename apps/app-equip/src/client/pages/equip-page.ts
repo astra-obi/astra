@@ -5,9 +5,9 @@ import type { Asset } from "@astra-obi/shared/model";
 import { Page } from "@astra-obi/client/page";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
+import type { TreeItem } from "@astra-obi/client/tree";
 import { equipIcon, equipKind, type EquipKind } from "../equip-icon.ts";
 import { equipTree } from "../equip-tree.ts";
-import type { TreeItem } from "../tree-view.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // EquipPage

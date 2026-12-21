@@ -1,17 +1,32 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import { html } from "@astra-obi/client/dom";
-import { icon } from "@astra-obi/client/icon";
+import { html } from "./dom.ts";
+import { icon } from "./icon.ts";
 
 //////////////////////////////////////////////////////////////////////////
-// TreeView
+// Tree
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * An expandable tree, for a sidebar: the WAI-ARIA tree pattern,
- * single select. One item at a time is in the tab order, and
- * the keys move between items:
+ * An expandable tree, for a sidebar, that works like a file
+ * tree: from the keyboard, and with screen readers, which
+ * read each item's name, level, and whether it is open. One
+ * item can be selected. Give it items, each with its
+ * children, then return its `elem` from an app's `sidebar()`:
+ *
+ *     const tree = new Tree([
+ *       { id: "sp.2", label: "Floor 1", children: [
+ *         { id: "sp.5", label: "Room 101", children: [] },
+ *       ] },
+ *     ], { label: "Spaces" });
+ *     tree.select("sp.5");
+ *     return tree.elem;
+ *
+ * How the items are organized is the caller's: by system, by
+ * floor, by anything; give an item an `href` to make it a link
+ * to its page. One item at a time is in the tab order, and the
+ * keys move between items:
  *
  *   Down, Up      next, previous item shown
  *   Right         expand; if expanded, first child
@@ -19,7 +34,7 @@ import { icon } from "@astra-obi/client/icon";
  *   Home, End     first, last item shown
  *   Enter, Space  follow its link; or select it; a group
  *                 expands or collapses
- *   a letter      next item whose label starts with what is typed
+ *   a letter      next item whose label starts with what's typed
  *
  * A click on an item does the same, and on its chevron expands
  * or collapses it. An item with an `href` is a link: following
@@ -27,14 +42,14 @@ import { icon } from "@astra-obi/client/icon";
  * URL shown. An item's children are rendered the first time it
  * expands, so a large tree starts quickly.
  */
-export class TreeView {
+export class Tree {
 
 //////////////////////////////////////////////////////////////////////////
 // Construction
 //////////////////////////////////////////////////////////////////////////
 
   /** Make the tree of `items`, with nothing selected. */
-  constructor(items: readonly TreeItem[], opts: TreeViewOpts) {
+  constructor(items: readonly TreeItem[], opts: TreeOpts) {
     this.#items = items;
     this.#opts = opts;
 
@@ -55,7 +70,7 @@ export class TreeView {
     // render the top level; the first item is the one in the
     // tab order until another is focused
     this.elem = html`
-      <ul class="tree" role="tree" aria-label="${opts.label}">
+      <ul class="astra-tree" role="tree" aria-label="${opts.label}">
         ${items.map((item) => this.#renderItem(item))}
       </ul>`;
     this.#focusId = items[0]?.id;
@@ -96,14 +111,14 @@ export class TreeView {
     this.#reveal(id);
     const li = this.#lis.get(id);
     li?.setAttribute("aria-selected", "true");
-    li?.querySelector(":scope > .tree-row")?.scrollIntoView({ block: "nearest" });
+    li?.querySelector(":scope > .astra-tree-row")?.scrollIntoView({ block: "nearest" });
     this.#selectedId = id;
     if (!this.elem.contains(document.activeElement)) {
       this.#setFocusId(id);
     }
   }
 
-  /** Whether item `id` is expanded. */
+  /** Return true if item `id` is expanded. */
   isExpanded(id: string): boolean {
     return this.#expanded.has(id);
   }
@@ -156,22 +171,22 @@ export class TreeView {
     const node = this.#nodes.get(item.id)!;
     const parent = item.children.length > 0;
     const open = this.#expanded.has(item.id);
-    const toggle = html`<span class="tree-toggle" aria-hidden="true">${parent && icon("chevron-right")}</span>`;
+    const toggle = html`<span class="astra-tree-toggle" aria-hidden="true">${parent && icon("chevron-right")}</span>`;
     const label = item.href === undefined
-      ? html`<span class="tree-label" title="${item.label}">${item.label}</span>`
-      : html`<a class="tree-label" href="${item.href}" tabindex="-1" title="${item.label}">${item.label}</a>`;
+      ? html`<span class="astra-tree-label" title="${item.label}">${item.label}</span>`
+      : html`<a class="astra-tree-label" href="${item.href}" tabindex="-1" title="${item.label}">${item.label}</a>`;
     const li = html`
       <li role="treeitem" tabindex="-1" aria-level="${node.level}"
           aria-expanded="${parent && String(open)}" data-id="${item.id}">
-        <div class="tree-row" style="--tree-level: ${node.level}">
+        <div class="astra-tree-row" style="--astra-tree-level: ${node.level}">
           ${toggle}
           ${item.icon !== undefined && icon(item.icon)}
           ${label}
-          ${item.group && html`<span class="tree-count">${item.children.length}</span>`}
+          ${item.group && html`<span class="astra-tree-count">${item.children.length}</span>`}
         </div>
       </li>` as HTMLLIElement;
     if (item.group) {
-      li.classList.add("tree-group");
+      li.classList.add("astra-tree-group");
     }
     if (open) {
       li.append(this.#renderGroup(item));
@@ -202,7 +217,7 @@ export class TreeView {
     }
     this.#setFocusId(id);
     li!.focus({ preventScroll: true });
-    if (target!.closest(".tree-toggle") !== null) {
+    if (target!.closest(".astra-tree-toggle") !== null) {
       this.expand(id, !this.#expanded.has(id));
     } else if (target!.closest("a") === null) {
       this.#activate(id);
@@ -276,7 +291,7 @@ export class TreeView {
     if (item.group) {
       this.expand(id, !this.#expanded.has(id));
     } else if (item.href !== undefined) {
-      this.#lis.get(id)?.querySelector<HTMLElement>(":scope > .tree-row > a")?.click();
+      this.#lis.get(id)?.querySelector<HTMLElement>(":scope > .astra-tree-row > a")?.click();
     } else if (this.#selectedId !== id) {
       this.select(id);
       this.#opts.onSelect?.(item);
@@ -368,7 +383,7 @@ export class TreeView {
   readonly #items: readonly TreeItem[];
 
   /** The options the tree was made with. */
-  readonly #opts: TreeViewOpts;
+  readonly #opts: TreeOpts;
 
   /** Every item, by id, with its parent and level. */
   readonly #nodes = new Map<string, TreeNode>();
@@ -396,7 +411,7 @@ export class TreeView {
 // TreeItem
 //////////////////////////////////////////////////////////////////////////
 
-/** An item in a {@link TreeView}. */
+/** An item in a {@link Tree}. */
 export interface TreeItem {
   /** Id of the item, unique in its tree. */
   id: string;
@@ -424,11 +439,11 @@ export interface TreeItem {
 }
 
 //////////////////////////////////////////////////////////////////////////
-// TreeViewOpts
+// TreeOpts
 //////////////////////////////////////////////////////////////////////////
 
-/** Options for a {@link TreeView}. */
-export interface TreeViewOpts {
+/** Options for a {@link Tree}. */
+export interface TreeOpts {
   /** Name of the tree, for screen readers. */
   label: string;
 

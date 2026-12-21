@@ -5,10 +5,10 @@ import { App } from "@astra-obi/client/app";
 import type { AppContext } from "@astra-obi/client/app-context";
 import type { AppRoute } from "@astra-obi/client/app-route";
 import { html } from "@astra-obi/client/dom";
+import { Tree, type TreeItem } from "@astra-obi/client/tree";
 import { equipTree } from "./equip-tree.ts";
 import AssetPage from "./pages/asset-page.ts";
 import EquipPage from "./pages/equip-page.ts";
-import { type TreeItem, TreeView } from "./tree-view.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // EquipApp
@@ -35,7 +35,7 @@ export default class EquipApp extends App {
       return html`<p class="sidebar-empty">No equipment</p>`;
     }
     const key = `astra.equip.expanded.${cx.proj().meta.id}`;
-    const tree = new TreeView(items, {
+    const tree = new Tree(items, {
       label: "Equipment",
       expanded: readIds(key),
       onExpand: (ids) => sessionStorage.setItem(key, JSON.stringify([...ids])),

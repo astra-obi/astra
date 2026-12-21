@@ -14,6 +14,7 @@
     "./icon": "./src/icon.ts",
     "./page": "./src/page.ts",
     "./series": "./src/series.ts",
+    "./tree": "./src/tree.ts",
     "./user-info": "./src/user-info.ts",
     "./internal/*": "./src/*.ts"
   },
