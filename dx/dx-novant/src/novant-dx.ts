@@ -12,7 +12,7 @@ import type {
 import { TrendFrame } from "@astra-obi/shared/trend-frame";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import {
-  type EnumState, type Finding as NovantFinding, NovantClient, NovantError, type Project, type SourceMapPoint, type TrendData as NovantTrendData,
+  type Finding as NovantFinding, NovantClient, NovantError, type Project, type TrendData as NovantTrendData,
   type TypedefList,
 } from "@novant/sdk";
 
@@ -34,8 +34,8 @@ export class NovantDx extends Dx {
   }
 
   async projMeta(): Promise<ProjMeta> {
-    // TODO: drop cast once @novant/sdk types currency, version
-    const p = await this.#client.project() as Project & { currency: string; version: string | number };
+    // TODO: drop cast once @novant/sdk types version
+    const p = await this.#client.project() as Project & { version: string | number };
     return {
       id: p.proj_id,
       name: p.proj_name,
@@ -113,10 +113,7 @@ export class NovantDx extends Dx {
         addr: p.addr,
         kind: p.kind,
         unit: p.unit,
-        // TODO: drop the cast once @novant/sdk gives source map
-        // points their enum_states, as it does points
-        enumStates: (p as SourceMapPoint & { enum_states?: EnumState[] }).enum_states
-          ?.map((e) => ({ val: e.val, name: e.name })),
+        enumStates: p.enum_states?.map((e) => ({ val: e.val, name: e.name })),
         desc: p.desc,
         writable: p.writable,
         props: props(p.props),

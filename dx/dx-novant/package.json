@@ -9,6 +9,6 @@
   "dependencies": {
     "@astra-obi/server": "*",
     "@astra-obi/shared": "*",
-    "@novant/sdk": "^0.3.0"
+    "@novant/sdk": "^0.6.0"
   }
 }
