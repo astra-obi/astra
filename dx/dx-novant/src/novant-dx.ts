@@ -124,12 +124,12 @@ export class NovantDx extends Dx {
   }
 
   /**
-   * Novant reads at most VALUES_MAX_SOURCES sources at a time,
+   * Novant reads at most VALS_MAX_SOURCES sources at a time,
    * so read more in groups that size, all at once.
    */
-  async values(sourceIds: readonly string[], pointTypes?: readonly string[]): Promise<PointVal[]> {
+  async vals(sourceIds: readonly string[], pointTypes?: readonly string[]): Promise<PointVal[]> {
     const types = pointTypes === undefined || pointTypes.length === 0 ? undefined : [...pointTypes];
-    const reads = chunks(sourceIds, VALUES_MAX_SOURCES).map(async (ids) => {
+    const reads = chunks(sourceIds, VALS_MAX_SOURCES).map(async (ids) => {
       const res = await this.#client.values({ source_ids: ids, point_types: types });
       return res.values.map((v) => ({
         id: v.id,
@@ -195,7 +195,7 @@ export class NovantDx extends Dx {
 }
 
 /** How many sources Novant reads the values of at a time. */
-const VALUES_MAX_SOURCES = 10;
+const VALS_MAX_SOURCES = 10;
 
 //////////////////////////////////////////////////////////////////////////
 // Mapping

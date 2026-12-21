@@ -39,7 +39,7 @@ export abstract class Dx {
    * `sourceIds`, all in one list; with `pointTypes`, only of
    * the points of those types.
    */
-  abstract values(sourceIds: readonly string[], pointTypes?: readonly string[]): Promise<PointVal[]>;
+  abstract vals(sourceIds: readonly string[], pointTypes?: readonly string[]): Promise<PointVal[]>;
 
   /**
    * Return the trend data `query` asks for. Throw a

@@ -111,15 +111,15 @@ page sets it.
 
 Each page has a context, `this.cx`, for the project it is in:
 
-| Member                           | What                                                |
-| -------------------------------- | --------------------------------------------------- |
-| `proj()`                         | The project: its zones, spaces, equipment, sources  |
-| `typeDefs()`                     | The types of equipment and points, with their names |
-| `pageUrl(...path)`               | The URL of one of this app's pages                  |
-| `fetchJson(path, init?)`         | Call one of this app's server routes                |
-| `watchValues(source, fn, opts?)` | Call `fn` with a source's live values, on each read |
-| `trends(points, opts?)`          | Trends of points, for a chart                       |
-| `user`, `app`, `apps`            | Who is signed in, this app, and the apps they see   |
+| Member                         | What                                                |
+| ------------------------------ | --------------------------------------------------- |
+| `proj()`                       | The project: its zones, spaces, equipment, sources  |
+| `typeDefs()`                   | The types of equipment and points, with their names |
+| `pageUrl(...path)`             | The URL of one of this app's pages                  |
+| `fetchJson(path, init?)`       | Call one of this app's server routes                |
+| `watchVals(source, fn, opts?)` | Call `fn` with a source's live values, on each read |
+| `trends(points, opts?)`        | Trends of points, for a chart                       |
+| `user`, `app`, `apps`          | Who is signed in, this app, and the apps they see   |
 
 The project and types are read before the page loads, so any method can
 call `proj()` and `typeDefs()` without waiting.

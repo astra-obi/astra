@@ -568,16 +568,16 @@
     margin: 0;
   }
 
-  .live-values-none {
+  .live-vals-none {
     margin: 0;
     color: var(--astra-color-fg-muted);
     font-size: var(--astra-text-xs);
   }
 
-  /* live values (live-values.ts): name and value pairs, in as
+  /* live values (live-vals.ts): name and value pairs, in as
      many columns as fit */
 
-  .live-values {
+  .live-vals {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     column-gap: var(--astra-space-7);
@@ -585,7 +585,7 @@
     font-size: var(--astra-text-sm);
   }
 
-  .live-values > div {
+  .live-vals > div {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -594,7 +594,7 @@
     border-bottom: 1px solid var(--astra-color-border);
   }
 
-  .live-values dt {
+  .live-vals dt {
     min-width: 0;
     overflow: hidden;
     color: var(--astra-color-fg-muted);
@@ -604,7 +604,7 @@
 
   /* the padding and negative margin give a changed value's
      flash some room, without moving the value */
-  .live-values dd {
+  .live-vals dd {
     flex: none;
     margin: 0 calc(-1 * var(--astra-space-2)) 0 0;
     padding: 0 var(--astra-space-2);
@@ -613,23 +613,23 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .live-values dd.is-changed {
+  .live-vals dd.is-changed {
     animation: equip-changed 1.5s ease-out;
   }
 
-  .live-values .unit {
+  .live-vals .unit {
     margin-left: var(--astra-space-2);
     color: var(--astra-color-fg-muted);
     font-weight: 400;
   }
 
-  .live-values dd.is-fault {
+  .live-vals dd.is-fault {
     color: var(--astra-color-fault);
     font-weight: 600;
   }
 
   /* its source could not be read: the old value, dimmed */
-  .live-values dd.is-stale {
+  .live-vals dd.is-stale {
     opacity: 0.5;
   }
 

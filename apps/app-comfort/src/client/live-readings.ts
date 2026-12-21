@@ -30,7 +30,7 @@ export class LiveReadings {
     };
     if (waiting.size === 0) resolve();
     for (const sourceId of sourceIds) {
-      cx.watchValues(sourceId,
+      cx.watchVals(sourceId,
         (vals) => {
           for (const v of vals) this.#vals.set(v.id, v);
           this.#read.add(sourceId);

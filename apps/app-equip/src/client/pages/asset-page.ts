@@ -9,7 +9,7 @@ import { icon } from "@astra-obi/client/icon";
 import { breadcrumb } from "../breadcrumb.ts";
 import { equipIcon } from "../equip-icon.ts";
 import { systemPath } from "../equip-tree.ts";
-import { liveValues } from "../live-values.ts";
+import { liveVals } from "../live-vals.ts";
 import { isPickerRange, rangePicker } from "../range-picker.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -115,7 +115,7 @@ export default class AssetPage extends Page {
     return html`
       <section class="asset-schematic">
         <p class="asset-schematic-note astra-overline">Schematics coming soon</p>
-        ${liveValues(this.cx, asset)}
+        ${liveVals(this.cx, asset)}
       </section>`;
   }
 

@@ -6,7 +6,7 @@ import type { AppContext } from "@astra-obi/client/app-context";
 import { html } from "@astra-obi/client/dom";
 
 //////////////////////////////////////////////////////////////////////////
-// liveValues
+// liveVals
 //////////////////////////////////////////////////////////////////////////
 
 /**
@@ -19,16 +19,16 @@ import { html } from "@astra-obi/client/dom";
  *
  * A prototype of the values a schematic will show.
  */
-export function liveValues(cx: AppContext, asset: Asset): HTMLElement {
+export function liveVals(cx: AppContext, asset: Asset): HTMLElement {
   const proj = cx.proj();
   const points = asset.sourceIds.flatMap((id) => proj.points(id));
   if (points.length === 0) {
-    return html`<p class="live-values-none">No points</p>`;
+    return html`<p class="live-vals-none">No points</p>`;
   }
 
   const cells = new Map(points.map((p) => [p.id, html`<dd>-</dd>`]));
   const list = html`
-    <dl class="live-values">
+    <dl class="live-vals">
       ${points.map((p) => html`
         <div>
           <dt title="${p.name}">${p.name}</dt>
@@ -39,7 +39,7 @@ export function liveValues(cx: AppContext, asset: Asset): HTMLElement {
   for (const sourceId of asset.sourceIds) {
     const sourceCells = proj.points(sourceId).flatMap((p) => cells.get(p.id) ?? []);
     let first = true;
-    cx.watchValues(sourceId,
+    cx.watchVals(sourceId,
       (vals) => {
         for (const v of vals) {
           const p = points.find((x) => x.id === v.id);

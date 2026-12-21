@@ -13,8 +13,8 @@
 //   data     GET /data/projs               The projects: id, name, and city of each
 //            GET /data/proj/{proj}         The project, as JSON, with its
 //                                          source maps, so its points
-//            GET /data/proj/{proj}/values?source_ids={ids}...
-//                                          Their current values (see valuesQuery)
+//            GET /data/proj/{proj}/vals?source_ids={ids}...
+//                                          Their current values (see valsQuery)
 //            GET /data/proj/{proj}/trends?point_ids={ids}&start_date={day}...
 //                                          Their trend data (see trendsQuery)
 //            GET /data/proj/{proj}/findings?start_month={month}...
@@ -125,7 +125,7 @@ export class RootMod extends HttpMod {
       // data
       { method: "GET", path: "/data/projs",              access: "read", handler: projList(projs) },
       { method: "GET", path: "/data/proj/{proj}",        access: "read", handler: inProj(async (req, args) => Response.json(await projs.get(projId(args.proj)))) },
-      { method: "GET", path: "/data/proj/{proj}/values", access: "read", handler: inProj(values(dxOf)) },
+      { method: "GET", path: "/data/proj/{proj}/vals", access: "read", handler: inProj(vals(dxOf)) },
       { method: "GET", path: "/data/proj/{proj}/trends", access: "read", handler: inProj(trends(dxOf)) },
       { method: "GET", path: "/data/proj/{proj}/findings", access: "read", handler: inProj(findings(dxOf)) },
       { method: "GET", path: "/data/type-defs",          access: "read", handler: orUnavailable(async () => Response.json(await projs.types())) },
@@ -235,16 +235,16 @@ function projList(projs: ProjService): HttpRouteHandler {
 
 /**
  * Return a handler answering the current values a request's
- * query asks for (see valuesQuery), from its project's dx, which
+ * query asks for (see valsQuery), from its project's dx, which
  * `dxOf` returns: 400 if the query is bad.
  */
-function values(dxOf: (args: HttpRouteArgs) => Dx): HttpRouteHandler {
+function vals(dxOf: (args: HttpRouteArgs) => Dx): HttpRouteHandler {
   return async (req, args) => {
-    const query = valuesQuery(new URL(req.url).searchParams);
+    const query = valsQuery(new URL(req.url).searchParams);
     if (typeof query === "string") {
       return badRequest(query);
     }
-    return Response.json(await dxOf(args).values(query.sourceIds, query.pointTypes));
+    return Response.json(await dxOf(args).vals(query.sourceIds, query.pointTypes));
   };
 }
 
@@ -257,7 +257,7 @@ function values(dxOf: (args: HttpRouteArgs) => Dx): HttpRouteHandler {
  *                 "zone_air_temp_sensor,zone_co2_sensor"; every
  *                 point if none
  */
-export function valuesQuery(params: URLSearchParams): { sourceIds: string[]; pointTypes?: string[] } | string {
+export function valsQuery(params: URLSearchParams): { sourceIds: string[]; pointTypes?: string[] } | string {
   const list = (name: string) => (params.get(name) ?? "").split(",").filter((s) => s !== "");
   const sourceIds = list("source_ids");
   if (sourceIds.length === 0) {

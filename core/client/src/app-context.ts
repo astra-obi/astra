@@ -20,9 +20,9 @@ const trendCache = new TrendCache(fetchFrame);
 
 /**
  * Each source's last values read, for every page in this
- * session, so a page can show them at once (see ValueBatch).
+ * session, so a page can show them at once (see ValBatch).
  */
-const valueCache = new Map<string, CachedVals>();
+const valCache = new Map<string, CachedVals>();
 
 //////////////////////////////////////////////////////////////////////////
 // AppContext
@@ -130,12 +130,12 @@ export class AppContext {
    * minute, by any page, are passed on at once, while they are
    * read again, so a page shown again shows them with no wait.
    *
-   *     cx.watchValues("s.3", (vals) => show(vals), {
+   *     cx.watchVals("s.3", (vals) => show(vals), {
    *       pointTypes: ["zone_air_temp_sensor"],
    *       onFail: () => showStale(),
    *     });
    */
-  watchValues(sourceId: string, fn: (vals: readonly PointVal[]) => void, opts?: WatchOpts): void {
+  watchVals(sourceId: string, fn: (vals: readonly PointVal[]) => void, opts?: WatchOpts): void {
     if (this.#ended) {
       return;
     }
@@ -144,7 +144,7 @@ export class AppContext {
     let batch = this.#batches.get(key);
     if (batch === undefined) {
       const cacheKey = `${this.#proj.meta.id}\n${key}`;
-      batch = new ValueBatch(this.#session, pointTypes, cacheKey, this.#abort.signal);
+      batch = new ValBatch(this.#session, pointTypes, cacheKey, this.#abort.signal);
       this.#batches.set(key, batch);
     }
     batch.watch(sourceId, fn, opts?.onFail);
@@ -200,7 +200,7 @@ export class AppContext {
    * The sources watched, by their point types, comma
    * separated.
    */
-  readonly #batches = new Map<string, ValueBatch>();
+  readonly #batches = new Map<string, ValBatch>();
   readonly #abort = new AbortController();
   #ended = false;
 }
@@ -209,7 +209,7 @@ export class AppContext {
 // WatchOpts
 //////////////////////////////////////////////////////////////////////////
 
-/** Options of AppContext.watchValues. */
+/** Options of AppContext.watchVals. */
 export interface WatchOpts {
   /**
    * Point types to watch the values of, such as
@@ -222,24 +222,24 @@ export interface WatchOpts {
 }
 
 //////////////////////////////////////////////////////////////////////////
-// ValueBatch
+// ValBatch
 //////////////////////////////////////////////////////////////////////////
 
 /**
  * The sources a context watches with the same point types, read
  * together: as soon as each is first watched, and then every
  * LIVE_INTERVAL, all of them at once, in requests of at most
- * BATCH_MAX_SOURCES sources. Each read goes in `valueCache`,
+ * BATCH_MAX_SOURCES sources. Each read goes in `valCache`,
  * and a source first watched with values there at most
  * CACHE_MAX_AGE old starts with those.
  */
-class ValueBatch {
+class ValBatch {
 
   /**
    * Ctor, reading through `session`'s project, the points of
    * types `pointTypes`, or every point if none, until `signal`
    * aborts; `cacheKey` names the project and the point types in
-   * `valueCache`.
+   * `valCache`.
    */
   constructor(session: Session, pointTypes: readonly string[], cacheKey: string, signal: AbortSignal) {
     this.#session = session;
@@ -252,12 +252,12 @@ class ValueBatch {
    * Watch source `sourceId`: call `fn` with its values each time
    * they are read, and `onFail`, if given, each time a read
    * fails. Call `fn` at once with its last values, if it has
-   * any: read for another watcher, or recent in `valueCache`.
+   * any: read for another watcher, or recent in `valCache`.
    */
   watch(sourceId: string, fn: (vals: readonly PointVal[]) => void, onFail?: (err: unknown) => void): void {
     let w = this.#watches.get(sourceId);
     if (w === undefined) {
-      const cached = valueCache.get(this.#keyOf(sourceId));
+      const cached = valCache.get(this.#keyOf(sourceId));
       const recent = cached !== undefined && Date.now() - cached.at <= CACHE_MAX_AGE;
       w = { fns: [], onFails: [], last: recent ? cached.vals : undefined, feed: this.#session.liveStatus.feed() };
       this.#watches.set(sourceId, w);
@@ -324,7 +324,7 @@ class ValueBatch {
     }
     let vals: PointVal[];
     try {
-      vals = await fetchJson<PointVal[]>(`${projDataUrl("values")}?${params}`, { signal: this.#signal });
+      vals = await fetchJson<PointVal[]>(`${projDataUrl("vals")}?${params}`, { signal: this.#signal });
     } catch (err) {
       for (const id of ids) {
         const w = this.#watches.get(id);
@@ -349,14 +349,14 @@ class ValueBatch {
       const w = this.#watches.get(id);
       if (w !== undefined && !this.#signal.aborted) {
         w.last = bySource.get(id) ?? [];
-        valueCache.set(this.#keyOf(id), { vals: w.last, at: Date.now() });
+        valCache.set(this.#keyOf(id), { vals: w.last, at: Date.now() });
         w.feed.ok();
         for (const f of w.fns) call(f, w.last);
       }
     }
   }
 
-  /** Return source `sourceId`'s key in `valueCache`. */
+  /** Return source `sourceId`'s key in `valCache`. */
   #keyOf(sourceId: string): string {
     return `${this.#cacheKey}\n${sourceId}`;
   }
@@ -364,7 +364,7 @@ class ValueBatch {
   /** Session whose project's values are read. */
   readonly #session: Session;
 
-  /** Names the project and point types in `valueCache`. */
+  /** Names the project and point types in `valCache`. */
   readonly #cacheKey: string;
 
   /** Point types to read the values of; all if none. */
@@ -410,7 +410,7 @@ interface SourceWatch {
  */
 const BATCH_MAX_SOURCES = 100;
 
-/** A source's values in `valueCache`, and when read. */
+/** A source's values in `valCache`, and when read. */
 interface CachedVals {
   /** Its values. */
   vals: readonly PointVal[];
@@ -420,7 +420,7 @@ interface CachedVals {
 }
 
 /**
- * How old values in `valueCache` may be, in ms, to show while
+ * How old values in `valCache` may be, in ms, to show while
  * they are read again: about how often a source is polled, so
  * they are seldom far behind.
  */
