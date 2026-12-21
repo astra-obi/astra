@@ -280,30 +280,32 @@
     outline-offset: 2px;
   }
 
+  /* a room per line: its name, what is wrong, where it is,
+     and whether it is empty */
   .comfort-issue {
     display: grid;
-    grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.5fr) auto;
-    align-items: start;
+    grid-template-columns: minmax(120px, 1fr) minmax(220px, 1.6fr) minmax(0, 1.2fr) auto;
+    align-items: baseline;
     gap: var(--astra-space-5);
-    padding: var(--astra-space-4) 0 var(--astra-space-4) var(--astra-space-4);
+    padding: var(--astra-space-3) var(--astra-space-4);
     border-bottom: 1px solid var(--astra-color-border);
     border-left: 3px solid var(--issue-color);
+  }
+
+  .comfort-issue:hover {
+    background: var(--astra-color-hover);
   }
 
   .is-warm { --issue-color: var(--comfort-warm); }
   .is-cold { --issue-color: var(--comfort-cold); }
   .is-co2, .is-dry, .is-humid { --issue-color: var(--comfort-air); }
 
-  .comfort-issue-where {
-    display: flex;
-    flex-direction: column;
-    gap: var(--astra-space-1);
-    min-width: 0;
-  }
-
   .comfort-issue-room {
+    overflow: hidden;
     color: var(--astra-color-fg);
     font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     text-decoration: none;
   }
 
@@ -321,11 +323,11 @@
   }
 
   /* the reading stands out, in its issue's color; how far out
-     is quieter */
+     is quieter; more than one issue run on along the line */
   .comfort-issue-what {
     display: flex;
-    flex-direction: column;
-    gap: var(--astra-space-1);
+    flex-wrap: wrap;
+    gap: var(--astra-space-1) var(--astra-space-5);
   }
 
   .comfort-issue-what strong {
@@ -338,6 +340,17 @@
     margin-left: var(--astra-space-3);
     color: var(--astra-color-fg-muted);
     font-size: var(--astra-text-sm);
+  }
+
+  /* narrow: where it is gives way, for what is wrong */
+  @media (width < 720px) {
+    .comfort-issue {
+      grid-template-columns: minmax(100px, 1fr) minmax(0, 1.6fr) auto;
+    }
+
+    .comfort-issue-served {
+      display: none;
+    }
   }
 
   .comfort-issue-note {

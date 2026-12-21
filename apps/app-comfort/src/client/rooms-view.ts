@@ -154,17 +154,17 @@ export class RoomsView {
   }
 
   /**
-   * Return the row of `room`, which reads `r`, with
-   * `issues`.
+   * Return the row of `room`, which reads `r`, with `issues`:
+   * one line, of the room, what is wrong, where it is and what
+   * serves it, and whether it is empty.
    */
   #issueRow(room: Room, r: Reading, issues: readonly Issue[]): HTMLElement {
     const where = [room.parent?.name, ...room.assets.map((a) => a.name)].filter((s) => s !== undefined);
     return html`
       <li class="comfort-issue is-${issues[0].kind}">
-        <span class="comfort-issue-where">
-          <a class="comfort-issue-room" href="${this.#cx.pageUrl(room.space.id)}">${room.space.name}</a>
-          <span class="comfort-issue-served">${where.join(" · ")}</span>
-        </span>
+        <a class="comfort-issue-room" href="${this.#cx.pageUrl(room.space.id)}" title="${room.space.name}">
+          ${room.space.name}
+        </a>
         <span class="comfort-issue-what">
           ${issues.map((i) => html`
             <span class="is-${i.kind}">
@@ -172,6 +172,7 @@ export class RoomsView {
               <span class="comfort-issue-off">${i.off}</span>
             </span>`)}
         </span>
+        <span class="comfort-issue-served" title="${where.join(" · ")}">${where.join(" · ")}</span>
         <span class="comfort-issue-note">${r.occupied === false && "Unoccupied"}</span>
       </li>`;
   }
