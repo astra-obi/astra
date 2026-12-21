@@ -25,6 +25,17 @@
   [data-state="cold"] { --state-color: var(--comfort-cold); }
   [data-state="unknown"] { --state-color: var(--comfort-unknown); }
 
+  /* a heatmap of how far out of range a room is: neutral in
+     range, then three steps of warm or cold, each dark text
+     on the tint passing contrast, in light mode and dark */
+  [data-heat="0"] { --heat-bg: var(--astra-color-surface); }
+  [data-heat="1"] { --heat-bg: color-mix(in srgb, var(--comfort-warm) 20%, var(--astra-color-bg)); }
+  [data-heat="2"] { --heat-bg: color-mix(in srgb, var(--comfort-warm) 40%, var(--astra-color-bg)); }
+  [data-heat="3"] { --heat-bg: color-mix(in srgb, var(--comfort-warm) 65%, var(--astra-color-bg)); }
+  [data-heat="-1"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 20%, var(--astra-color-bg)); }
+  [data-heat="-2"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 40%, var(--astra-color-bg)); }
+  [data-heat="-3"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 65%, var(--astra-color-bg)); }
+
   /* rooms (rooms-view.ts): a header, summary boxes, the rooms
      that need attention, then a tile per room by floor */
 
@@ -358,73 +369,148 @@
     font-size: var(--astra-text-sm);
   }
 
-  /* floors: a heading each, over its room tiles */
+  /* floors: under a heading with the key to the tiles'
+     colors, a section each, a line apart, its heading over
+     its room tiles */
 
-  .comfort-floors {
+  .comfort-floors-head {
     display: flex;
-    flex-direction: column;
-    gap: var(--astra-space-6);
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--astra-space-3) var(--astra-space-6);
+    margin-bottom: var(--astra-space-4);
   }
 
-  .comfort-floor h3 {
+  .comfort .comfort-floors-head h2.astra-overline {
+    margin: 0;
+  }
+
+  .comfort-key {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--astra-space-2) var(--astra-space-3);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-xs);
+  }
+
+  .comfort-key-scale {
+    display: flex;
+    gap: 2px;
+  }
+
+  .comfort-key-scale span {
+    width: 14px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--heat-bg);
+  }
+
+  .comfort-key-none,
+  .comfort-key-air {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-2);
+    margin-left: var(--astra-space-4);
+  }
+
+  .comfort-key-none::before {
+    content: "";
+    width: 12px;
+    height: 10px;
+    border: 1px dashed var(--astra-color-fg-muted);
+    border-radius: 2px;
+  }
+
+  .comfort-key-air::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--comfort-air);
+  }
+
+  .comfort-floor {
+    padding: var(--astra-space-5) 0 var(--astra-space-6);
+    border-top: 1px solid var(--astra-color-border);
+  }
+
+  /* a floor's heading: its name, then how many rooms and its
+     score today together */
+  .comfort-floor-head {
     display: flex;
     align-items: baseline;
     gap: var(--astra-space-3);
-    margin: 0 0 var(--astra-space-4);
+    margin-bottom: var(--astra-space-4);
+  }
+
+  .comfort-floor-head h3 {
+    margin: 0;
     font-size: var(--astra-text-lg);
     font-weight: 600;
   }
 
-  .comfort-floor h3 a {
+  .comfort-floor-head h3 a {
     color: inherit;
     text-decoration: none;
   }
 
-  .comfort-floor h3 a:hover {
+  .comfort-floor-head h3 a:hover {
     color: var(--astra-color-accent);
     text-decoration: underline;
   }
 
-  .comfort-floor h3 span {
+  .comfort-floor-meta {
     color: var(--astra-color-fg-muted);
     font-size: var(--astra-text-sm);
-    font-weight: 400;
   }
 
-  /* a tile per room: tinted, and edged, in its state's color;
-     a button, opening its popup */
+  .comfort-floor-meta strong {
+    color: var(--astra-color-fg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* a tile per room: its name first, then its temperature, on
+     its heat's tint; a button, opening its popup */
 
   .comfort-tiles {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-    gap: var(--astra-space-3);
+    gap: var(--astra-space-2);
   }
 
   .comfort-tile {
+    position: relative;
     display: flex;
     flex-direction: column;
+    align-items: center;
+    justify-content: center;
     gap: var(--astra-space-1);
+    box-sizing: border-box;
     width: 100%;
-    padding: var(--astra-space-4);
-    border: 1px solid var(--astra-color-border);
-    border-top: 3px solid var(--state-color);
-    border-radius: var(--astra-radius-md);
-    background: var(--astra-color-bg);
+    min-height: 64px;
+    padding: var(--astra-space-3);
+    border: 1px solid transparent;
+    border-radius: var(--astra-radius-sm);
+    background: var(--heat-bg);
     color: var(--astra-color-fg);
     font: inherit;
-    text-align: left;
+    text-align: center;
     cursor: pointer;
     transition: border-color 120ms, opacity 120ms;
   }
 
-  .comfort-tile[data-state="warm"],
-  .comfort-tile[data-state="cold"] {
-    background: color-mix(in srgb, var(--state-color) 8%, var(--astra-color-bg));
+  /* no reading: no tint, a dashed edge */
+  .comfort-tile[data-heat="none"] {
+    border: 1px dashed var(--astra-color-border);
+    background: var(--astra-color-bg);
+    color: var(--astra-color-fg-muted);
   }
 
   .comfort-tile:hover {
     border-color: var(--astra-color-fg-muted);
-    border-top-color: var(--state-color);
   }
 
   .comfort-tile:focus-visible {
@@ -439,24 +525,27 @@
   }
 
   .comfort-tile-name {
+    max-width: 100%;
     overflow: hidden;
-    color: var(--astra-color-fg-muted);
-    font-size: var(--astra-text-sm);
+    font-size: var(--astra-text-xs);
+    font-weight: 600;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
 
   .comfort-tile-temp {
-    font-size: var(--astra-text-xl);
-    font-weight: 600;
+    font-size: var(--astra-text-2xs);
     font-variant-numeric: tabular-nums;
   }
 
-  .comfort-tile-range {
-    min-height: 1lh;
-    color: var(--astra-color-fg-muted);
-    font-size: var(--astra-text-xs);
-    font-variant-numeric: tabular-nums;
+  .comfort-tile-air {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--comfort-air);
   }
 
   /* a room's popup: its readings, what serves it, a link on */

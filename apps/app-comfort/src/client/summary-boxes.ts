@@ -32,10 +32,18 @@ export class SummaryBoxes {
 
   /**
    * Make the boxes of `rooms`, read by `live`: the rooms in
-   * space `spaceId`, or every room if `undefined`.
+   * space `spaceId`, or every room if `undefined`. `onRollup` is
+   * called with each rollup read, for others to show from it.
    */
-  constructor(cx: AppContext, rooms: readonly Room[], live: LiveReadings, spaceId: string | undefined) {
+  constructor(
+    cx: AppContext,
+    rooms: readonly Room[],
+    live: LiveReadings,
+    spaceId: string | undefined,
+    onRollup?: (rollup: Rollup) => void,
+  ) {
     this.#cx = cx;
+    this.#onRollup = onRollup;
     this.#rooms = rooms;
     this.#live = live;
     this.#spaceId = spaceId;
@@ -72,7 +80,9 @@ export class SummaryBoxes {
     const query = this.#spaceId === undefined ? "" : `?space=${encodeURIComponent(this.#spaceId)}`;
     let wait = REFRESH;
     try {
-      this.#showScores(await this.#cx.fetchJson<Rollup>(`/rollup${query}`));
+      const rollup = await this.#cx.fetchJson<Rollup>(`/rollup${query}`);
+      this.#showScores(rollup);
+      this.#onRollup?.(rollup);
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
         return;
@@ -209,6 +219,7 @@ export class SummaryBoxes {
   readonly #rooms: readonly Room[];
   readonly #live: LiveReadings;
   readonly #spaceId: string | undefined;
+  readonly #onRollup: ((rollup: Rollup) => void) | undefined;
   readonly #equipment: readonly Equipment[];
   readonly #today: Box;
   readonly #week: Box;

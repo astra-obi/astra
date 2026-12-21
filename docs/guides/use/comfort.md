@@ -86,6 +86,12 @@ is in range. How far out a room is still counts from the setpoint.
 A room with no temperature, or no setpoint, has no range, and shows as
 unknown.
 
+Each floor's rooms show as tiles, colored like a heatmap: a room in range
+is neutral, and one out of range is tinted warm or cold, deeper the
+further it is from its setpoint: up to 2 °F (1 °C), up to 3 °F (1.5 °C),
+and past that. A tile with no reading has a dashed edge, and a dot marks a
+room whose air is out of range.
+
 ## Needs attention
 
 A room needs attention when something about it is outside its target:

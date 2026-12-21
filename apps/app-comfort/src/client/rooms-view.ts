@@ -5,8 +5,8 @@ import type { AppContext } from "@astra-obi/client/app-context";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import {
-  collator, formatCo2, formatHumidity, formatRange, formatTemp, type Issue, issuesOf, rank, type Reading,
-  type Room, STATE_LABELS, type TempState, tempState,
+  collator, formatCo2, formatHumidity, formatPct, formatRange, formatTemp, type Issue, issuesOf, rank, type Reading,
+  type Rollup, type Room, STATE_LABELS, type TempState, tempHeat, tempState,
 } from "./comfort.ts";
 import type { LiveReadings } from "./live-readings.ts";
 import { type Counts, SummaryBoxes } from "./summary-boxes.ts";
@@ -61,7 +61,7 @@ export class RoomsView {
     }
 
     const sub = this.#sub();
-    const boxes = new SummaryBoxes(this.#cx, this.#rooms, this.#live, this.#spaceId);
+    const boxes = new SummaryBoxes(this.#cx, this.#rooms, this.#live, this.#spaceId, (r) => this.#showFloorScores(r));
     const attention = html`<div></div>`;
     const tiles = this.#rooms.map((r, i) => new RoomTile(this.#cx, r, `comfort-room-${i}`));
     const update = () => {
@@ -179,36 +179,57 @@ export class RoomsView {
 
   /**
    * Return the room tiles, by the floor, or other space, each
-   * is in: under a heading per floor, if more than one.
+   * is in: a section per floor, a line apart, headed by its
+   * name and how many rooms it has, and at the right its
+   * comfort score today, if more than one; under a heading with
+   * the key to the tiles' colors.
    */
   #floors(tiles: readonly RoomTile[]): HTMLElement {
     const groups = [...Map.groupBy(tiles, (t) => t.room.parent?.id ?? "")]
       .map(([id, list]) => ({ id, name: list[0].room.parent?.name ?? "Other", list }))
       .sort((a, b) => collator.compare(a.name, b.name));
     const grid = (list: readonly RoomTile[]) => html`<div class="comfort-tiles">${list.map((t) => t.elem)}</div>`;
+    const head = (title: string) => html`
+      <div class="comfort-floors-head">
+        <h2 class="astra-overline">${title}</h2>
+        ${heatKey()}
+      </div>`;
     if (groups.length === 1) {
-      return html`
-        <section>
-          <h2 class="astra-overline">Rooms</h2>
-          ${grid(groups[0].list)}
-        </section>`;
+      return html`<section>${head("Rooms")}${grid(groups[0].list)}</section>`;
     }
     return html`
       <section>
-        <h2 class="astra-overline">Floors</h2>
+        ${head("Floors")}
         <div class="comfort-floors">
-          ${groups.map((g) => html`
-            <div class="comfort-floor">
-              <h3>
-                ${g.id === "" || g.id === this.#spaceId
-                  ? g.name
-                  : html`<a href="${this.#cx.pageUrl(g.id)}">${g.name}</a>`}
-                <span>${count(g.list.length, "room", "rooms")}</span>
-              </h3>
-              ${grid(g.list)}
-            </div>`)}
+          ${groups.map((g) => {
+            const score = html`<span></span>`;
+            this.#floorScores.set(g.id, score);
+            return html`
+              <div class="comfort-floor">
+                <div class="comfort-floor-head">
+                  <h3>
+                    ${g.id === "" || g.id === this.#spaceId
+                      ? g.name
+                      : html`<a href="${this.#cx.pageUrl(g.id)}">${g.name}</a>`}
+                  </h3>
+                  <span class="comfort-floor-meta">${count(g.list.length, "room", "rooms")}${score}</span>
+                </div>
+                ${grid(g.list)}
+              </div>`;
+          })}
         </div>
       </section>`;
+  }
+
+  /** Show each floor's comfort score today, from `rollup`. */
+  #showFloorScores(rollup: Rollup): void {
+    for (const f of rollup.floors) {
+      const elem = this.#floorScores.get(f.id);
+      if (elem !== undefined) {
+        elem.replaceChildren(...(f.today.pct === null ? [] : [" · ", html`<strong>${formatPct(f.today)}</strong>`, " comfort today"]));
+        elem.title = "The share of occupied time today the floor's rooms were in range";
+      }
+    }
   }
 
   readonly #cx: AppContext;
@@ -222,6 +243,9 @@ export class RoomsView {
 
   /** Show how the rooms are now, once rendered. */
   #update: (() => void) | undefined;
+
+  /** Where each floor's score shows, by floor id. */
+  readonly #floorScores = new Map<string, HTMLElement>();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -248,8 +272,10 @@ export interface RoomsHead {
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * A room's tile: its name, temperature and range, tinted by
- * whether it is in range. A button, opening a popup of its
+ * A room's tile: its name, then its temperature, tinted like a
+ * heatmap, by how far out of range it is; neutral in range, so
+ * only a room out of range draws the eye; a dot if its air is
+ * out of range. A button, opening a popup of its
  * readings and what serves it, with a link to its page. It is
  * updated in place, so an open popup stays open as values
  * change.
@@ -292,13 +318,15 @@ class RoomTile {
   update(r: Reading | undefined, stale: boolean): void {
     const state: TempState = r === undefined ? "unknown" : tempState(r);
     const b = this.#button;
-    b.dataset.state = state;
+    const heat = r === undefined ? undefined : tempHeat(r);
+    const air = r !== undefined && issuesOf(r).some((i) => i.kind !== "warm" && i.kind !== "cold");
+    b.dataset.heat = heat === undefined ? "none" : String(heat);
     b.classList.toggle("is-stale", stale);
-    b.title = STATE_LABELS[state];
+    b.title = `${this.room.space.name}: ${STATE_LABELS[state]}${air ? ", air out of range" : ""}`;
     b.replaceChildren(
       html`<span class="comfort-tile-name">${this.room.space.name}</span>`,
       html`<span class="comfort-tile-temp">${formatTemp(r?.temp, r?.unit)}</span>`,
-      html`<span class="comfort-tile-range">${r === undefined ? "" : formatRange(r)}</span>`,
+      ...(air ? [html`<span class="comfort-tile-air"></span>`] : []),
     );
     this.#state.dataset.state = state;
     this.#state.textContent = STATE_LABELS[state];
@@ -320,6 +348,24 @@ class RoomTile {
 //////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return the key to the tiles' colors: the heatmap's steps,
+ * from too cold to too warm; a tile with no reading; and the
+ * dot of an air issue.
+ */
+function heatKey(): HTMLElement {
+  return html`
+    <span class="comfort-key" aria-hidden="true">
+      <span>Too cold</span>
+      <span class="comfort-key-scale">
+        ${[-3, -2, -1, 0, 1, 2, 3].map((h) => html`<span data-heat="${h}"></span>`)}
+      </span>
+      <span>Too warm</span>
+      <span class="comfort-key-none">No reading</span>
+      <span class="comfort-key-air">Air out of range</span>
+    </span>`;
+}
 
 /** The most rooms that need attention to show at first. */
 const ATTENTION_ROWS = 5;

@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Asset, PointVal, SourceMapPoint, Space } from "@astra-obi/shared/model";
 import { Proj } from "@astra-obi/shared/proj";
-import { formatPct, formatRange, issuesOf, rank, readingOf, roomsOf, tempState } from "../src/client/comfort.ts";
+import {
+  formatPct, formatRange, issuesOf, rank, readingOf, roomsOf, tempHeat, tempState,
+} from "../src/client/comfort.ts";
 import { spaceIcon, type SpaceNode, spaceTree } from "../src/client/space-tree.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -178,6 +180,14 @@ describe("issues", () => {
     assert.equal(cold.kind, "cold");
     assert.equal(cold.off, "0.6° below setpoint");
     assert.equal(tempState({ temp: 75.1, low: 70, high: 74, unit: "°F" }), "warm");
+  });
+
+  test("a heatmap steps up with how far a room is from its setpoint", () => {
+    const at = (temp: number) => tempHeat({ temp, low: 70, high: 74, unit: "°F" });
+    assert.deepEqual([at(72), at(74.9), at(75.5), at(76.5), at(80)], [0, 0, 1, 2, 3]);
+    assert.deepEqual([at(68.5), at(66)], [-1, -3]);
+    assert.equal(tempHeat({ temp: 20, low: 22.5, high: 23.9, unit: "°C" }), -3);
+    assert.equal(tempHeat({ low: 70, high: 74 }), undefined);
   });
 
   test("air is held to its targets, and the worst issue comes first", () => {

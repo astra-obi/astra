@@ -391,6 +391,22 @@ export function tempState(r: Reading): TempState {
 }
 
 /**
+ * Return how far out of range the temperature of reading `r`
+ * is, in steps, as a heatmap shows it: 1 to 3 if too warm,
+ * -1 to -3 if too cold, by how far from its setpoint (see
+ * HEAT_STEPS); 0 if in range; `undefined` if unknown.
+ */
+export function tempHeat(r: Reading): number | undefined {
+  const off = tempOff(r);
+  if (off === undefined || off === 0) {
+    return off;
+  }
+  const [one, two] = byUnit(HEAT_STEPS, r.unit);
+  const by = Math.abs(off);
+  return Math.sign(off) * (by <= one ? 1 : by <= two ? 2 : 3);
+}
+
+/**
  * Return how far the temperature of reading `r` is past its
  * range: above it if positive, below it if negative, measured
  * from the setpoint; 0 if it is in range, or within the
@@ -414,7 +430,7 @@ function tempOff(r: Reading): number | undefined {
  * Return the Celsius or Fahrenheit one of `v`, by `unit`:
  * Fahrenheit unless `unit` is Celsius.
  */
-function byUnit(v: { readonly f: number; readonly c: number }, unit: string | undefined): number {
+function byUnit<T>(v: { readonly f: T; readonly c: T }, unit: string | undefined): T {
   return unit !== undefined && unit.includes("C") ? v.c : v.f;
 }
 
@@ -552,6 +568,13 @@ export function formatCo2(v: number): string {
 //////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
+
+/**
+ * How far from its setpoint, by unit, a room out of range is a
+ * step hotter or colder on a heatmap: up to the first, step 1;
+ * up to the second, step 2; past it, step 3.
+ */
+const HEAT_STEPS: { readonly f: readonly number[]; readonly c: readonly number[] } = { f: [2, 3], c: [1, 1.5] };
 
 /** Point type of a room's air temperature. */
 const TEMP = "zone_air_temp_sensor";
