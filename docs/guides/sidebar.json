@@ -4,6 +4,10 @@
     "items": ["index", "start/install", "start/configure", "start/brand"]
   },
   {
+    "label": "Apps",
+    "items": ["use/comfort"]
+  },
+  {
     "label": "Build apps",
     "items": ["apps/anatomy", "apps/pages", "apps/server"]
   }
