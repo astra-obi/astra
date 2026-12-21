@@ -36,8 +36,9 @@ first of that equipment that has one:
 | Occupancy   | `zone_occ_sensor`, `occ_sensor`, `occ_mode_sensor` |
 
 A room's setpoints come from the same equipment as its temperature, so
-the two always agree. A point in fault, or with no value, counts as no
-reading.
+the two always agree. Where equipment has more than one temperature, the
+one marked `effective`, which the controller uses, wins. A point in fault,
+or with no value, counts as no reading.
 
 Comfort reads every room's points about every 10 seconds while a page is
 open. If a room's equipment cannot be read, its tile dims and keeps its
@@ -45,15 +46,23 @@ last reading until it can.
 
 ## In range
 
-A room's range runs from its lowest setpoint to its highest. With only one
-setpoint, the range is a band either side of it: 2° in Fahrenheit, 1° in
-Celsius. A room with no temperature, or no setpoint, has no range, and
-shows as unknown.
+A room's range comes from its setpoints, using the point props that say
+what each one is for:
 
-Comfort can't yet tell heating setpoints from cooling ones, nor occupied
-setpoints from unoccupied ones, so all of a room's setpoints count. A room
-whose equipment has unoccupied setpoints reads a wider range than it holds
-while occupied.
+- **Effective heating and cooling setpoints**: the range runs from the
+  heating setpoint up to the cooling one. These are the setpoints in
+  control now, so the range follows the building: tight while occupied,
+  wide while set back. With only a heating setpoint, as for a cabinet
+  heater, a room can be too cold but never too warm; with only a cooling
+  one, the other way round.
+- **One effective setpoint**: the range is a band either side of it: 2° in
+  Fahrenheit, 1° in Celsius.
+- **No effective setpoint**: every setpoint counts but those marked for
+  when the room is unoccupied, and the range runs from the lowest to the
+  highest; with only one, the same band either side.
+
+A room with no temperature, or no setpoint, has no range, and shows as
+unknown.
 
 ## Needs attention
 
@@ -120,5 +129,7 @@ When a room is missing, or shows no reading, the model is usually why:
   source maps.
 - **A room shows as unknown**: it has a temperature, but no setpoint of
   type `zone_air_temp_setpoint`.
-- **A room's range is too wide**: its equipment has unoccupied setpoints;
-  see {@link guides/use/comfort#in-range}.
+- **A room's range is too wide**: its setpoints have no props saying which
+  is in control, or which is for heating, cooling, or unoccupied times.
+  Set `modifier`, `mode`, and `schedule` on them; see
+  {@link guides/use/comfort#in-range}.

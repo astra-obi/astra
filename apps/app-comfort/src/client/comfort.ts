@@ -31,15 +31,16 @@ export interface Room {
 
 /**
  * The points that tell how a room is, each from the first of
- * its equipment that has one.
+ * its equipment that has one: its effective temperature, the
+ * one in control, if it has more than one.
  */
 export interface RoomPoints {
   /** Its air temperature. */
   temp?: Point;
 
   /**
-   * Its temperature setpoints, from the same equipment as its
-   * temperature.
+   * The temperature setpoints that give its range, from the
+   * same equipment as its temperature (see rangeSetpoints).
    */
   setpoints: Point[];
 
@@ -98,10 +99,13 @@ function roomPoints(proj: Proj, assets: readonly Asset[]): { points: RoomPoints;
   for (const asset of assets) {
     const all = asset.sourceIds.flatMap((sourceId) => proj.points(sourceId).map((p) => ({ sourceId, p })));
     const find = (types: readonly string[]) => all.find((x) => types.includes(x.p.type));
-    const temp = find([TEMP]);
+    const temps = all.filter((x) => x.p.type === TEMP);
+    const temp = temps.find((x) => x.p.props.modifier === "effective") ?? temps[0];
     if (points.temp === undefined && temp !== undefined) {
       points.temp = take(temp.sourceId, temp.p);
-      points.setpoints = all.filter((x) => x.p.type === SETPOINT).map((x) => take(x.sourceId, x.p));
+      const setpoints = all.filter((x) => x.p.type === SETPOINT);
+      const chosen = new Set(rangeSetpoints(setpoints.map((x) => x.p)));
+      points.setpoints = setpoints.filter((x) => chosen.has(x.p)).map((x) => take(x.sourceId, x.p));
     }
     const humidity = find(HUMIDITY);
     if (points.humidity === undefined && humidity !== undefined) {
@@ -117,6 +121,31 @@ function roomPoints(proj: Proj, assets: readonly Asset[]): { points: RoomPoints;
     }
   }
   return { points, sourceIds: [...sourceIds] };
+}
+
+/**
+ * Return the setpoints of `all` that give a room's range: its
+ * effective heating and cooling setpoints, the ones in control
+ * now, if it has either; else its one effective setpoint; else
+ * every setpoint but those only for when it is unoccupied; else
+ * every one.
+ */
+function rangeSetpoints(all: readonly Point[]): Point[] {
+  const effective = all.filter((p) => p.props.modifier === "effective");
+  const moded = effective.filter(isModed);
+  if (moded.length > 0) {
+    return moded;
+  }
+  if (effective.length > 0) {
+    return [effective[0]];
+  }
+  const occupied = all.filter((p) => p.props.schedule !== "unoccupied");
+  return occupied.length > 0 ? occupied : [...all];
+}
+
+/** Return whether setpoint `p` is for heating or cooling. */
+function isModed(p: Point): boolean {
+  return p.props.mode === "heating" || p.props.mode === "cooling";
 }
 
 /**
@@ -193,13 +222,11 @@ export interface Reading {
 
 /**
  * Return how `room` is, from the current values `vals`, by
- * point id. Its range is from its lowest setpoint to its
- * highest; with only one, a band either side of it: 2° in
+ * point id. With heating or cooling setpoints, its range runs
+ * from its heating setpoint up to its cooling one, open at the
+ * end it has none of. Else it runs from its lowest setpoint to
+ * its highest; with only one, a band either side of it: 2° in
  * Fahrenheit, 1° in Celsius.
- *
- * With no way yet to tell heating from cooling setpoints, nor
- * occupied from unoccupied, all of a room's setpoints count, so
- * a room with unoccupied setpoints reads a wider range.
  */
 export function readingOf(room: Room, vals: ReadonlyMap<string, PointVal>): Reading {
   return readingBy(room, (p) => {
@@ -216,19 +243,41 @@ export function readingOf(room: Room, vals: ReadonlyMap<string, PointVal>): Read
 export function readingBy(room: Room, valOf: (p: Point) => number | undefined): Reading {
   const num = (p: Point | undefined) => (p === undefined ? undefined : valOf(p));
   const { temp, setpoints, humidity, co2, occupied } = room.points;
-  const sps = setpoints.flatMap((p) => num(p) ?? []);
   const unit = temp?.unit ?? setpoints[0]?.unit;
-  const band = unit !== undefined && unit.includes("C") ? COMFORT_DEFAULTS.band.c : COMFORT_DEFAULTS.band.f;
   const r: Reading = {
     temp: num(temp),
-    low: sps.length === 0 ? undefined : sps.length === 1 ? sps[0] - band : Math.min(...sps),
-    high: sps.length === 0 ? undefined : sps.length === 1 ? sps[0] + band : Math.max(...sps),
+    ...rangeOf(setpoints, num, unit),
     unit,
     humidity: num(humidity),
     co2: num(co2),
     occupied: isOccupied(occupied, num(occupied)),
   };
   return Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) as Reading;
+}
+
+/**
+ * Return the range of `setpoints`, valued by `num`, in `unit`,
+ * as `readingOf` says: no end it has no value for.
+ */
+function rangeOf(
+  setpoints: readonly Point[],
+  num: (p: Point) => number | undefined,
+  unit: string | undefined,
+): { low?: number; high?: number } {
+  const vals = (ps: readonly Point[]) => ps.flatMap((p) => num(p) ?? []);
+  const extreme = (vs: number[], f: (...v: number[]) => number) => (vs.length === 0 ? undefined : f(...vs));
+  if (setpoints.some(isModed)) {
+    return {
+      low: extreme(vals(setpoints.filter((p) => p.props.mode === "heating")), Math.min),
+      high: extreme(vals(setpoints.filter((p) => p.props.mode === "cooling")), Math.max),
+    };
+  }
+  const sps = vals(setpoints);
+  if (sps.length === 1) {
+    const band = unit !== undefined && unit.includes("C") ? COMFORT_DEFAULTS.band.c : COMFORT_DEFAULTS.band.f;
+    return { low: sps[0] - band, high: sps[0] + band };
+  }
+  return { low: extreme(sps, Math.min), high: extreme(sps, Math.max) };
 }
 
 /**
@@ -352,15 +401,19 @@ export function formatTemp(v: number | undefined, unit?: string): string {
 }
 
 /**
- * Return the range of reading `r`: "70–74 °F"; "–" if it has
- * none.
+ * Return the range of reading `r`: "70–74 °F", or with one end,
+ * "≥ 60 °F" or "≤ 78 °F"; "–" if it has none.
  */
 export function formatRange(r: Reading): string {
-  if (r.low === undefined || r.high === undefined) {
-    return "–";
-  }
   const n = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
-  return `${n(r.low)}–${n(r.high)}${r.unit === undefined ? "" : ` ${r.unit}`}`;
+  const unit = r.unit === undefined ? "" : ` ${r.unit}`;
+  if (r.low !== undefined && r.high !== undefined) {
+    return `${n(r.low)}–${n(r.high)}${unit}`;
+  }
+  if (r.low !== undefined) {
+    return `≥ ${n(r.low)}${unit}`;
+  }
+  return r.high === undefined ? "–" : `≤ ${n(r.high)}${unit}`;
 }
 
 /** Return humidity `v`: "45 %". */

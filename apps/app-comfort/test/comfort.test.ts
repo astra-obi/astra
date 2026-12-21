@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Asset, PointVal, SourceMapPoint, Space } from "@astra-obi/shared/model";
 import { Proj } from "@astra-obi/shared/proj";
-import { issuesOf, rank, readingOf, roomsOf, tempState } from "../src/client/comfort.ts";
+import { formatRange, issuesOf, rank, readingOf, roomsOf, tempState } from "../src/client/comfort.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Fixtures
@@ -27,10 +27,37 @@ function asset(id: string, points = true): Asset {
   };
 }
 
-/** Return map point `id` of type `type`. */
-function point(id: number, type: string, unit?: string): SourceMapPoint {
-  return { id, name: type, type, addr: `av.${id}`, kind: "num", unit, writable: false };
+/** Return map point `id` of type `type`, with `props`. */
+function point(id: number, type: string, unit?: string, props: Record<string, string> = {}): SourceMapPoint {
+  return { id, name: type, type, addr: `av.${id}`, kind: "num", unit, writable: false, props };
 }
+
+/**
+ * Return the one room of a building whose VAV has `points`, as
+ * its source map's.
+ */
+function roomWith(points: SourceMapPoint[]) {
+  const p = new Proj({
+    meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD" },
+    zones: [],
+    spaces: [space("sp.1", "Floor 1"), space("sp.101", "Room 101", "sp.1", ["v1"])],
+    assets: [asset("v1")],
+    sources: [{ id: "s.v1", name: "v1", type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1" }],
+    sourceMaps: [{ id: "sm.1", name: "VAV", points }],
+  });
+  return roomsOf(p)[0];
+}
+
+/** The setpoints of a VAV that says which is which, by props. */
+const MODED = [
+  point(1, "zone_air_temp_sensor", "°C", { modifier: "local" }),
+  point(2, "zone_air_temp_sensor", "°C", { modifier: "effective" }),
+  point(3, "zone_air_temp_setpoint", "°C", { modifier: "effective" }),
+  point(4, "zone_air_temp_setpoint", "°C", { mode: "cooling", modifier: "effective" }),
+  point(5, "zone_air_temp_setpoint", "°C", { mode: "heating", modifier: "effective" }),
+  point(6, "zone_air_temp_setpoint", "°C", { mode: "cooling", schedule: "unoccupied" }),
+  point(7, "zone_air_temp_setpoint", "°C", { mode: "heating", schedule: "unoccupied" }),
+];
 
 /**
  * A building: two floors, with rooms served by VAVs, one by a
@@ -147,5 +174,41 @@ describe("issues", () => {
     const empty = { temp: 80, high: 74, occupied: false };
     const busy = { temp: 75, high: 74, occupied: true };
     assert.ok(rank(busy, issuesOf(busy)) > rank(empty, issuesOf(empty)));
+  });
+});
+
+describe("setpoints", () => {
+  test("a room's effective temperature, the one in control, is the one read", () => {
+    assert.equal(roomWith(MODED).points.temp?.id, "s.v1.2");
+  });
+
+  test("a room's range runs from its effective heating setpoint to its effective cooling one", () => {
+    const room = roomWith(MODED);
+    assert.deepEqual(room.points.setpoints.map((p) => p.id), ["s.v1.4", "s.v1.5"]);
+    const r = readingOf(room, vals({ "s.v1.2": 22, "s.v1.4": 23.1, "s.v1.5": 21.4, "s.v1.6": 29.4, "s.v1.7": 15.6 }));
+    assert.deepEqual([r.low, r.high], [21.4, 23.1]);
+  });
+
+  test("with only an effective heating setpoint, a room can be too cold but never too warm", () => {
+    const room = roomWith([MODED[1], MODED[2], MODED[4], MODED[6]]);
+    assert.deepEqual(room.points.setpoints.map((p) => p.id), ["s.v1.5"]);
+    const r = readingOf(room, vals({ "s.v1.2": 30, "s.v1.5": 18.3 }));
+    assert.deepEqual([r.low, r.high], [18.3, undefined]);
+    assert.equal(tempState(r), "ok");
+    assert.equal(tempState({ ...r, temp: 17 }), "cold");
+    assert.equal(formatRange(r), "≥ 18.3 °C");
+  });
+
+  test("with one effective setpoint and no modes, the range is a band either side of it", () => {
+    const room = roomWith([MODED[1], MODED[2], MODED[5], MODED[6]]);
+    assert.deepEqual(room.points.setpoints.map((p) => p.id), ["s.v1.3"]);
+    const r = readingOf(room, vals({ "s.v1.2": 22, "s.v1.3": 22 }));
+    assert.deepEqual([r.low, r.high], [21, 23]);
+  });
+
+  test("with no effective setpoint, those only for when a room is unoccupied are left out", () => {
+    const occ = point(8, "zone_air_temp_setpoint", "°C", { mode: "heating", schedule: "occupied" });
+    const room = roomWith([MODED[0], occ, MODED[5], MODED[6]]);
+    assert.deepEqual(room.points.setpoints.map((p) => p.id), ["s.v1.8"]);
   });
 });

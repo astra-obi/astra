@@ -36,7 +36,7 @@ function vav(id: string): Asset {
 
 /** Return map point `id` of type `type`. */
 function point(id: number, type: string, more: Partial<SourceMapPoint> = {}): SourceMapPoint {
-  return { id, name: type, type, addr: `av.${id}`, kind: "num", unit: "°F", writable: false, ...more };
+  return { id, name: type, type, addr: `av.${id}`, kind: "num", unit: "°F", writable: false, props: {}, ...more };
 }
 
 /** An occupancy point, an enum: 1 Occupied, 2 Unoccupied. */
