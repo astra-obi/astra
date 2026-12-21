@@ -161,9 +161,8 @@ export default class SpacePage extends Page {
       bands,
     }));
     return html`
-      <section class="room-trends">
-        <div class="room-trends-bar">
-          <h2>Trends</h2>
+      <section class="room-trends" aria-label="Trends">
+        <div class="room-trends-bar" role="toolbar" aria-label="Trend range">
           ${rangePicker(this.#range, (r) => this.#pickRange(r))}
         </div>
         ${this.#charts.map((c) => c.elem)}

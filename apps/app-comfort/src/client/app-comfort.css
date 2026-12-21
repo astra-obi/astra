@@ -844,23 +844,18 @@
     margin-top: var(--astra-space-6);
   }
 
-  /* sticks to the top as the page scrolls, over the charts */
+  /* a toolbar, ruled off from the header; it sticks to the top
+     as the page scrolls, over the charts */
   .room-trends-bar {
     position: sticky;
     top: 0;
     z-index: 2;
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: var(--astra-space-5);
     padding: var(--astra-space-3) 0;
+    border-bottom: 1px solid var(--astra-color-border);
     background: var(--astra-color-bg);
-  }
-
-  .room-trends-bar h2 {
-    margin: 0;
-    font-size: var(--astra-text-lg);
-    font-weight: 600;
   }
 
   /* breadcrumb (breadcrumb.ts): Comfort › Floor 2 › Room 201 */

@@ -145,9 +145,8 @@ export default class AssetPage extends Page {
       label: `${asset.name} ${points[0].unit ?? ""}`.trim(),
     }));
     return html`
-      <section class="asset-trends">
-        <div class="asset-trends-bar">
-          <h2>Trends</h2>
+      <section class="asset-trends" aria-label="Trends">
+        <div class="asset-trends-bar" role="toolbar" aria-label="Trend range">
           ${rangePicker(this.#range, (r) => this.#pickRange(r))}
         </div>
         ${this.#charts.map((c) => c.elem)}
