@@ -26,8 +26,8 @@ const proj = new Proj({
   zones: [zone], spaces: [space], assets: [asset],
   sources: [source("s.1", "sm.1"), source("s.2", "sm.1"), source("s.3")],
   sourceMaps: [{ id: "sm.1", name: "VAV", points: [
-    { id: 1, name: "ZN-T", type: "temp", addr: "AI1", kind: "num", unit: "°F", writable: false },
-    { id: 2, name: "OCC", type: "occ", addr: "BV1", kind: "bool", writable: true,
+    { id: 1, name: "ZN-T", type: "temp", addr: "AI1", kind: "num", unit: "°F", writable: false, props: {} },
+    { id: 2, name: "OCC", type: "occ", addr: "BV1", kind: "bool", writable: true, props: {},
       enumStates: [{ val: 0, name: "Unocc" }, { val: 1, name: "Occ" }] },
   ] }],
 });

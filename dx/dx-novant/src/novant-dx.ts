@@ -119,6 +119,7 @@ export class NovantDx extends Dx {
           ?.map((e) => ({ val: e.val, name: e.name })),
         desc: p.desc,
         writable: p.writable,
+        props: props(p.props),
       })),
     }));
   }

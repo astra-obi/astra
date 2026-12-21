@@ -19,8 +19,8 @@ const proj = new Proj({
   zones: [], spaces: [], assets: [],
   sources: [{ id: "s.1", name: "VAV-1", type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1" }],
   sourceMaps: [{ id: "sm.1", name: "VAV", points: [
-    { id: 1, name: "ZN-T", type: "temp", addr: "AI1", kind: "num", unit: "°F", writable: false },
-    { id: 2, name: "OCC", type: "occ", addr: "BV1", kind: "bool", writable: false },
+    { id: 1, name: "ZN-T", type: "temp", addr: "AI1", kind: "num", unit: "°F", writable: false, props: {} },
+    { id: 2, name: "OCC", type: "occ", addr: "BV1", kind: "bool", writable: false, props: {} },
   ] }],
 });
 

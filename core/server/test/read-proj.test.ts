@@ -14,7 +14,7 @@ test("readProj makes a Proj from the dx's reads", async () => {
     assets: async () => [],
     sources: async () => [{ id: "s.1", name: "VAV-1", type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1" }],
     sourceMaps: async () => [{ id: "sm.1", name: "VAV", points: [
-      { id: 2, name: "ZN-T", type: "temp", addr: "AI1", kind: "num", unit: "°F", writable: false },
+      { id: 2, name: "ZN-T", type: "temp", addr: "AI1", kind: "num", unit: "°F", writable: false, props: {} },
     ] }],
   } as unknown as Dx;
   const proj = await readProj(dx);

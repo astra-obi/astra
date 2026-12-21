@@ -1,6 +1,8 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import type { Props } from "./props.ts";
+
 //////////////////////////////////////////////////////////////////////////
 // Point
 //////////////////////////////////////////////////////////////////////////
@@ -52,6 +54,14 @@ export interface Point {
 
   /** True if this point is writable or `false` if read-only. */
   writable: boolean;
+
+  /**
+   * Properties configured for this point, such as its "mode",
+   * "heating" or "cooling"; its "modifier", "effective" for
+   * the value in control now; or its "schedule", "unoccupied"
+   * for one used only while a space is empty.
+   */
+  props: Props;
 }
 
 //////////////////////////////////////////////////////////////////////////
