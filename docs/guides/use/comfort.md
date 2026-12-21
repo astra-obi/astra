@@ -12,6 +12,22 @@ Everything Comfort shows comes from the project's model in Novant: its
 spaces, its equipment, and the points of that equipment. Comfort changes
 nothing in the building.
 
+## Summary
+
+At the top of the home page, and of each floor's or building's page, four
+boxes sum up its rooms. Click a box for its details.
+
+| Box                 | Shows                                                |
+| ------------------- | ---------------------------------------------------- |
+| Comfort today       | The comfort score today so far, against the week     |
+| Last 7 days         | The comfort score of each of the last 7 days         |
+| Rooms now           | How many rooms are in range now, and the worst ones  |
+| Equipment reporting | How much of the rooms' equipment is reporting now    |
+
+The two scores are worked out from trends, so they fill in a moment after
+the page opens; the other two are read live. Equipment is reporting when
+its last read had a good value for a point Comfort shows.
+
 ## Rooms
 
 A room is a space with no spaces inside it, served by equipment. A space is
@@ -61,6 +77,11 @@ what each one is for:
   when the room is unoccupied, and the range runs from the lowest to the
   highest; with only one, the same band either side.
 
+A room is too warm or too cold only once its temperature is past its range
+by more than 1 °F, or 0.5 °C: about as close as its controls hold it to a
+setpoint. A room held at its heating setpoint, a few hundredths under it,
+is in range. How far out a room is still counts from the setpoint.
+
 A room with no temperature, or no setpoint, has no range, and shows as
 unknown.
 
@@ -79,7 +100,8 @@ A room needs attention when something about it is outside its target:
 The list shows the worst first. Occupied rooms, and rooms not known to be
 empty, come before empty ones; then rooms are ranked by how far out their
 worst issue is, where a degree out of range is as bad as 100 ppm of CO₂
-over, or 5% of humidity.
+over, or 5% of humidity. The worst 5 show at first; "Show more" shows the
+rest.
 
 ## Comfort score
 
@@ -116,6 +138,7 @@ changed yet.
 | Default        | Value                                    |
 | -------------- | ---------------------------------------- |
 | Band           | 2 °F, or 1 °C, either side of a setpoint |
+| Tolerance      | 1 °F, or 0.5 °C, past a room's range     |
 | Occupied hours | Weekdays, 7 am to 6 pm                   |
 | CO₂            | At most 1,000 ppm                        |
 | Humidity       | 30% to 60%                               |

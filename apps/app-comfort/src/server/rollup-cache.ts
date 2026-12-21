@@ -5,8 +5,8 @@ import type { Log } from "@astra-obi/server/log";
 import type { TrendQuery } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TrendFrame } from "@astra-obi/shared/trend-frame";
-import { type Room, roomsOf } from "../client/comfort.ts";
-import { addDays, dateIn, type Rollup, rollupOf, type RoomTallies, tally, tallyPoints } from "./rollup.ts";
+import { type Rollup, type Room, roomsOf } from "../client/comfort.ts";
+import { addDays, dateIn, rollupOf, type RoomTallies, tally, tallyPoints } from "./rollup.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // RollupCache

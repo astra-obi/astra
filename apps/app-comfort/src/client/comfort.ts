@@ -176,6 +176,13 @@ export const COMFORT_DEFAULTS = {
   band: { f: 2, c: 1 },
 
   /**
+   * How far past its range, by unit, a room's temperature can
+   * be before it is too warm or too cold: about as close as its
+   * controls hold it to a setpoint.
+   */
+  tolerance: { f: 1, c: 0.5 },
+
+  /**
    * When a room with no occupancy point counts as occupied: on
    * `days`, 1 Monday to 7 Sunday, from hour `start` until hour
    * `end`, in the project's time zone.
@@ -274,7 +281,7 @@ function rangeOf(
   }
   const sps = vals(setpoints);
   if (sps.length === 1) {
-    const band = unit !== undefined && unit.includes("C") ? COMFORT_DEFAULTS.band.c : COMFORT_DEFAULTS.band.f;
+    const band = byUnit(COMFORT_DEFAULTS.band, unit);
     return { low: sps[0] - band, high: sps[0] + band };
   }
   return { low: extreme(sps, Math.min), high: extreme(sps, Math.max) };
@@ -333,13 +340,12 @@ export interface Issue {
 export function issuesOf(r: Reading): Issue[] {
   const out: Issue[] = [];
   const deg = (v: number) => (r.unit === undefined ? v.toFixed(1) : `${v.toFixed(1)} ${r.unit}`);
-  if (r.temp !== undefined && r.high !== undefined && r.temp > r.high) {
-    const by = r.temp - r.high;
-    out.push({ kind: "warm", severity: by, reading: deg(r.temp), off: `${by.toFixed(1)}° above setpoint` });
+  const off = tempOff(r);
+  if (r.temp !== undefined && off !== undefined && off > 0) {
+    out.push({ kind: "warm", severity: off, reading: deg(r.temp), off: `${off.toFixed(1)}° above setpoint` });
   }
-  if (r.temp !== undefined && r.low !== undefined && r.temp < r.low) {
-    const by = r.low - r.temp;
-    out.push({ kind: "cold", severity: by, reading: deg(r.temp), off: `${by.toFixed(1)}° below setpoint` });
+  if (r.temp !== undefined && off !== undefined && off < 0) {
+    out.push({ kind: "cold", severity: -off, reading: deg(r.temp), off: `${(-off).toFixed(1)}° below setpoint` });
   }
   if (r.co2 !== undefined && r.co2 > COMFORT_DEFAULTS.co2) {
     out.push({
@@ -371,19 +377,54 @@ export function issuesOf(r: Reading): Issue[] {
  */
 export type TempState = "ok" | "warm" | "cold" | "unknown";
 
-/** Return how the temperature of reading `r` is. */
+/**
+ * Return how the temperature of reading `r` is: too warm or
+ * too cold only once it is past its range by more than the
+ * tolerance.
+ */
 export function tempState(r: Reading): TempState {
-  if (r.temp === undefined || (r.low === undefined && r.high === undefined)) {
+  const off = tempOff(r);
+  if (off === undefined) {
     return "unknown";
   }
-  if (r.high !== undefined && r.temp > r.high) {
-    return "warm";
-  }
-  if (r.low !== undefined && r.temp < r.low) {
-    return "cold";
-  }
-  return "ok";
+  return off > 0 ? "warm" : off < 0 ? "cold" : "ok";
 }
+
+/**
+ * Return how far the temperature of reading `r` is past its
+ * range: above it if positive, below it if negative, measured
+ * from the setpoint; 0 if it is in range, or within the
+ * tolerance of it; `undefined` without a temperature or range.
+ */
+function tempOff(r: Reading): number | undefined {
+  if (r.temp === undefined || (r.low === undefined && r.high === undefined)) {
+    return undefined;
+  }
+  const tolerance = byUnit(COMFORT_DEFAULTS.tolerance, r.unit);
+  if (r.high !== undefined && r.temp > r.high + tolerance) {
+    return r.temp - r.high;
+  }
+  if (r.low !== undefined && r.temp < r.low - tolerance) {
+    return r.temp - r.low;
+  }
+  return 0;
+}
+
+/**
+ * Return the Celsius or Fahrenheit one of `v`, by `unit`:
+ * Fahrenheit unless `unit` is Celsius.
+ */
+function byUnit(v: { readonly f: number; readonly c: number }, unit: string | undefined): number {
+  return unit !== undefined && unit.includes("C") ? v.c : v.f;
+}
+
+/** What each temperature state is called. */
+export const STATE_LABELS: Readonly<Record<TempState, string>> = {
+  ok: "In range",
+  warm: "Too warm",
+  cold: "Too cold",
+  unknown: "No reading",
+};
 
 /**
  * Return a rank for a room with `issues`, to list the worst
@@ -395,8 +436,84 @@ export function rank(r: Reading, issues: readonly Issue[]): number {
 }
 
 //////////////////////////////////////////////////////////////////////////
+// Scores
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * How comfortable some rooms have been: the share of their
+ * occupied time in range, today so far and on each of the 7
+ * days before, as the Comfort guide defines it under Comfort
+ * score.
+ */
+export interface Rollup {
+  /** Today so far, in the project's time zone. */
+  today: DayScore;
+
+  /** The 7 days before today, oldest first. */
+  days: DayScore[];
+
+  /** The 7 days before today, all together. */
+  week: Score;
+
+  /** Each floor the rooms are on, by name, with its scores. */
+  floors: FloorScore[];
+
+  /** When today's trends were read, in ms since the epoch. */
+  at: number;
+}
+
+/** A score over some time. */
+export interface Score {
+  /** The samples in range. */
+  inRange: number;
+
+  /** The samples counted. */
+  counted: number;
+
+  /**
+   * The samples in range as a percent of those counted, or
+   * `null` if none were.
+   */
+  pct: number | null;
+}
+
+/** A score over one day. */
+export interface DayScore extends Score {
+  /** The day: "2026-12-21". */
+  date: string;
+}
+
+/** The scores of the rooms on one floor. */
+export interface FloorScore {
+  /** The floor's space id. */
+  id: string;
+
+  /** The floor's name. */
+  name: string;
+
+  /** Its score today so far. */
+  today: Score;
+
+  /** Its score over the 7 days before today. */
+  week: Score;
+}
+
+//////////////////////////////////////////////////////////////////////////
 // Format
 //////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return score `s` as a percent: "86%"; "–" if nothing was
+ * counted. Never "100%" unless every sample was in range, nor
+ * "0%" unless none was.
+ */
+export function formatPct(s: Score): string {
+  if (s.pct === null) {
+    return "–";
+  }
+  const n = Math.min(Math.max(Math.round(s.pct), s.inRange > 0 ? 1 : 0), s.inRange < s.counted ? 99 : 100);
+  return `${n}%`;
+}
 
 /** Return temperature `v` in `unit`: "72.4 °F"; "–" if none. */
 export function formatTemp(v: number | undefined, unit?: string): string {

@@ -9,10 +9,10 @@ import { TrendFrame } from "@astra-obi/shared/trend-frame";
 import type { Log } from "@astra-obi/server/log";
 import type { AppServerContext } from "@astra-obi/server/app-server-context";
 import type { AppDef } from "@astra-obi/server/app-def";
-import { roomsOf } from "../src/client/comfort.ts";
+import { type Rollup, roomsOf } from "../src/client/comfort.ts";
 import ComfortServer from "../src/server/comfort-server.ts";
 import { RollupCache } from "../src/server/rollup-cache.ts";
-import { addDays, dateIn, type RoomTallies, type Rollup, rollupOf, tally, tallyPoints } from "../src/server/rollup.ts";
+import { addDays, dateIn, type RoomTallies, rollupOf, tally, tallyPoints } from "../src/server/rollup.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Fixtures

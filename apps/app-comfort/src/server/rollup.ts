@@ -4,70 +4,13 @@
 import type { Point } from "@astra-obi/shared/model";
 import type { TrendFrame } from "@astra-obi/shared/trend-frame";
 import { ianaTz } from "@astra-obi/shared/tz";
-import { COMFORT_DEFAULTS, collator, readingBy, type Room, tempState } from "../client/comfort.ts";
+import {
+  COMFORT_DEFAULTS, collator, type Rollup, readingBy, type Room, type Score, tempState,
+} from "../client/comfort.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Rollup
 //////////////////////////////////////////////////////////////////////////
-
-/**
- * How comfortable some rooms have been: the share of their
- * occupied time in range, today so far and on each of the 7
- * days before, as the Comfort guide defines it under Comfort
- * score.
- */
-export interface Rollup {
-  /** Today so far, in the project's time zone. */
-  today: DayScore;
-
-  /** The 7 days before today, oldest first. */
-  days: DayScore[];
-
-  /** The 7 days before today, all together. */
-  week: Score;
-
-  /** Each floor the rooms are on, by name, with its scores. */
-  floors: FloorScore[];
-
-  /** When today's trends were read, in ms since the epoch. */
-  at: number;
-}
-
-/** A score over some time. */
-export interface Score {
-  /** The samples in range. */
-  inRange: number;
-
-  /** The samples counted. */
-  counted: number;
-
-  /**
-   * The samples in range as a percent of those counted, or
-   * `null` if none were.
-   */
-  pct: number | null;
-}
-
-/** A score over one day. */
-export interface DayScore extends Score {
-  /** The day: "2026-12-21". */
-  date: string;
-}
-
-/** The scores of the rooms on one floor. */
-export interface FloorScore {
-  /** The floor's space id. */
-  id: string;
-
-  /** The floor's name. */
-  name: string;
-
-  /** Its score today so far. */
-  today: Score;
-
-  /** Its score over the 7 days before today. */
-  week: Score;
-}
 
 /**
  * Return the rollup of `rooms` from their tallies, which

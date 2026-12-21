@@ -6,20 +6,23 @@ import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import {
   collator, formatCo2, formatHumidity, formatRange, formatTemp, type Issue, issuesOf, rank, type Reading,
-  type Room, type TempState, tempState,
+  type Room, STATE_LABELS, type TempState, tempState,
 } from "./comfort.ts";
 import type { LiveReadings } from "./live-readings.ts";
+import { type Counts, SummaryBoxes } from "./summary-boxes.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // RoomsView
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * How some rooms are now, kept live: a header that sums them
- * up, over a bar of how many are in range, too warm, or too
- * cold; the rooms that need attention, worst first, each with
- * what is wrong; then a tile per room, by floor, which opens a
- * popup of its readings with a link to its page.
+ * How some rooms are, kept live: a header that sums them up,
+ * over a row of summary boxes, of their comfort score today
+ * and over the last 7 days, how many are in range now, and how
+ * much of their equipment is reporting; the rooms that need
+ * attention, worst first, each with what is wrong; then a tile
+ * per room, by floor, which opens a popup of its readings with
+ * a link to its page.
  *
  * The Comfort home shows every room; a floor's page, or a
  * building's, the rooms inside it.
@@ -57,20 +60,18 @@ export class RoomsView {
         </div>`;
     }
 
-    const title = html`<h1></h1>`;
-    const sub = html`<p class="comfort-sub"></p>`;
-    const mix = html`<div class="comfort-mix-wrap"></div>`;
+    const sub = this.#sub();
+    const boxes = new SummaryBoxes(this.#cx, this.#rooms, this.#live, this.#spaceId);
     const attention = html`<div></div>`;
     const tiles = this.#rooms.map((r, i) => new RoomTile(this.#cx, r, `comfort-room-${i}`));
     const update = () => {
       const counts = this.#counts();
-      title.textContent = this.#head.title ?? summary(counts);
-      sub.textContent = this.#sub(counts);
-      mix.replaceChildren(...mixBar(counts));
+      boxes.update(counts);
       attention.replaceChildren(this.#attention());
       for (const t of tiles) t.update(this.#live.reading(t.room), this.#live.isStale(t.room));
     };
     update();
+    this.#update = update;
     this.#live.onChange(update);
 
     return html`
@@ -78,10 +79,10 @@ export class RoomsView {
         ${this.#head.crumbs}
         <header class="comfort-head">
           <p class="astra-overline">${this.#head.overline}</p>
-          ${title}
-          ${sub}
-          ${mix}
+          <h1>${this.#head.title ?? count(this.#rooms.length, "room", "rooms")}</h1>
+          ${sub && html`<p class="comfort-sub">${sub}</p>`}
         </header>
+        ${boxes.elem}
         <section>
           <h2 class="astra-overline">Needs attention</h2>
           ${attention}
@@ -92,32 +93,35 @@ export class RoomsView {
 
   /** Return how many rooms are in each state now. */
   #counts(): Counts {
-    const counts: Counts = { rooms: this.#rooms.length, ok: 0, warm: 0, cold: 0, unknown: 0, issues: 0 };
+    const counts: Counts = { rooms: this.#rooms.length, ok: 0, warm: 0, cold: 0, unknown: 0 };
     for (const room of this.#rooms) {
       const r = this.#live.reading(room);
       counts[r === undefined ? "unknown" : tempState(r)]++;
-      if (r !== undefined && issuesOf(r).length > 0) counts.issues++;
     }
     return counts;
   }
 
   /**
-   * Return the line under the title: "24 rooms · 3 floors", or,
-   * with a title of its own, what the title would have said.
+   * Return the line under the title, of what the page covers:
+   * "On 3 floors" under "36 rooms"; "12 rooms", or "36 rooms on
+   * 3 floors", under a space's name; or "" if there is nothing
+   * more to say.
    */
-  #sub(counts: Counts): string {
-    const floors = new Set(this.#rooms.map((r) => r.parent?.id)).size;
-    return [
-      this.#head.title === undefined ? count(counts.rooms, "room", "rooms") : summary(counts),
-      floors > 1 && count(floors, "floor", "floors"),
-      counts.unknown > 0 && `${counts.unknown} with no reading`,
-    ].filter((s) => s !== false).join(" · ");
+  #sub(): string {
+    const n = new Set(this.#rooms.map((r) => r.parent?.id)).size;
+    const floors = count(n, "floor", "floors");
+    if (this.#head.title === undefined) {
+      return n > 1 ? `On ${floors}` : "";
+    }
+    const rooms = count(this.#rooms.length, "room", "rooms");
+    return n > 1 ? `${rooms} on ${floors}` : rooms;
   }
 
   /**
    * Return the rooms with issues, worst first, a row each: the
    * room, where it is and what serves it, and what is wrong; or
-   * that none has any.
+   * that none has any. Only the first few show, with a button to
+   * show the rest, until it is pressed again.
    */
   #attention(): HTMLElement {
     const shown = this.#rooms.flatMap((room) => {
@@ -132,7 +136,21 @@ export class RoomsView {
           No comfort issues right now
         </p>`;
     }
-    return html`<ul class="comfort-issues">${shown.map((x) => this.#issueRow(x.room, x.r, x.issues))}</ul>`;
+    const rows = this.#showAll ? shown : shown.slice(0, ATTENTION_ROWS);
+    const more = shown.length - ATTENTION_ROWS;
+    const toggle = html`
+      <button type="button" class="comfort-more">
+        ${this.#showAll ? "Show fewer" : `Show ${more} more`}
+      </button>`;
+    toggle.addEventListener("click", () => {
+      this.#showAll = !this.#showAll;
+      this.#update?.();
+    });
+    return html`
+      <div>
+        <ul class="comfort-issues">${rows.map((x) => this.#issueRow(x.room, x.r, x.issues))}</ul>
+        ${more > 0 && toggle}
+      </div>`;
   }
 
   /**
@@ -197,6 +215,12 @@ export class RoomsView {
   readonly #live: LiveReadings;
   readonly #head: RoomsHead;
   readonly #spaceId: string | undefined;
+
+  /** Whether every room that needs attention shows. */
+  #showAll = false;
+
+  /** Show how the rooms are now, once rendered. */
+  #update: (() => void) | undefined;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -212,8 +236,8 @@ export interface RoomsHead {
   overline: string;
 
   /**
-   * The title: a space's name. Without one, the title sums up
-   * the rooms: "3 rooms need attention".
+   * The title: a space's name. Without one, the title is how
+   * many rooms there are: "36 rooms".
    */
   title?: string;
 }
@@ -296,64 +320,8 @@ class RoomTile {
 // Support
 //////////////////////////////////////////////////////////////////////////
 
-/** How many rooms are in each state, and have any issue. */
-interface Counts {
-  /** Every room. */
-  rooms: number;
-
-  /** In range. */
-  ok: number;
-
-  /** Too warm. */
-  warm: number;
-
-  /** Too cold. */
-  cold: number;
-
-  /** With no temperature, or no range, to tell. */
-  unknown: number;
-
-  /** With any issue, of temperature or air. */
-  issues: number;
-}
-
-/** What each state is called. */
-export const STATE_LABELS: Readonly<Record<TempState, string>> = {
-  ok: "In range",
-  warm: "Too warm",
-  cold: "Too cold",
-  unknown: "No reading",
-};
-
-/**
- * Return what `counts` sum up to: "3 rooms need attention", or
- * "All rooms are comfortable".
- */
-function summary(counts: Counts): string {
-  if (counts.issues === 0) {
-    return counts.unknown === counts.rooms ? "No room readings yet" : "All rooms are comfortable";
-  }
-  return counts.issues === 1 ? "1 room needs attention" : `${counts.issues} rooms need attention`;
-}
-
-/**
- * Return a bar of how many rooms are in each state, a segment
- * each, as wide as its share, then its legend.
- */
-function mixBar(counts: Counts): HTMLElement[] {
-  const states = (["ok", "warm", "cold", "unknown"] as const).filter((s) => counts[s] > 0);
-  return [
-    html`
-      <div class="comfort-mix">
-        ${states.map((s) => html`
-          <span data-state="${s}" style="flex: ${counts[s]}" title="${STATE_LABELS[s]}: ${counts[s]}"></span>`)}
-      </div>`,
-    html`
-      <ul class="comfort-legend">
-        ${states.map((s) => html`<li data-state="${s}">${counts[s]} ${STATE_LABELS[s].toLowerCase()}</li>`)}
-      </ul>`,
-  ];
-}
+/** The most rooms that need attention to show at first. */
+const ATTENTION_ROWS = 5;
 
 /** Return "1 room" or "24 rooms". */
 function count(n: number, one: string, many: string): string {

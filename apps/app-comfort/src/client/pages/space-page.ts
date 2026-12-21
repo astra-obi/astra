@@ -7,11 +7,12 @@ import { html } from "@astra-obi/client/dom";
 import { Page } from "@astra-obi/client/page";
 import { breadcrumb } from "../breadcrumb.ts";
 import {
-  formatCo2, formatHumidity, formatRange, formatTemp, issuesOf, type Reading, type Room, roomsOf, tempState,
+  formatCo2, formatHumidity, formatRange, formatTemp, issuesOf, type Reading, type Room, roomsOf, STATE_LABELS,
+  tempState,
 } from "../comfort.ts";
 import { LiveReadings } from "../live-readings.ts";
 import { isPickerRange, rangePicker } from "../range-picker.ts";
-import { RoomsView, STATE_LABELS } from "../rooms-view.ts";
+import { RoomsView } from "../rooms-view.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // SpacePage

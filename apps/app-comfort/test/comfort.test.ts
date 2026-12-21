@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Asset, PointVal, SourceMapPoint, Space } from "@astra-obi/shared/model";
 import { Proj } from "@astra-obi/shared/proj";
-import { formatRange, issuesOf, rank, readingOf, roomsOf, tempState } from "../src/client/comfort.ts";
+import { formatPct, formatRange, issuesOf, rank, readingOf, roomsOf, tempState } from "../src/client/comfort.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Fixtures
@@ -165,6 +165,20 @@ describe("issues", () => {
     assert.deepEqual(issuesOf({ temp: 72, low: 70, high: 74 }), []);
   });
 
+  test("a temperature just past a setpoint is in range, held as close as controls hold it", () => {
+    assert.deepEqual(issuesOf({ temp: 22.46, low: 22.5, high: 23.9, unit: "°C" }), []);
+    assert.equal(tempState({ temp: 22.46, low: 22.5, high: 23.9, unit: "°C" }), "ok");
+    assert.equal(tempState({ temp: 23.87, low: 23.89, high: 23.89, unit: "°C" }), "ok");
+    assert.equal(tempState({ temp: 74.9, low: 70, high: 74, unit: "°F" }), "ok");
+  });
+
+  test("past the tolerance, a temperature is out, and how far is still from the setpoint", () => {
+    const [cold] = issuesOf({ temp: 21.9, low: 22.5, high: 23.9, unit: "°C" });
+    assert.equal(cold.kind, "cold");
+    assert.equal(cold.off, "0.6° below setpoint");
+    assert.equal(tempState({ temp: 75.1, low: 70, high: 74, unit: "°F" }), "warm");
+  });
+
   test("air is held to its targets, and the worst issue comes first", () => {
     const issues = issuesOf({ temp: 72, low: 70, high: 74, co2: 1350, humidity: 25 });
     assert.deepEqual(issues.map((i) => i.kind), ["co2", "dry"]);
@@ -172,7 +186,7 @@ describe("issues", () => {
 
   test("an empty room ranks below an occupied one, however bad", () => {
     const empty = { temp: 80, high: 74, occupied: false };
-    const busy = { temp: 75, high: 74, occupied: true };
+    const busy = { temp: 75.5, high: 74, occupied: true };
     assert.ok(rank(busy, issuesOf(busy)) > rank(empty, issuesOf(empty)));
   });
 });
@@ -210,5 +224,23 @@ describe("setpoints", () => {
     const occ = point(8, "zone_air_temp_setpoint", "°C", { mode: "heating", schedule: "occupied" });
     const room = roomWith([MODED[0], occ, MODED[5], MODED[6]]);
     assert.deepEqual(room.points.setpoints.map((p) => p.id), ["s.v1.8"]);
+  });
+});
+
+//////////////////////////////////////////////////////////////////////////
+// Scores
+//////////////////////////////////////////////////////////////////////////
+
+describe("scores", () => {
+  test("a score shows as a whole percent, or a dash if nothing was counted", () => {
+    assert.equal(formatPct({ inRange: 99, counted: 200, pct: 49.5 }), "50%");
+    assert.equal(formatPct({ inRange: 0, counted: 0, pct: null }), "–");
+  });
+
+  test("a score is only 100% if every sample was in range, or 0% if none was", () => {
+    assert.equal(formatPct({ inRange: 999, counted: 1000, pct: 99.9 }), "99%");
+    assert.equal(formatPct({ inRange: 1, counted: 1000, pct: 0.1 }), "1%");
+    assert.equal(formatPct({ inRange: 10, counted: 10, pct: 100 }), "100%");
+    assert.equal(formatPct({ inRange: 0, counted: 10, pct: 0 }), "0%");
   });
 });

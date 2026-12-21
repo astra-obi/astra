@@ -34,6 +34,11 @@ export class LiveReadings {
         (vals) => {
           for (const v of vals) this.#vals.set(v.id, v);
           this.#read.add(sourceId);
+          if (vals.some((v) => v.status === "ok")) {
+            this.#ok.add(sourceId);
+          } else {
+            this.#ok.delete(sourceId);
+          }
           this.#failed.delete(sourceId);
           heard(sourceId);
           this.#changed();
@@ -75,6 +80,14 @@ export class LiveReadings {
     return room.sourceIds.some((id) => this.#failed.has(id));
   }
 
+  /**
+   * Return true if source `sourceId` is reporting: its last read
+   * worked, with a good value for any point a room shows.
+   */
+  isReporting(sourceId: string): boolean {
+    return this.#ok.has(sourceId) && !this.#failed.has(sourceId);
+  }
+
   /** Call `fn` each time readings change. */
   onChange(fn: () => void): void {
     this.#fns.push(fn);
@@ -109,6 +122,9 @@ export class LiveReadings {
 
   /** The sources read at least once. */
   readonly #read = new Set<string>();
+
+  /** The sources whose last read had a good value. */
+  readonly #ok = new Set<string>();
 
   /** The sources whose last read failed. */
   readonly #failed = new Set<string>();
