@@ -437,19 +437,44 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* schematic: a placeholder, at least as tall as a schematic
-     will be, holding the live values for now */
+  /* schematic: an empty stage where it will go, saying so, with
+     the live values it will show tucked below for now */
 
   .asset-schematic {
-    min-height: 300px;
     box-sizing: border-box;
     padding: var(--astra-space-5) var(--astra-space-6);
     border-radius: var(--astra-radius-md);
     background: var(--astra-color-surface);
   }
 
-  .asset-schematic-note {
+  .asset-schematic-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--astra-space-3);
+    height: 240px;
+    border: 1px dashed var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    color: var(--astra-color-fg-muted);
+  }
+
+  .asset-schematic-stage p {
     margin: 0;
+  }
+
+  .asset-schematic-icon {
+    display: flex;
+    opacity: 0.5;
+  }
+
+  .asset-schematic-icon .astra-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .asset-schematic .live-vals {
+    margin-top: var(--astra-space-5);
   }
 
   .live-vals-none {

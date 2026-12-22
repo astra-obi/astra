@@ -10,8 +10,8 @@ import { html } from "@astra-obi/client/dom";
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return a flat list of every point of `asset`, from all its
- * sources, with its current value, kept live through `cx`.
+ * Return a flat list of `points` of `asset`, each with its
+ * current value, kept live through `cx`.
  * Values are neutral while normal: a value flashes briefly when
  * it changes, and only a fault shows in color. While a source's
  * values cannot be read, its values dim, keeping what they show,
@@ -19,9 +19,8 @@ import { html } from "@astra-obi/client/dom";
  *
  * A prototype of the values a schematic will show.
  */
-export function liveVals(cx: AppContext, asset: Asset): HTMLElement {
+export function liveVals(cx: AppContext, asset: Asset, points: readonly Point[]): HTMLElement {
   const proj = cx.proj();
-  const points = asset.sourceIds.flatMap((id) => proj.points(id));
   if (points.length === 0) {
     return html`<p class="live-vals-none">No points</p>`;
   }
@@ -38,6 +37,9 @@ export function liveVals(cx: AppContext, asset: Asset): HTMLElement {
 
   for (const sourceId of asset.sourceIds) {
     const sourceCells = proj.points(sourceId).flatMap((p) => cells.get(p.id) ?? []);
+    if (sourceCells.length === 0) {
+      continue;
+    }
     let first = true;
     cx.watchVals(sourceId,
       (vals) => {

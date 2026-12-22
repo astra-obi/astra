@@ -11,6 +11,7 @@ import { equipIcon } from "../equip-icon.ts";
 import { systemPath } from "../equip-tree.ts";
 import { liveVals } from "../live-vals.ts";
 import { isPickerRange, rangePicker } from "../range-picker.ts";
+import { schematicPoints } from "../schematic-points.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // AssetPage
@@ -20,9 +21,9 @@ import { isPickerRange, rangePicker } from "../range-picker.ts";
  * The page of one piece of equipment: a breadcrumb of its system,
  * then its nameplate: its type's icon, its type above its name,
  * where it is and what feeds it, and its make, model, and serial
- * number; then a space for
- * its schematic, with its live values for now; then charts of
- * its points' trends, over a range picked for them all.
+ * number; then a space for its schematic, with the live values
+ * it will show below it for now; then charts of those points'
+ * trends, over a range picked for them all.
  */
 export default class AssetPage extends Page {
 
@@ -40,6 +41,8 @@ export default class AssetPage extends Page {
 
   render(): HTMLElement {
     const asset = this.#asset!;
+    const proj = this.cx.proj();
+    const points = schematicPoints(asset.type, asset.sourceIds.flatMap((id) => proj.points(id)));
     return html`
       <div>
         ${this.#breadcrumb(asset)}
@@ -52,8 +55,8 @@ export default class AssetPage extends Page {
           </div>
           ${this.#fields(asset)}
         </header>
-        ${this.#schematic(asset)}
-        ${this.#trends(asset)}
+        ${this.#schematic(asset, points)}
+        ${this.#trends(asset, points)}
       </div>`;
   }
 
@@ -108,38 +111,41 @@ export default class AssetPage extends Page {
 
   /**
    * Return the space where the asset's schematic will go: until
-   * schematics are built, a flat list of its live values, which
-   * the schematic will show.
+   * schematics are built, an empty stage saying one is coming,
+   * with the live values of `points`, which it will show, below.
    */
-  #schematic(asset: Asset): HTMLElement {
+  #schematic(asset: Asset, points: readonly Point[]): HTMLElement {
     return html`
       <section class="asset-schematic">
-        <p class="asset-schematic-note astra-overline">Schematics coming soon</p>
-        ${liveVals(this.cx, asset)}
+        <div class="asset-schematic-stage">
+          <div class="asset-schematic-icon">${icon(equipIcon(asset.type))}</div>
+          <p class="astra-overline">Schematics coming soon</p>
+        </div>
+        ${liveVals(this.cx, asset, points)}
       </section>`;
   }
 
   /**
-   * Return charts of the trends of the asset's number points,
-   * one chart per unit, so each has a single axis: the units
-   * with the most points first. A bar above them, which sticks
-   * to the top as the page scrolls, picks the range for them
-   * all. Null if it has no number points.
+   * Return charts of the trends of the number points in
+   * `points`, with the points of each unit together, so each
+   * chart has a single axis: the units in the order they come.
+   * A unit with more points than fit one chart gets more. A bar
+   * above them, which sticks to the top as the page scrolls,
+   * picks the range for them all. Null if there are no number
+   * points.
    */
-  #trends(asset: Asset): HTMLElement | null {
+  #trends(asset: Asset, points: readonly Point[]): HTMLElement | null {
     const proj = this.cx.proj();
-    const byUnit = Map.groupBy(
-      asset.sourceIds.flatMap((id) => proj.points(id)).filter((p) => p.kind === "num"),
-      (p) => p.unit ?? "",
-    );
+    const byUnit = Map.groupBy(points.filter((p) => p.kind === "num"), (p) => p.unit ?? "");
     const groups = [...byUnit.values()]
-      .sort((a, b) => b.length - a.length)
+      .flatMap((ps) => Array.from({ length: Math.ceil(ps.length / MAX_SERIES) },
+        (_, i) => ps.slice(i * MAX_SERIES, (i + 1) * MAX_SERIES)))
       .slice(0, MAX_CHARTS);
     if (groups.length === 0) {
       return null;
     }
     this.#charts = groups.map((points: Point[]) => new Chart({
-      sources: [this.cx.trends(points.slice(0, MAX_SERIES).map((p) => p.id))],
+      sources: [this.cx.trends(points.map((p) => p.id))],
       range: this.#range,
       tz: proj.meta.tz,
       label: `${asset.name} ${points[0].unit ?? ""}`.trim(),
@@ -177,7 +183,7 @@ export default class AssetPage extends Page {
 const RANGE_KEY = "astra.equip.range";
 
 /** Most charts on the page. */
-const MAX_CHARTS = 3;
+const MAX_CHARTS = 6;
 
 /** Most points in one chart. */
 const MAX_SERIES = 4;
