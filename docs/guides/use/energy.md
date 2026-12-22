@@ -78,9 +78,9 @@ type and name, the space it is in, and what feeds it; a meter feeding it is
 a link to its page.
 
 Under that come its tiles, and a chart of its demand. A bar above the chart
-picks its range: Today, Yesterday, or Week. It sticks to the top as the page
-scrolls, and the range picked carries over to the next meter you open, for
-the browser tab's session.
+picks its range: Today, Yesterday, Week, or Month, the last 7 or 30 days. It
+sticks to the top as the page scrolls, and the range picked carries over to
+the next meter you open, for the browser tab's session.
 
 If the meter has submeters, a table of them comes last, the same as the
 home page's.

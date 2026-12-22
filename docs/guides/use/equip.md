@@ -80,9 +80,9 @@ value now:
 Last, charts show the trends of the piece's number points, one chart per
 unit so each has one axis, the unit with the most points first: at most 3
 charts, of 4 points each. A bar above them picks their range: Today,
-Yesterday, or Week. It sticks to the top as the page scrolls, and the range
-picked carries over to the next piece you open, for the browser tab's
-session.
+Yesterday, Week, or Month, the last 7 or 30 days. It sticks to the top as
+the page scrolls, and the range picked carries over to the next piece you
+open, for the browser tab's session.
 
 ## Missing equipment
 
