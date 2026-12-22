@@ -1,0 +1,9 @@
+{
+  "id": "trends",
+  "name": "Trends",
+  "icon": "src/client/app-icon.svg",
+  "version": "0.1.0",
+  "astra": "*",
+  "app": "src/client/trends-app.ts",
+  "app_css": ["src/client/app-trends.css"]
+}

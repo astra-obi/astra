@@ -1,0 +1,151 @@
+// Copyright (c) Novant, LLC
+// SPDX-License-Identifier: MIT
+
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import type { Asset, Point } from "@astra-obi/shared/model";
+import { Proj } from "@astra-obi/shared/proj";
+import { chartGroups } from "../src/client/chart-groups.ts";
+import { MAX_POINTS, Picked } from "../src/client/picked.ts";
+import { type PointNode, pointTree } from "../src/client/point-tree.ts";
+
+//////////////////////////////////////////////////////////////////////////
+// Fixtures
+//////////////////////////////////////////////////////////////////////////
+
+/** Return asset `id` of type `type`, fed by `fedBy`, with source `s.{id}`. */
+function asset(id: string, name: string, type: string, fedBy: string[] = []): Asset {
+  return { id, name, type, parentZoneIds: [], fedByAssetIds: fedBy, sourceIds: [`s.${id}`], props: {} };
+}
+
+/** Return point `id` of kind `kind`, in unit `unit`. */
+function point(id: string, kind: Point["kind"] = "num", unit?: string): Point {
+  return { id, name: id, type: "", addr: "", kind, unit, writable: false, props: {} };
+}
+
+/**
+ * A building with an AHU feeding two VAVs, and a meter on its
+ * own; each with a temperature and a fan status point.
+ */
+function proj(): Proj {
+  const assets = [
+    asset("ahu", "AHU-1", "mech.ahu"),
+    asset("vav10", "VAV-10", "mech.vav", ["ahu"]),
+    asset("vav2", "VAV-2", "mech.vav", ["ahu"]),
+    asset("meter", "Main Meter", "elec.meter"),
+  ];
+  return new Proj({
+    meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD" },
+    zones: [],
+    spaces: [],
+    assets,
+    sources: assets.map((a) => ({
+      id: `s.${a.id}`, name: a.name, type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1",
+    })),
+    sourceMaps: [{
+      id: "sm.1",
+      name: "Unit",
+      points: [
+        { id: 1, name: "Temp", type: "temp", addr: "av.1", kind: "num", unit: "°F", writable: false, props: {} },
+        { id: 2, name: "Fan", type: "fan", addr: "bv.1", kind: "bool", writable: false, props: {} },
+      ],
+    }],
+  });
+}
+
+/** Return each item's label, with its children's, as a tree. */
+function labels(items: readonly PointNode[]): unknown[] {
+  return items.map((i) => i.children.length === 0 ? i.label : [i.label, labels(i.children)]);
+}
+
+/** Return an element on the screen, or not, to watch with. */
+function elem(isConnected = true): { isConnected: boolean } {
+  return { isConnected };
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Tests
+//////////////////////////////////////////////////////////////////////////
+
+describe("pointTree", () => {
+  test("each asset shows its points, then the assets it feeds, by name", () => {
+    assert.deepEqual(labels(pointTree(proj(), { assetTypes: [] } as never)), [
+      ["AHU-1", ["Temp", "Fan", ["VAV-2", ["Temp", "Fan"]], ["VAV-10", ["Temp", "Fan"]]]],
+      ["elec.meter", [["Main Meter", ["Temp", "Fan"]]]],
+    ]);
+  });
+
+  test("assets and points carry their ids, and a type group its type", () => {
+    const [ahu, meters] = pointTree(proj(), { assetTypes: [] } as never);
+    assert.deepEqual([ahu.id, ahu.kind, ahu.type], ["ahu", "asset", "mech.ahu"]);
+    assert.deepEqual(ahu.children.slice(0, 2).map((c) => [c.id, c.kind]), [["s.ahu.1", "point"], ["s.ahu.2", "point"]]);
+    assert.deepEqual([meters.id, meters.kind, meters.type], ["type:elec.meter", "type", "elec.meter"]);
+  });
+});
+
+describe("chartGroups", () => {
+  test("points of one unit share a chart, in the order first picked", () => {
+    const groups = chartGroups([
+      point("a", "num", "°F"),
+      point("b", "num", "%"),
+      point("c", "bool"),
+      point("d", "num", "°F"),
+      point("e", "enum"),
+      point("f", "bool"),
+    ], 8);
+    assert.deepEqual(groups.map((g) => g.map((p) => p.id)), [["a", "d"], ["b"], ["c", "f"], ["e"]]);
+  });
+
+  test("a unit with too many points for one chart is split across charts", () => {
+    const points = ["a", "b", "c", "d", "e"].map((id) => point(id, "num", "°F"));
+    assert.deepEqual(chartGroups(points, 2).map((g) => g.map((p) => p.id)), [["a", "b"], ["c", "d"], ["e"]]);
+  });
+
+  test("number points with no unit share a chart of their own", () => {
+    const groups = chartGroups([point("a", "num"), point("b", "num", "°F"), point("c", "num")], 8);
+    assert.deepEqual(groups.map((g) => g.map((p) => p.id)), [["a", "c"], ["b"]]);
+  });
+});
+
+describe("Picked", () => {
+  test("points are kept in the order picked, each once", () => {
+    const picked = new Picked(["a", "b", "a"]);
+    picked.add("c");
+    picked.add("b");
+    assert.deepEqual(picked.ids, ["a", "b", "c"]);
+    picked.remove("b");
+    assert.deepEqual(picked.ids, ["a", "c"]);
+    assert.equal(picked.has("a"), true);
+    assert.equal(picked.has("b"), false);
+  });
+
+  test("no more points can be picked once it is full", () => {
+    const ids = Array.from({ length: MAX_POINTS }, (_, i) => `p${i}`);
+    const picked = new Picked([...ids, "extra"]);
+    assert.equal(picked.ids.length, MAX_POINTS);
+    assert.equal(picked.isFull, true);
+    assert.equal(picked.add("more"), false);
+    assert.equal(picked.has("more"), false);
+    picked.remove("p0");
+    assert.equal(picked.add("more"), true);
+  });
+
+  test("each change is saved, and told to watchers still on the screen", () => {
+    const saved: (readonly string[])[] = [];
+    const picked = new Picked([], (ids) => saved.push(ids));
+    const shown = elem();
+    const gone = elem();
+    let told = 0;
+    let toldGone = 0;
+    picked.watch(shown, () => told++);
+    picked.watch(gone, () => toldGone++);
+    picked.add("a");
+    gone.isConnected = false;
+    picked.add("b");
+    picked.remove("c");
+    picked.clear();
+    assert.deepEqual(saved, [["a"], ["a", "b"], []]);
+    assert.equal(told, 3);
+    assert.equal(toldGone, 1);
+  });
+});

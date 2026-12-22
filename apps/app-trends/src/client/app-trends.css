@@ -1,0 +1,144 @@
+/* Copyright (c) Novant, LLC */
+/* SPDX-License-Identifier: MIT */
+
+/*
+ * Trends app styles. Every rule is inside @scope (.app-trends),
+ * which wraps the app's pages and its sidebar, so short names
+ * like .trends-bar are safe.
+ */
+
+@scope (.app-trends) {
+
+  /* the page (trends-page.ts): the bar, then the charts */
+
+  .trends {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-6);
+  }
+
+  /* a toolbar; it sticks to the top as the page scrolls, over
+     the charts */
+  .trends-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-5);
+    padding: var(--astra-space-3) 0;
+    border-bottom: 1px solid var(--astra-color-border);
+    background: var(--astra-color-bg);
+  }
+
+  .trends-count {
+    margin-left: auto;
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .trends-count.is-full {
+    color: var(--astra-color-warn);
+  }
+
+  .trends-clear {
+    box-sizing: border-box;
+    height: var(--astra-control-height);
+    padding: 0 var(--astra-space-4);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-hover);
+    color: var(--astra-color-fg);
+    font: inherit;
+    font-size: var(--astra-text-control);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .trends-clear:hover {
+    background: var(--astra-color-bg);
+  }
+
+  .trends-clear:focus-visible {
+    outline: 2px solid var(--astra-color-accent);
+    outline-offset: 1px;
+  }
+
+  /* with no points picked */
+
+  .trends-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 360px;
+    margin: var(--astra-space-8) auto 0;
+    color: var(--astra-color-fg-muted);
+    text-align: center;
+  }
+
+  .trends-empty .astra-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: var(--astra-space-4);
+  }
+
+  .trends-empty h1 {
+    margin: 0 0 var(--astra-space-3);
+    color: var(--astra-color-fg);
+    font-size: var(--astra-text-lg);
+    font-weight: 600;
+  }
+
+  .trends-empty p {
+    margin: 0;
+  }
+
+  /* range picker (range-picker.ts) */
+
+  .range-picker {
+    display: inline-flex;
+    box-sizing: border-box;
+    height: var(--astra-control-height);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    overflow: hidden;
+  }
+
+  .range-picker button {
+    padding: 0 var(--astra-space-4);
+    border: 0;
+    background: var(--astra-color-hover);
+    color: var(--astra-color-fg);
+    font: inherit;
+    font-size: var(--astra-text-control);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .range-picker button + button {
+    border-left: 1px solid var(--astra-color-border);
+  }
+
+  .range-picker button:hover {
+    background: var(--astra-color-bg);
+  }
+
+  .range-picker button[aria-pressed="true"] {
+    background: var(--astra-color-highlight);
+    color: var(--astra-color-highlight-fg);
+    cursor: default;
+  }
+
+  .range-picker button:focus-visible {
+    outline: 2px solid var(--astra-color-accent);
+    outline-offset: -2px;
+  }
+
+  /* sidebar */
+
+  .sidebar-empty {
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-base);
+  }
+}
