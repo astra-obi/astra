@@ -13,20 +13,23 @@ as it loads or serves each file.
 
 ## The folder
 
-An app lives in the `apps/` folder, next to `astra.json`, in a folder named
+An app lives in the `apps/` folder of your copy of Astra, the one
+{@link guides/start/install} cloned, next to `astra.json`, in a folder named
 `app-` and its id. This guide builds an app called Refine, with the id
 `refine`, which does a little macrodata refinement for buildings: it sorts
 a project's equipment into bins by type, and shows what is in each:
 
 ```
-my-site/
+astra/
   astra.json
   apps/
     app-refine/
       app.json
+      package.json
       src/
         client/
           refine-app.ts
+          bins.ts
           refine.css
           app-icon.svg
           pages/
@@ -34,6 +37,8 @@ my-site/
             type-page.ts
         server/
           refine-server.ts
+      test/
+        refine.test.ts
 ```
 
 The client side is in a folder of its own, here `src/client/`, which Astra
@@ -58,6 +63,60 @@ needs only a reload of the page.
 
 Apps appear in the bar down the left side in the order `astra.json` lists
 them.
+
+## Develop
+
+Astra runs TypeScript as it is, with no build step: Node runs the server
+side, and the browser is sent the client side with its types taken out.
+So an app is written in TypeScript, but only for checking, and its imports
+name `.ts` files.
+
+A `package.json` is optional, but Astra's own apps have one, so tools and
+editors know the app's name and what it uses:
+
+```json title="apps/app-refine/package.json"
+{
+  "name": "@astra-obi/app-refine",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./app.json": "./app.json",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@astra-obi/client": "*",
+    "@astra-obi/server": "*",
+    "@astra-obi/shared": "*"
+  }
+}
+```
+
+Run `npm install` after adding one, at the top of the copy. Leave out
+`@astra-obi/server` if the app has no server side.
+
+`npm run typecheck` checks every app with the rest of Astra: its client
+folder as browser code, and the rest of its `src/` and its `test/` folder
+as Node code.
+
+Tests go in the app's `test/` folder, named `*.test.ts`, and use Node's own
+`node:test`. Pages need a browser, so keep what is worth testing in plain
+functions, apart from them, as Refine keeps its sorting in `bins.ts`:
+
+```ts title="apps/app-refine/test/refine.test.ts"
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Asset } from "@astra-obi/shared/model";
+import { binsOf } from "../src/client/bins.ts";
+
+test("equipment is sorted into bins by type", () => {
+  const assets = [
+    { type: "mech.vav" }, { type: "mech.ahu" }, { type: "mech.vav" },
+  ] as Asset[];
+  assert.deepEqual([...binsOf(assets)], [["mech.vav", 2], ["mech.ahu", 1]]);
+});
+```
+
+`npm test` checks types, then runs every test, the apps' among them.
 
 ## app.json
 

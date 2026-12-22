@@ -33,7 +33,19 @@ An id is unique in its project, and the same one Novant uses everywhere, so
 an app can keep it, put it in a URL, or send it to its server. A source's
 type is its protocol; the rest are Novant's types.
 
-The project has a list and a lookup by id of each kind:
+The project, a `Proj` from `@astra-obi/shared/proj`, has a list, a lookup
+by id, and a count of each kind:
+
+| Kind      | List        | Lookup       | Count          |
+| --------- | ----------- | ------------ | -------------- |
+| Space     | `spaces()`  | `space(id)`  | `spaceSize()`  |
+| Zone      | `zones()`   | `zone(id)`   | `zoneSize()`   |
+| Equipment | `assets()`  | `asset(id)`  | `assetSize()`  |
+| Source    | `sources()` | `source(id)` | `sourceSize()` |
+
+A lookup returns `undefined` if there is no such thing, and `entity(id)`
+looks up any kind. A list is an iterator, so loop over it, or spread it to
+filter or sort it:
 
 ```ts
 const proj = this.cx.proj();
@@ -42,6 +54,13 @@ const ahus = [...proj.assets()].filter((a) => a.type === "mech.ahu");
 const room = proj.space("sp.4");      // undefined if there is none
 const n = proj.assetSize();           // how many pieces of equipment
 const any = proj.entity("z.2");       // a space, zone, asset, or source
+```
+
+The types of what they return, `Space`, `Zone`, `Asset`, `Source`, and
+`Point`, are in `@astra-obi/shared/model`:
+
+```ts
+import type { Asset, Point } from "@astra-obi/shared/model";
 ```
 
 ## How they connect
@@ -60,10 +79,17 @@ Each kind names the others it connects to, by id:
 | `sourceIds`        | Equipment              | Its sources, with its points       |
 | `parentAssetId`    | Source                 | The equipment it belongs to        |
 
-Spaces form a tree, from the building down to its rooms. Fed by is the flow
-from one piece of equipment to the next, which can differ from where each
-one is: a chiller feeds an AHU, which feeds VAVs, which feed rooms. A room
-in one place can belong to an HVAC zone and a lighting zone at once.
+Spaces form a tree, from the building down to its rooms. Fed by is the
+flow from one piece of equipment to the next, which can differ from where
+each one is: a chiller feeds an AHU, which feeds VAVs, which feed rooms. A
+room in one place can belong to an HVAC zone and a lighting zone at once.
+
+A space names the space it is in, but not the spaces in it, so find those
+by their parent:
+
+```ts
+const rooms = [...proj.spaces()].filter((sp) => sp.parentSpaceId === "sp.2");
+```
 
 Refine's bin page can show where each piece of equipment is, and what feeds
 it:
@@ -105,6 +131,31 @@ this.#typeName = type?.name ?? this.args.type;   // "Variable Air Volume Unit"
 Types are the same in every project. Prefer them to names: a VAV is
 `mech.vav` whatever a project calls it.
 
+`cx.typeDefs()` lists every type of space, zone, and equipment, so an app
+can look one up, or show a list to pick from. Spaces and zones have only a
+few:
+
+| Kind  | Types                                                               |
+| ----- | ------------------------------------------------------------------- |
+| Space | `building`, `floor`, `wing`, `room`, `outdoor`, `generic`           |
+| Zone  | `hvac`, `lighting`, `iaq`, `occupancy`, `access`, `fire`, `generic` |
+
+A room is a space of type `room`. Equipment has many more, each starting
+with its service, such as `mech.` for mechanical and `elec.` for
+electrical:
+
+| Type           | Equipment                |
+| -------------- | ------------------------ |
+| `mech.ahu`     | Air handling unit        |
+| `mech.vav`     | Variable air volume unit |
+| `mech.fcu`     | Fan coil unit            |
+| `mech.rtu`     | Roof top unit            |
+| `mech.chiller` | Chiller                  |
+| `mech.boiler`  | Boiler                   |
+| `mech.pump`    | Pump                     |
+| `elec.meter`   | Electrical meter         |
+| `generic`      | Anything else            |
+
 ## Points
 
 Equipment has its data in points, on its sources. `proj.points()` returns a
@@ -132,8 +183,23 @@ A point's id is its source's, and one more part: `s.3.12` is a point on
 
 Find points by their type, not their name: names differ from one project to
 the next, and from one controller to the next, but a zone temperature is
-`zone_air_temp_sensor` everywhere. A point's own values, now and over time,
-are in {@link guides/apps/live}.
+`zone_air_temp_sensor` everywhere. Point types are not in `cx.typeDefs()`;
+these are some an app often needs:
+
+| Type                        | Point                                          |
+| --------------------------- | ---------------------------------------------- |
+| `zone_air_temp_sensor`      | A zone's temperature                           |
+| `zone_air_temp_setpoint`    | A zone's setpoint; its `props.mode` says which |
+| `zone_air_humidity_sensor`  | A zone's relative humidity                     |
+| `zone_co2_sensor`           | A zone's CO₂                                   |
+| `zone_occ_sensor`           | Whether a zone is occupied                     |
+| `discharge_air_temp_sensor` | The temperature of the air a unit supplies     |
+| `outside_air_temp_sensor`   | The temperature outside                        |
+| `discharge_fan_run_sensor`  | Whether a unit's supply fan runs               |
+| `elec_power_sensor`         | Electric power, now                            |
+| `elec_energy_sensor`        | Electric energy, a running total               |
+
+A point's own values, now and over time, are in {@link guides/apps/live}.
 
 ## Props
 

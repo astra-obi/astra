@@ -9,7 +9,7 @@ page, and your icon in the tab. Add a `brand` to `astra.json`, and put the
 images next to it:
 
 ```
-my-site/
+astra/
   astra.json
   brand/
     logo-light.svg
@@ -19,7 +19,7 @@ my-site/
 
 ```json title="astra.json"
 {
-  "apps": ["comfort", "equip", "findings"],
+  "apps": ["comfort", "equip", "energy", "findings", "trends"],
   "brand": {
     "name": "Kestrel",
     "logo": {

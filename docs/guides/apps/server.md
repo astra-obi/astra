@@ -112,7 +112,16 @@ const week = await cx.trends({
 });
 ```
 
-A query the data source refuses, such as a span longer than it keeps,
+It returns a {@link TrendFrame}: the time of each sample, in `ts`, and
+each point's values, one for each time:
+
+```ts
+week.vals("s.3.12");                       // [72.1, 72.4, null, ...]
+week.each("s.3.12", (ts, val) => {});      // with the time of each
+```
+
+A value is `null` if there is none at a time, and `"na"` if it was not a
+number. A query the data source refuses, such as a span longer than it keeps,
 throws. Each call reads the data source, so an app that reads the same
 data often should keep what it read, for as long as it stays fresh enough.
 
@@ -202,6 +211,24 @@ override async onStart(): Promise<void> {
 ```
 
 `this.app` is the app's `app.json`, and `this.log` Astra's log.
+
+## Modules
+
+These are the modules a server side can import:
+
+| Module                                 | Has                                                      |
+| -------------------------------------- | -------------------------------------------------------- |
+| `@astra-obi/server/app-server`         | {@link AppServer}                                        |
+| `@astra-obi/server/app-server-route`   | {@link AppServerRoute}, its handler and args             |
+| `@astra-obi/server/app-server-context` | {@link AppServerContext}, a handler's `cx`               |
+| `@astra-obi/server/app-def`            | {@link AppDef}, the app's `app.json`                     |
+| `@astra-obi/server/access`             | {@link AccessLevel}, {@link RouteAccess}                 |
+| `@astra-obi/server/log`                | {@link Log}                                              |
+| `@astra-obi/shared/proj`               | {@link Proj}, the project                                |
+| `@astra-obi/shared/model`              | {@link Point}, {@link PointVal}, {@link TrendQuery}, ... |
+| `@astra-obi/shared/trend-frame`        | {@link TrendFrame}, as `cx.trends()` returns             |
+
+Every type has a page in the API reference, with each of its members.
 
 ## Next
 

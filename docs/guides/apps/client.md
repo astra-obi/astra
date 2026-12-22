@@ -24,8 +24,9 @@ export default class RefineApp extends App {
 ```
 
 Astra's own modules are imported by name, from `@astra-obi/client` and
-`@astra-obi/shared`; the app's own by relative path. The browser loads them
-as they are, so each import names its file, `.ts` and all.
+`@astra-obi/shared`, as listed in {@link guides/apps/client#modules}; the
+app's own by relative path. The browser loads them as they are, so each
+import names its file, `.ts` and all.
 
 ## Routes
 
@@ -45,19 +46,32 @@ route shows Astra's Not found page.
 ## Pages
 
 A page is a class that extends `Page`. Astra makes a new one for each
-visit, then calls its `load()`, if it has one, and its `render()`:
+visit, then calls its `load()`, if it has one, and its `render()`. Refine's
+home page shows its bins, which a plain function sorts, so a test can check
+it with no browser (see {@link guides/apps/anatomy#develop}):
+
+```ts title="src/client/bins.ts"
+import type { Asset } from "@astra-obi/shared/model";
+
+/** Return how many of `assets` there are of each type, by type. */
+export function binsOf(assets: Iterable<Asset>): Map<string, number> {
+  const bins = new Map<string, number>();
+  for (const asset of assets) {
+    bins.set(asset.type, (bins.get(asset.type) ?? 0) + 1);
+  }
+  return bins;
+}
+```
 
 ```ts title="src/client/pages/home-page.ts"
 import { html } from "@astra-obi/client/dom";
 import { Page } from "@astra-obi/client/page";
+import { binsOf } from "../bins.ts";
 
 /** The project's equipment, sorted into bins by type. */
 export default class HomePage extends Page {
   override render(): HTMLElement {
-    const bins = new Map<string, number>();
-    for (const asset of this.cx.proj().assets()) {
-      bins.set(asset.type, (bins.get(asset.type) ?? 0) + 1);
-    }
+    const bins = binsOf(this.cx.proj().assets());
     const rows = [...bins].map(([type, n]) => html`
       <li><a href="${this.cx.pageUrl(type)}">${type}</a>: ${n}</li>`);
     return html`
@@ -71,11 +85,19 @@ export default class HomePage extends Page {
 
 `render()` returns one element, which holds the rest. `html` builds it from
 markup, and treats every `${}` value as text or nodes, never as markup, so
-names from the project need no escaping.
+names from the project need no escaping. In the markup:
+
+- A string or number shows as text, and an element as itself.
+- A list shows each of its items, so `.map()` can build rows.
+- `null`, `undefined`, or `false` shows nothing, so `${done && "Done"}`
+  shows "Done" only when `done` is true.
+- In an attribute, `null`, `undefined`, or `false` leaves the attribute
+  out, so `disabled="${!ready}"` disables only when `ready` is false.
 
 `load()` reads anything the page needs before it renders. Astra shows a
 spinner while a slow one runs, and its Error page if it throws. A page whose
-`{name}` matches nothing calls `notFound()`, to show the Not found page:
+`{name}` matches nothing calls `notFound()`, which throws, so nothing after
+it runs, and Astra shows the Not found page:
 
 ```ts title="src/client/pages/type-page.ts"
 import type { Asset } from "@astra-obi/shared/model";
@@ -146,13 +168,14 @@ override sidebar(cx: AppContext): HTMLElement | null {
 ```
 
 Astra asks for it when the app becomes current, and keeps it while the
-app's pages change, so it should follow the URL itself to mark what is
-selected. Return `null`, the default, for no sidebar.
+app's pages change. Return `null`, the default, for no sidebar.
 
 Most sidebars are a tree. `Tree` draws one, with the keys and selection a
-tree should have; how its items are organized is up to the app:
+tree should have; how its items are organized is up to the app. Give an
+item an `href` to make it a link to a page:
 
-```ts
+```ts title="src/client/refine-app.ts"
+import type { AppContext } from "@astra-obi/client/app-context";
 import { Tree } from "@astra-obi/client/tree";
 
 override sidebar(cx: AppContext): HTMLElement | null {
@@ -166,7 +189,34 @@ override sidebar(cx: AppContext): HTMLElement | null {
 }
 ```
 
-Equipment's sidebar is a `Tree` of its equipment, by system.
+Following a link does not select its item, since the sidebar outlives the
+page: the app selects the item for the URL shown, and selects again each
+time the URL changes, by a link, Back, or Forward. `tree.select(id)`
+selects an item, expanding the items above it so it shows, or selects
+nothing if `id` is `undefined`. The browser's `navigation` says when the
+URL changes; stop listening once the sidebar has left the screen:
+
+```ts
+const byUrl = new Map([
+  [cx.pageUrl("sp.2"), "sp.2"],
+  [cx.pageUrl("sp.5"), "sp.5"],
+]);
+const sync = () => {
+  if (tree.elem.isConnected) {
+    tree.select(byUrl.get(location.pathname));
+  } else {
+    navigation.removeEventListener("currententrychange", sync);
+  }
+};
+tree.select(byUrl.get(location.pathname));
+navigation.addEventListener("currententrychange", sync);
+return tree.elem;
+```
+
+Equipment's sidebar is a `Tree` of its equipment, by system, built this
+way. A tree's options can also start some items expanded, and say when
+one is expanded or collapsed, so it can keep them for next time; and an
+item can have an `icon`, or be a `group` that only holds others.
 
 ## Icons
 
@@ -201,7 +251,52 @@ app's rules in `@scope` to keep them from reaching anything else:
 ```
 
 Use Astra's `--astra-` variables for colors, sizes, and spacing, so the app
-matches the rest of Astra, in light and dark mode alike.
+matches the rest of Astra, in light and dark mode alike. Each color holds
+its light and dark values, so a rule needs no `prefers-color-scheme`:
+
+| Variable                                | What                                      |
+| --------------------------------------- | ----------------------------------------- |
+| `--astra-color-fg`, `-fg-muted`         | Text, and quieter text                    |
+| `--astra-color-bg`, `-surface`          | The page, and a panel or card on it       |
+| `--astra-color-border`                  | Borders and dividers                      |
+| `--astra-color-hover`, `-selected`      | A row under the pointer, and one selected |
+| `--astra-color-accent`                  | Links and highlights                      |
+| `--astra-color-primary`, `-primary-fg`  | A main button, and its text               |
+| `--astra-color-warn`, `-fault`          | A warning, and a fault or error           |
+| `--astra-chart-1` to `-8`               | Series colors, in the order charts use    |
+| `--astra-space-1` to `-8`               | Spacing: 2, 4, 8, 12, 16, 24, 32, 48px    |
+| `--astra-text-2xs` to `-2xl`            | Text sizes: 11, 12, 13, 14, 16, 20, 24px  |
+| `--astra-radius-sm`, `-md`              | Corners: rows, and controls and cards     |
+| `--astra-row-height`, `-control-height` | A row of a list, and a button or field    |
+| `--astra-font`, `--astra-font-mono`     | Text, and code or fixed-width numbers     |
+
+Take every padding, margin, and gap from the spacing steps, rather than a
+size of the app's own.
+
+## Modules
+
+These are the modules a client side can import:
+
+| Module                          | Has                                                            |
+| ------------------------------- | -------------------------------------------------------------- |
+| `@astra-obi/client/app`         | {@link App}                                                    |
+| `@astra-obi/client/app-route`   | {@link AppRoute}                                               |
+| `@astra-obi/client/app-context` | {@link AppContext}, the context, `this.cx`                     |
+| `@astra-obi/client/app-info`    | {@link AppInfo}, as in `cx.app` and `cx.apps`                  |
+| `@astra-obi/client/user-info`   | {@link UserInfo}, as in `cx.user`                              |
+| `@astra-obi/client/page`        | {@link Page}                                                   |
+| `@astra-obi/client/dom`         | {@link html}                                                   |
+| `@astra-obi/client/tree`        | {@link Tree}, {@link TreeItem}, {@link TreeOpts}               |
+| `@astra-obi/client/icon`        | {@link icon}                                                   |
+| `@astra-obi/client/chart`       | {@link Chart}, {@link ChartOpts}, {@link SeriesOpts}           |
+| `@astra-obi/client/series`      | {@link Series}, {@link SeriesSource}, {@link TimeRange}        |
+| `@astra-obi/client/fetch-json`  | {@link HttpError}, as `cx.fetchJson()` throws                  |
+| `@astra-obi/shared/proj`        | {@link Proj}, the project                                      |
+| `@astra-obi/shared/model`       | {@link Space}, {@link Zone}, {@link Asset}, {@link Point}, ... |
+| `@astra-obi/shared/type-defs`   | {@link TypeDefs}, as `cx.typeDefs()` returns                   |
+
+The `@astra-obi/shared` modules work on the server side too. Every type has
+a page in the API reference, with each of its members.
 
 ## Next
 

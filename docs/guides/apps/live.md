@@ -69,7 +69,9 @@ function showVal(v: PointVal, point: Point | undefined): string {
 ```
 
 Watch each source the page needs: Astra reads every source a page watches
-together, in one request. Values read in the last minute, by any page, show
+with the same `pointTypes` together, in one request. Watching a source
+twice, such as for two parts of a page, reads it no more often: both share
+its values. Values read in the last minute, by any page, show
 at once, while Astra reads them again, so a page shown again needs no wait.
 
 If a read fails, Astra tries again at the next one, and calls `onFail`, if
