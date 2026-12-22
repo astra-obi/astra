@@ -10,7 +10,7 @@ which apps to load:
 {
   "host": "127.0.0.1",
   "port": 8080,
-  "apps": ["comfort", "equip", "findings"]
+  "apps": ["comfort", "equip", "energy", "findings", "trends"]
 }
 ```
 
@@ -27,7 +27,17 @@ The port to listen on for HTTP. Defaults to `8080`.
 
 ## apps
 
-The ids of the apps to load, in order. Defaults to none.
+The ids of the apps to load, in the order they appear in the apps bar.
+Defaults to none. Astra comes with these, each with its own guide under
+Apps:
+
+| Id         | App       |
+|------------|-----------|
+| `comfort`  | Comfort   |
+| `equip`    | Equipment |
+| `energy`   | Energy    |
+| `findings` | Findings  |
+| `trends`   | Trends    |
 
 ## brand
 
