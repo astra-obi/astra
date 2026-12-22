@@ -48,7 +48,7 @@ List the app's id in `astra.json`, then restart Astra:
 
 ```json title="astra.json"
 {
-  "apps": ["comfort", "equip", "findings", "refine"]
+  "apps": ["comfort", "equip", "energy", "findings", "trends", "refine"]
 }
 ```
 
@@ -100,10 +100,10 @@ shows the file as it is, in light and dark mode alike, so pick colors that
 hold up on both. Don't draw a shadow, outline, or highlight for the current
 app: Astra adds its own. An app without an icon gets a plain one.
 
-## Two sides
+## Client and server
 
 The client side's module default-exports a class that extends `App`. It
-lists the app's pages, and can add a sidebar. See {@link guides/apps/pages}.
+lists the app's pages, and can add a sidebar. See {@link guides/apps/client}.
 
 The server side's module default-exports a class that extends `AppServer`.
 It lists the app's HTTP routes, which its pages call for data. See
@@ -137,5 +137,7 @@ Each server route says what it needs. See
 
 ## Next
 
-- {@link guides/apps/pages}
+- {@link guides/apps/client}
 - {@link guides/apps/server}
+- {@link guides/apps/projects}
+- {@link guides/apps/live}

@@ -1,5 +1,5 @@
 ---
-title: Server routes
+title: Server side
 description: Give an app HTTP routes, and call them from its pages.
 ---
 
@@ -202,3 +202,8 @@ override async onStart(): Promise<void> {
 ```
 
 `this.app` is the app's `app.json`, and `this.log` Astra's log.
+
+## Next
+
+- {@link guides/apps/projects}
+- {@link guides/apps/live}

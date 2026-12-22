@@ -1,5 +1,5 @@
 ---
-title: Pages and routes
+title: Client side
 description: Show an app's pages, with routes, a sidebar, and styles.
 ---
 
@@ -119,14 +119,17 @@ Each page has a context, `this.cx`, for the project it is in:
 | `fetchJson(path, init?)`       | Call one of this app's server routes                |
 | `watchVals(source, fn, opts?)` | Call `fn` with a source's live values, on each read |
 | `trends(points, opts?)`        | Trends of points, for a chart                       |
+| `findings(start, end?)`        | The project's findings, month by month              |
 | `user`, `app`, `apps`          | Who is signed in, this app, and the apps they see   |
 
 The project and types are read before the page loads, so any method can
-call `proj()` and `typeDefs()` without waiting.
+call `proj()` and `typeDefs()` without waiting. {@link guides/apps/projects}
+shows what is in them.
 
 Watch each source a page needs: Astra reads them all together, in one
 request, every few seconds. Give `opts.pointTypes` to read only the points
-the page shows, not every point of each source.
+the page shows, not every point of each source. {@link guides/apps/live}
+shows live values and charts in a page.
 
 When the page leaves the screen, its context ends: live values stop, and a
 fetch still running is cancelled, so a page has nothing to clean up.
@@ -165,6 +168,20 @@ override sidebar(cx: AppContext): HTMLElement | null {
 
 Equipment's sidebar is a `Tree` of its equipment, by system.
 
+## Icons
+
+`icon()` returns one of Astra's icons, by name: any of
+[Tabler's](https://tabler.io/icons) outline icons, and a few of Astra's own
+in the same style. It is 16 pixels square, in the color of the text around
+it; set its `width`, `height`, and `color` in CSS to change them:
+
+```ts
+import { html } from "@astra-obi/client/dom";
+import { icon } from "@astra-obi/client/icon";
+
+const button = html`<button type="button">${icon("refresh")} Refresh</button>`;
+```
+
 ## Styles
 
 Stylesheets listed in `app_css` load with the app. Each of its pages and
@@ -189,3 +206,5 @@ matches the rest of Astra, in light and dark mode alike.
 ## Next
 
 - {@link guides/apps/server}
+- {@link guides/apps/projects}
+- {@link guides/apps/live}

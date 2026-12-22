@@ -28,16 +28,15 @@ The port to listen on for HTTP. Defaults to `8080`.
 ## apps
 
 The ids of the apps to load, in the order they appear in the apps bar.
-Defaults to none. Astra comes with these, each with its own guide under
-Apps:
+Defaults to none. Astra comes with these:
 
-| Id         | App       |
-|------------|-----------|
-| `comfort`  | Comfort   |
-| `equip`    | Equipment |
-| `energy`   | Energy    |
-| `findings` | Findings  |
-| `trends`   | Trends    |
+| Id         | App                         |
+| ---------- | --------------------------- |
+| `comfort`  | {@link guides/use/comfort}  |
+| `equip`    | {@link guides/use/equip}    |
+| `energy`   | {@link guides/use/energy}   |
+| `findings` | {@link guides/use/findings} |
+| `trends`   | {@link guides/use/trends}   |
 
 ## brand
 

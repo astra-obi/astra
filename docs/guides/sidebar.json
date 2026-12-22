@@ -9,6 +9,6 @@
   },
   {
     "label": "Build apps",
-    "items": ["apps/anatomy", "apps/pages", "apps/server"]
+    "items": ["apps/anatomy", "apps/client", "apps/server", "apps/projects", "apps/live"]
   }
 ]
