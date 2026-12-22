@@ -32,8 +32,8 @@ import { icon } from "./icon.ts";
  *   Right         expand; if expanded, first child
  *   Left          collapse; if collapsed, parent
  *   Home, End     first, last item shown
- *   Enter, Space  follow its link; or select it; a group
- *                 expands or collapses
+ *   Enter, Space  follow its link; check or uncheck it; or
+ *                 select it; a group expands or collapses
  *   a letter      next item whose label starts with what's typed
  *
  * A click on an item does the same, and on its chevron expands
@@ -41,6 +41,11 @@ import { icon } from "./icon.ts";
  * it does not select it, so the caller selects the item for the
  * URL shown. An item's children are rendered the first time it
  * expands, so a large tree starts quickly.
+ *
+ * An item that is `checkable` has a checkbox: activating it
+ * checks or unchecks it, rather than selecting it, and calls
+ * `onCheck`. Any number may be checked, to pick several items,
+ * such as points to chart.
  */
 export class Tree {
 
@@ -64,6 +69,11 @@ export class Tree {
     for (const id of opts.expanded ?? []) {
       if ((this.#nodes.get(id)?.item.children.length ?? 0) > 0) {
         this.#expanded.add(id);
+      }
+    }
+    for (const id of opts.checked ?? []) {
+      if (this.#nodes.get(id)?.item.checkable) {
+        this.#checked.add(id);
       }
     }
 
@@ -116,6 +126,27 @@ export class Tree {
     if (!this.elem.contains(document.activeElement)) {
       this.#setFocusId(id);
     }
+  }
+
+  /** Return true if item `id` is checked. */
+  isChecked(id: string): boolean {
+    return this.#checked.has(id);
+  }
+
+  /**
+   * Check item `id`, or uncheck it if `checked` is false: if it
+   * is checkable. Does not call `onCheck`.
+   */
+  check(id: string, checked = true): void {
+    if (!this.#nodes.get(id)?.item.checkable) {
+      return;
+    }
+    if (checked) {
+      this.#checked.add(id);
+    } else {
+      this.#checked.delete(id);
+    }
+    this.#lis.get(id)?.setAttribute("aria-checked", String(checked));
   }
 
   /** Return true if item `id` is expanded. */
@@ -175,11 +206,13 @@ export class Tree {
     const label = item.href === undefined
       ? html`<span class="astra-tree-label" title="${item.label}">${item.label}</span>`
       : html`<a class="astra-tree-label" href="${item.href}" tabindex="-1" title="${item.label}">${item.label}</a>`;
+    const checked = item.checkable === true && String(this.#checked.has(item.id));
     const li = html`
       <li role="treeitem" tabindex="-1" aria-level="${node.level}"
-          aria-expanded="${parent && String(open)}" data-id="${item.id}">
+          aria-expanded="${parent && String(open)}" aria-checked="${checked}" data-id="${item.id}">
         <div class="astra-tree-row" style="--astra-tree-level: ${node.level}">
           ${toggle}
+          ${item.checkable && html`<span class="astra-tree-check" aria-hidden="true">${icon("check")}</span>`}
           ${item.icon !== undefined && icon(item.icon)}
           ${label}
           ${item.group && html`<span class="astra-tree-count">${item.children.length}</span>`}
@@ -284,14 +317,23 @@ export class Tree {
 
   /**
    * Expand or collapse item `id` if it is a group; else follow
-   * its link, or select it, calling `onSelect`.
+   * its link; check or uncheck it, unless `onCheck` refuses; or
+   * select it, calling `onSelect`. With no `onSelect`, an item
+   * with children expands or collapses instead.
    */
   #activate(id: string): void {
     const item = this.#nodes.get(id)!.item;
     if (item.group) {
       this.expand(id, !this.#expanded.has(id));
+    } else if (item.checkable) {
+      const checked = !this.#checked.has(id);
+      if (this.#opts.onCheck?.(item, checked) !== false) {
+        this.check(id, checked);
+      }
     } else if (item.href !== undefined) {
       this.#lis.get(id)?.querySelector<HTMLElement>(":scope > .astra-tree-row > a")?.click();
+    } else if (this.#opts.onSelect === undefined) {
+      this.expand(id, !this.#expanded.has(id));
     } else if (this.#selectedId !== id) {
       this.select(id);
       this.#opts.onSelect?.(item);
@@ -394,6 +436,9 @@ export class Tree {
   /** Ids of the expanded items. */
   readonly #expanded = new Set<string>();
 
+  /** Ids of the checked items. */
+  readonly #checked = new Set<string>();
+
   /** Id of the item in the tab order, or `undefined` if none. */
   #focusId: string | undefined;
 
@@ -424,6 +469,12 @@ export interface TreeItem {
    * count, and a click expands or collapses it.
    */
   group?: boolean;
+
+  /**
+   * Whether the item has a checkbox, so activating it checks or
+   * unchecks it; see `TreeOpts.onCheck`.
+   */
+  checkable?: boolean;
 
   /** URL the item links to, or `undefined` if it is no link. */
   href?: string;
@@ -456,7 +507,21 @@ export interface TreeOpts {
    */
   onExpand?: (expanded: ReadonlySet<string>) => void;
 
-  /** Called with an item the user selects, other than a link. */
+  /** Ids of the checkable items checked at the start. */
+  checked?: Iterable<string>;
+
+  /**
+   * Called when the user checks or unchecks a checkable item,
+   * with whether it is now checked: before it changes, so return
+   * false to leave it as it was.
+   */
+  onCheck?: (item: TreeItem, checked: boolean) => boolean | void;
+
+  /**
+   * Called with an item the user selects, other than a link. If
+   * not given, items are not selected by the user: one with
+   * children expands or collapses instead.
+   */
   onSelect?: (item: TreeItem) => void;
 }
 

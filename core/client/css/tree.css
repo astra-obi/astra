@@ -116,3 +116,34 @@
   font-size: var(--astra-text-xs);
   font-variant-numeric: tabular-nums;
 }
+
+/* a checkable item's checkbox; its check shows when checked */
+.astra-tree-check {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-right: var(--astra-space-3);
+  border: 1.5px solid var(--astra-color-fg-muted);
+  border-radius: 3px;
+  color: var(--astra-color-primary-fg);
+}
+
+.astra-tree-check .astra-icon {
+  width: 10px;
+  height: 10px;
+  stroke-width: 3;
+  visibility: hidden;
+}
+
+[aria-checked="true"] > .astra-tree-row > .astra-tree-check {
+  border-color: var(--astra-color-primary);
+  background: var(--astra-color-primary);
+}
+
+[aria-checked="true"] > .astra-tree-row > .astra-tree-check .astra-icon {
+  visibility: visible;
+}
