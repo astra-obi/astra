@@ -15,9 +15,12 @@ as it loads or serves each file.
 
 An app lives in the `apps/` folder of your copy of Astra, the one
 {@link guides/start/install} cloned, next to `astra.json`, in a folder named
-`app-` and its id. This guide builds an app called Refine, with the id
-`refine`, which does a little macrodata refinement for buildings: it sorts
-a project's equipment into bins by type, and shows what is in each:
+`app-` and its id. The guides show the parts of an example app called
+Refine, with the id `refine`, which does a little macrodata refinement for
+buildings: it sorts a project's equipment into bins by type, and shows what
+is in each. Its code comes in pieces, each to explain one thing; for whole
+apps, read {@link guides/apps/anatomy#built-in-apps | the built-in apps}.
+Its folder:
 
 ```
 astra/
@@ -193,6 +196,22 @@ Each user has an access level for each app: read, edit, or control, or
 none. Users see an app, and can open its pages, with read access or more.
 Each server route says what it needs. See
 {@link guides/apps/server#access}.
+
+## Built-in apps
+
+Astra's own apps are built the same way, in its `apps/` folder, and are
+whole apps to learn from. Each shows some things best:
+
+| Folder         | Shows                                                               |
+| -------------- | ------------------------------------------------------------------- |
+| `app-equip`    | A sidebar tree that follows the URL; live values; an asset's charts |
+| `app-trends`   | A tree with checkboxes to pick points; charts grouped by unit       |
+| `app-energy`   | Meters and their submeters; usage over time; tested plain functions |
+| `app-findings` | Pages for a range of months, and for one item; safe Markdown        |
+| `app-comfort`  | A server side that caches trends for everyone; summary popups       |
+
+Comfort is the only one with a server side. Each keeps its logic in plain
+functions, apart from its pages, with tests in its `test/` folder.
 
 ## Next
 
