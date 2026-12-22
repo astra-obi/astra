@@ -5,7 +5,7 @@
   },
   {
     "label": "Apps",
-    "items": ["use/comfort"]
+    "items": ["use/comfort", "use/equip", "use/energy", "use/findings"]
   },
   {
     "label": "Build apps",
