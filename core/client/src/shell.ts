@@ -428,18 +428,14 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
- * Return an app's icon for the rail, from the URL of its SVG: the
- * SVG is a mask, filled with the rail's text color, so the icon
- * takes the rail's colors, for hover and the current app too.
- * With no URL, a plain app icon.
+ * Return an app's icon for the rail, from the URL of its SVG,
+ * shown in its own colors. With no URL, a plain app icon.
  */
 function appIcon(url: string | undefined): Element {
   if (url === undefined) {
     return icon("app-window");
   }
-  const elem = html`<span class="shell-rail-icon"></span>`;
-  elem.style.setProperty("--app-icon", `url("${url}")`);
-  return elem;
+  return html`<img class="shell-rail-icon" src="${url}" alt="">`;
 }
 
 //////////////////////////////////////////////////////////////////////////

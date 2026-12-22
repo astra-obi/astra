@@ -175,14 +175,13 @@ body {
   margin: 6px;
 }
 
-/* an app's own icon (shell.ts appIcon): its SVG as a mask over the
-   text color; parts half transparent show as a lighter tone */
+/* an app's own icon (shell.ts appIcon): its SVG, in its own
+   colors, on a tile with the corners it draws */
 .shell-rail-icon {
   flex: none;
   width: 32px;
   height: 32px;
-  background: currentColor;
-  mask: var(--app-icon) center / contain no-repeat;
+  border-radius: 25%;
 }
 
 .shell-rail.is-collapsed .shell-rail-label {
@@ -205,6 +204,22 @@ body {
   background: var(--astra-color-selected);
   color: var(--astra-color-accent);
   font-weight: 600;
+}
+
+/* the current app with its own icon: no fill, which its colors
+   would drown out, but an accent ring around the icon, a gap
+   apart; the gap is see through, so it matches on hover too */
+.shell-rail-item[aria-current="page"]:has(.shell-rail-icon) {
+  background: none;
+}
+
+.shell-rail-item[aria-current="page"]:has(.shell-rail-icon):hover {
+  background: var(--astra-color-hover);
+}
+
+.shell-rail-item[aria-current="page"] .shell-rail-icon {
+  outline: 2px solid var(--astra-color-accent);
+  outline-offset: 2px;
 }
 
 /* header */

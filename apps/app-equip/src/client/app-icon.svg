@@ -1,19 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
-  <mask id="hub" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
-    <rect width="32" height="32" fill="#fff" stroke="none"/>
-    <circle cx="16" cy="16" r="2.6" fill="#000" stroke="none"/>
-  </mask>
-  <g mask="url(#hub)">
-    <circle cx="16" cy="16" r="13.5" fill="#000" fill-opacity=".12" stroke-width="1.5"/>
-    <g transform="translate(16 16) scale(1.45) translate(-12 -12)" fill="#000" fill-opacity=".85" stroke="none">
-      <path d="M12 12C10 10.3 9.4 6.8 10.8 5C11.7 3.9 13.7 4 14.5 5.2C15.7 7.1 14.4 10.4 12 12Z"/>
-      <path d="M12 12C10 10.3 9.4 6.8 10.8 5C11.7 3.9 13.7 4 14.5 5.2C15.7 7.1 14.4 10.4 12 12Z" transform="rotate(120 12 12)"/>
-      <path d="M12 12C10 10.3 9.4 6.8 10.8 5C11.7 3.9 13.7 4 14.5 5.2C15.7 7.1 14.4 10.4 12 12Z" transform="rotate(240 12 12)"/>
-    </g>
-    <circle cx="16" cy="16" r="10.75" stroke-width=".5"/>
-    <circle cx="16" cy="16" r="7.25" stroke-width=".5" stroke-opacity=".7"/>
-    <path d="M16 2.5v3.5M16 26v3.5M2.5 16h3.5M26 16h3.5" stroke-width=".75"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2=".6" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".6"/>
+      <stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".7" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".33"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="url(#tile)"/>
+  <rect width="32" height="32" rx="8" fill="url(#sheen)"/>
+  <rect x=".3" y=".3" width="31.4" height="31.4" rx="7.7" stroke="url(#rim)" stroke-width=".6"/>
+  <circle cx="16" cy="16" r="10.2" stroke="#fff" stroke-width="1.8"/>
+  <g transform="translate(16 16) scale(.85)" fill="#fff">
+    <path d="M.9-2.4C3.6-3 5.4-5.2 4.6-7.1 3.8-8.6.6-8.4-.8-6.6-1.9-5.2-1.5-3.4-.5-2.5Z"/>
+    <path d="M.9-2.4C3.6-3 5.4-5.2 4.6-7.1 3.8-8.6.6-8.4-.8-6.6-1.9-5.2-1.5-3.4-.5-2.5Z" transform="rotate(120)"/>
+    <path d="M.9-2.4C3.6-3 5.4-5.2 4.6-7.1 3.8-8.6.6-8.4-.8-6.6-1.9-5.2-1.5-3.4-.5-2.5Z" transform="rotate(240)"/>
   </g>
-  <circle cx="16" cy="16" r="2.6" stroke-width="1.5"/>
-  <circle cx="16" cy="16" r=".8" fill="#000" stroke="none"/>
+  <circle cx="16" cy="16" r="2.4" fill="#fff"/>
 </svg>

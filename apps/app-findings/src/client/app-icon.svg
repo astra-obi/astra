@@ -1,15 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
-  <mask id="lens" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
-    <rect width="32" height="32" fill="#fff" stroke="none"/>
-    <circle cx="21.5" cy="20.5" r="5.75" fill="#000" stroke="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2=".6" y2="1">
+      <stop offset="0" stop-color="#f472b6"/>
+      <stop offset="1" stop-color="#e11d48"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".6"/>
+      <stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".7" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".33"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="url(#tile)"/>
+  <rect width="32" height="32" rx="8" fill="url(#sheen)"/>
+  <rect x=".3" y=".3" width="31.4" height="31.4" rx="7.7" stroke="url(#rim)" stroke-width=".6"/>
+  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32">
+    <rect width="32" height="32" fill="#fff"/>
+    <rect x="9.2" y="10.2" width="7.6" height="1.6" rx=".8" fill="#000"/>
+    <rect x="9.2" y="13.7" width="5.6" height="1.6" rx=".8" fill="#000"/>
+    <circle cx="19" cy="20" r="6.4" fill="#000"/>
   </mask>
-  <g mask="url(#lens)">
-    <path d="M4.5 3.5h15v22l-1.9-1.2-1.9 1.2-1.9-1.2-1.9 1.2-1.9-1.2-1.9 1.2-1.9-1.2L4.5 25.5Z" fill="#000" fill-opacity=".1" stroke-width="1.5"/>
-    <path d="M7.5 8h9M7.5 11h6M7.5 14h7.5" stroke-width=".75"/>
-    <path d="M7.5 18h3.5" stroke-width="1.5"/>
-  </g>
-  <circle cx="21.5" cy="20.5" r="5.75" fill="#000" fill-opacity=".22" stroke-width="1.5"/>
-  <path d="M17.9 18.3a4.2 4.2 0 0 1 2.2-2.1" stroke-width=".75"/>
-  <path d="M19 22.5l1.75-1.75 1.4 1 2.6-3" stroke-width=".75"/>
-  <path d="M25.7 24.7L29 28" stroke-width="2.5"/>
+  <path mask="url(#cut)" d="M7 7.5A1.5 1.5 0 0 1 8.5 6h9A1.5 1.5 0 0 1 19 7.5V25l-2-1.2-2 1.2-2-1.2-2 1.2-2-1.2-2 1.2Z" fill="#fff"/>
+  <circle cx="19" cy="20" r="4.3" stroke="#fff" stroke-width="2.2"/>
+  <path d="M22.2 23.2L25 26" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/>
 </svg>
