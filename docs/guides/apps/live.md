@@ -195,3 +195,7 @@ const scores: SeriesSource = {
 A series has an `id`, a `label`, a `unit` if it has one, and its times, in
 `ts`, in epoch milliseconds, with a value for each in `vals`, `null` for
 none.
+
+## Next
+
+- {@link guides/apps/agents}

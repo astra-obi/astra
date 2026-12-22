@@ -219,3 +219,4 @@ functions, apart from its pages, with tests in its `test/` folder.
 - {@link guides/apps/server}
 - {@link guides/apps/projects}
 - {@link guides/apps/live}
+- {@link guides/apps/agents}
