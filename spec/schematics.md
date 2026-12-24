@@ -1,0 +1,473 @@
+# Schematics
+
+How Astra draws equipment: a schematic, a diagram of an asset with its
+live values in place, its parts moving and coloured by state. Status:
+proposed, for review; nothing here is built yet.
+
+A schematic is not drawn by hand for each asset. Astra assembles it from
+tiles, small SVG drawings of parts, such as a damper, a fan, a coil, or a
+length of duct, laid out on one grid by general rules from what the block
+model says: the asset's type, its points, and what feeds it. A schematic
+is a representation of the model, not an as-built drawing: its order of
+parts follows rules that are usually right, not the asset's real one, and
+it draws only what the model has, so a filter with no point is not drawn.
+
+Assembled, one set of tiles draws every variant of a kind, such as an AHU
+with or without an economizer, preheat, or return fan; and swapping a
+tile, such as the fan, restyles every schematic that has one (see
+[Customizing](#customizing)). Tiles are all that can be swapped: how
+they are laid out is Astra's alone, one layout for everyone, so what
+users tell us of it improves it for all.
+
+## The grid
+
+Every schematic is laid out on one grid, of one kind of tile:
+
+| What      | Rule                                                                         |
+|-----------|------------------------------------------------------------------------------|
+| Cell      | 40 x 40 units                                                                |
+| Tile      | a whole number of cells: a damper 1 x 2, a fan 2 x 2, a chiller 3 x 3        |
+| Ports     | where a tile joins the next: on a cell's edge, at a lane's centre line       |
+| Anchors   | named places on a tile where its value tags go                               |
+| Tag bands | rows beside each lane that hold the tags, so no tag covers another or a part |
+
+Connectors are tiles too: duct, pipe, and bus, each with straight, elbow,
+tee, and header pieces. What a connector carries sets its tone, not its
+artwork: air (supply, return, outside, exhaust), water (chilled, hot,
+condenser), or power.
+
+A finished schematic scales to fit its stage, and a short one, such as a
+VAV's, sits in its centre.
+
+## Layouts
+
+An asset type has one of four layouts, each a way of laying tiles out on
+the grid:
+
+| Layout   | For                                                              | Lays out                                                |
+|----------|------------------------------------------------------------------|---------------------------------------------------------|
+| Air      | VAV, CAV, AHU, RTU, DOAS, MAU, FCU, heat pump, ERV, HRV          | sections along a duct, left to right                    |
+| Water    | chiller, boiler, pump, cooling tower, dry cooler, heat exchanger | a plant's loop: supply and return pipes                 |
+| One-line | switchboard, panel, meter, breaker, ATS, generator, PV, UPS      | a bus from its source, down                             |
+| Board    | lighting, sensors, IAQ, fire, security, and every other type     | a row of tiles: the device, then each output or reading |
+
+### Air
+
+An air layout is a train of sections along a duct, in one general order:
+
+```
+outside air → OA damper → mixing box → filter → preheat → heat wheel
+  → cooling coil → heating coil → supply fan → humidifier → discharge → space
+```
+
+- A section is drawn if the asset has points for it: an outside air
+  damper's point draws the OA damper; a preheat valve's, the preheat coil.
+- A return or exhaust fan, or a return air temperature, adds a second
+  lane above, of return and exhaust air; the mixing box is the one tile
+  across both lanes.
+- A sensor is a probe, a dot on the duct between sections, with its tag:
+  mixed air temperature after the mixing box; discharge temperature and
+  duct static pressure after the fan.
+- The train ends in the asset's space, its parent, by name: the space's
+  temperature, and its setpoints.
+- What feeds the asset labels its inlet: "From AHU-1". A coil fed by a
+  pump says so: "CHW from CHWP-1", where the air side meets the water.
+
+A VAV is a short train: inlet, damper, a fan if it has one, reheat coil,
+space.
+
+### Water
+
+A water layout draws a plant, not only one asset: the loop the asset is
+in, found from what feeds what. A boiler's, pump's, or chiller's page
+shows its loop, the asset itself marked; the plant's other assets are
+tiles that open a popup, with a link to each.
+
+```
+        ┌─[ B-1 ]─┐    ┌─[ HWP-1 ]─┐
+ ───────┤         ├────┤           ├──── supply ───▶  AHU-1, AHU-2, VAV-1-01 …
+        └─[ B-2 ]─┘    └─[ HWP-2 ]─┘        │
+                                         [ DP ]
+ ◀────────────────────────────────────── return ───
+```
+
+- A loop is two lanes, supply and return; a boiler or chiller spans them.
+- Assets side by side in a plant, such as two boilers feeding two pumps,
+  are a bank: like tiles stacked between headers.
+- A chiller joins two loops: chilled water on one side; condenser water,
+  and its cooling tower, on the other.
+- What the loop serves is one tile, the loads: the assets its pumps feed,
+  each a link in its popup, so the drawing does not fill with VAVs.
+- Probes on the pipes show supply and return temperatures, flow, and
+  differential pressure with its setpoint.
+- A large plant shows the asset's own loop in full, and the rest folded:
+  "+3 more".
+
+Novant's fed-by runs the way water is supplied, a pump fed by a boiler,
+an AHU fed by a pump, so a loop is laid out in the order the graph has.
+
+### One-line
+
+A one-line layout draws power: the grid turned on its side, a bus down
+from its source, with what it feeds branching off, from what feeds what.
+
+```
+  Utility ── [ Main Meter ] ── [ MSB ] ─┬─ [ Panel A ]
+                                        ├─ [ Panel B ]
+                                        └─ [ ATS ] ── [ Generator ]
+```
+
+A meter's tile shows its power, demand, and energy, as totals; a powered
+tile takes the power tone; a breaker shows its state by its handle.
+
+### Board
+
+A board is for what has no flow to follow: a row of tiles on the grid,
+the device's own first, then one for each of its outputs or readings.
+
+```
+[ Controller ]  [ Zone 1  ● On  80% ]  [ Zone 2  ○ Off ]  [ Occupied ]  [ 420 lx ]
+```
+
+| Kind                       | Tiles                                                                                      |
+|----------------------------|--------------------------------------------------------------------------------------------|
+| Lighting controller, panel | one per output: on or off, its level, its scene                                            |
+| Luminaire                  | the fixture: its level, colour temperature, emergency test                                 |
+| IAQ, sensor, thermostat    | one per reading: CO2, PM2.5, TVOC, temperature, humidity; with a setpoint where it has one |
+| Fire, security, leak, gas  | the device, and its state: normal, alarm, or fault                                         |
+| Any other type             | one per point type the asset has, by the rules of [Points](#points)                        |
+
+A board is the layout of every asset type without another, so each asset
+has a schematic.
+
+## Points
+
+A section or tile shows points, each in a slot: a place one point fills,
+such as the space temperature, or the damper. A slot lists Novant point
+types in order of preference: the first type the asset has a point of
+fills it, so a damper shows its position, or else its command. A slot may
+also take only points of a mode ("heating", "cooling") or a stage.
+
+Of the points of a type, a slot takes the one that says how the asset is
+running now. Controllers often hold several copies of one value: the one
+in control, a local one, one from the BAS, and limits and alarms around
+it. A slot never takes an alarm, a limit, an offset, a runtime, a
+simulation, or a setpoint for when a space is empty or on standby. Of the
+rest, it prefers the point whose `modifier` is "effective", then a plain
+one, then one for the occupied schedule, then a local one; and a meter's
+total or average over a single phase. These are the rules of
+`schematicPoints` in app-equip today, which move into the tile layout.
+
+A section draws if any of its slots is filled; a slot no point fills
+leaves its tag out.
+
+## Tiles
+
+A tile is one SVG, drawn on the grid. Its layers' names, which design
+tools export as ids, say what each part does; a tile names no point, as
+the layout binds its slots when it places it.
+
+```svg
+<svg viewBox="0 0 40 80">              a damper: 1 x 2 cells
+  <rect ... />                         the housing: always drawn
+  <line id="turn" ... />               the blade: turns 0 to 90° with position
+  <g id="tag" transform="..." />       where its value tag goes
+</svg>
+```
+
+| Role    | On      | Does                                                           |
+|---------|---------|----------------------------------------------------------------|
+| `val`   | text    | the value and its unit                                         |
+| `spin`  | a rotor | turns about its centre while on: a fan, a pump                 |
+| `flow`  | a path  | dashes move along it, in its direction, while on or above zero |
+| `turn`  | a blade | turns 0 to 90° by percent: a damper, a breaker's handle        |
+| `fill`  | a shape | fills by percent: a valve, a dim level, a load                 |
+| `alarm` | a badge | shown while an alarm point of its slot's types is on           |
+| `tag`   | a place | an anchor for a value tag                                      |
+
+An alarm point never fills a slot, but `alarm` shows it where it belongs:
+"Diagnostic: Flow Sensor Failure" as a badge on the flow sensor.
+
+### Style
+
+Flat line art: quiet greys, with colour kept for state, as in the rest of
+Astra's chrome. No 3D, gradients, shadows, or photos. Text is drawn in the
+page's font, so tiles never embed one.
+
+| Rule    | What                                                                 |
+|---------|----------------------------------------------------------------------|
+| Size    | whole cells; ports at the lane's centre line, on the cell's edge     |
+| Strokes | 2 wide, with round caps and joins                                    |
+| Text    | 12 or 14 units                                                       |
+| Colours | only the template's swatches: line, body, conduit, label, background |
+
+The cleaner maps each swatch to a CSS token, so light and dark, and a
+theme later, come free; any other colour fails the build.
+
+### Building
+
+`npm run schematics` builds the tiles, as `npm run icons` does icons:
+
+- cleans what design tools add
+- removes what a tile must not do: scripts, `on*` handlers,
+  `foreignObject`, links outside the file, `@import`
+- checks each tile's size and ports against the grid, its layers'
+  names against the roles, and its colours against the swatches
+- writes `var/schematics-preview.html`: each tile, and sample schematics
+  of each layout, in light and dark, with made-up values, in every state
+
+It fails, writing nothing, on a problem. `npm test` fails if what it
+builds is not up to date with the sources.
+
+`npm run schematics -- preview {dir}` checks the tiles of an ext, in
+folder `dir`, and shows them in the preview beside Astra's, so whoever
+draws them sees them in place before Astra loads them.
+
+## What says what
+
+| What                                       | Where                                                           |
+|--------------------------------------------|-----------------------------------------------------------------|
+| How a part looks                           | its tile: `damper.svg`, `fan.svg`, `pipe-tee.svg`, `boiler.svg` |
+| Which points make a section, and its slots | the sections table                                              |
+| The order of sections                      | one order for air, one for water                                |
+| Which layout an asset type has             | the layouts table: `mech.vav` air, `mech.boiler` water          |
+| How tiles are laid out                     | the four layouts, in code                                       |
+
+Tiles are SVG, and can come from an ext. The rest is the tile layout's
+own: its tables are data, so they are easy to read and change, but only
+in Astra, never from an ext.
+
+## The tile layout
+
+Laying out and drawing are apart, joined by plain data, a `Schematic`:
+
+```
+ model ──▶ TileLayout ──▶ Schematic ──▶ schematic(), with the tiles ──▶ SVG
+```
+
+The server lays out; the browser draws. A `TileLayout` takes an asset
+and its project, and returns its schematic: the tiles, where each goes on
+the grid, and which point fills each slot.
+
+```ts
+/** What lays out the schematic of an asset. */
+interface TileLayout {
+  /** Return the schematic of `asset` in `proj`; undefined if none. */
+  layout(proj: Proj, asset: Asset): Schematic | undefined;
+
+  /** Return the names of every tile it may place. */
+  tiles(): readonly string[];
+}
+
+/** A schematic laid out: plain data, versioned. */
+interface Schematic {
+  /** Version of this shape: 1. */
+  v: 1;
+
+  /** Size of the grid, in cells. */
+  cols: number;
+  rows: number;
+
+  /** The tiles placed on it. */
+  tiles: PlacedTile[];
+}
+
+/** A tile, where it goes, and what fills it. */
+interface PlacedTile {
+  /** Name of the tile: "damper". */
+  tile: string;
+
+  /** Its top left cell, and its turn: 0, 90, 180, or 270. */
+  col: number;
+  row: number;
+  turn: 0 | 90 | 180 | 270;
+
+  /** What it carries: "supply", "hot", "power"; if a conduit. */
+  tone?: string;
+
+  /** The asset it draws, if not the one asked for: a plant's. */
+  assetId?: string;
+
+  /** The point filling each of its slots, by the slot's anchor. */
+  slots: Record<string, string>;
+}
+```
+
+`GET /data/proj/{proj}/schematic/{asset}` returns an asset's `Schematic`.
+A schematic depends only on the model, so the server keeps it until the
+project's version changes.
+
+Astra has one `TileLayout`, `BlockTileLayout`, named for the block model
+it reads: the four layouts, and their tables. Like the dx, the
+`TileLayout` is internal, in `@astra-obi/server/internal/tile-layout`,
+and `main.ts` creates the one Astra uses, and hands it to core, as it
+does each `NovantDx`. So another could replace it, one day, in code: a
+better one, or one served by Novant; never from astra.json, or an ext.
+
+At startup, Astra checks that its tiles include every tile its
+`TileLayout` may place, so a missing tile is an error then, not on an
+asset's page.
+
+The `Schematic` is the contract between laying out and drawing: the
+browser draws whatever one it is given, from any `TileLayout`. Its `v`
+changes when its shape does.
+
+## Showing a schematic
+
+`schematic(cx, asset)`, in core's client, returns the asset's schematic:
+it reads its `Schematic` from the server, and the tiles, once, puts the
+tiles inline in the page where it says, so CSS can style and code update
+them, and keeps their values live through `cx.watchVals()`, as the value
+list does now. Being core, any app can show one: a VAV's in a comfort
+app's popup.
+
+| What    | How                                                                                         |
+|---------|---------------------------------------------------------------------------------------------|
+| A value | its tag: the value and unit, a state's name, "On" or "Off"                                  |
+| Change  | the value flashes briefly                                                                   |
+| Fault   | the value reads "Fault", in the fault colour, with its error code on hover                  |
+| Stale   | while its source cannot be read, its tiles dim, keeping what they show                      |
+| Click   | a tile or tag opens a popup, never a link: name, value, status, a chart of today, and links |
+
+The asset page charts the points of its schematic, a sensor beside its
+setpoint: each section's slots of one unit together.
+
+### The list
+
+The value list stays, as the schematic's other view, a "List" beside it:
+its points, by name, with their values. It is what a screen reader reads,
+and it shows in place of the drawing on a screen too narrow for its text,
+about 600px. The SVG itself has a label naming the asset, and each tag
+takes focus.
+
+## State, colour, and motion
+
+Code only marks each tile, and CSS draws the rest:
+
+| Mark         | What                                                               |
+|--------------|--------------------------------------------------------------------|
+| `data-state` | "on", "off", "fault", or "stale"                                   |
+| `data-tone`  | what it carries: "supply", "return", "chilled", "hot", "power" ... |
+| `data-alarm` | set while an alarm point of its slots' types is on                 |
+| `--pct`      | its value as a fraction, 0 to 1, for `turn` and `fill`             |
+
+A tile is on if its value is true, a state other than off, or a number
+above zero. Colours are tokens, `--astra-schematic-*`, light and dark:
+
+| State | Drawn                                      |
+|-------|--------------------------------------------|
+| Off   | the line grey                              |
+| On    | its tone's colour                          |
+| Heat  | a coil tinted warm while its valve is open |
+| Cool  | a coil tinted cool                         |
+| Fault | the critical colour, with an icon          |
+| Alarm | the badge, in the warning colour           |
+| Stale | dimmed                                     |
+
+State is never shown by colour alone: a tag says "On" or "Off", and a
+fault has its icon. With `prefers-reduced-motion`, nothing spins or flows;
+colour and values still show the state.
+
+## Customizing
+
+Schematics are the first ext point. An ext, unlike an app, plugs into a
+point core leaves open, and never has a tab of its own. An ext of
+schematics is a set of tiles: SVG, with no code. It replaces some or all
+of Astra's: an ext's `fan.svg`, and every fan is drawn by it.
+
+An ext is a folder, named by its path, relative to astra.json:
+
+```json
+{
+  "exts": ["./exts/acme-tiles"]
+}
+```
+
+```
+exts/acme-tiles/
+  ext.json
+  tiles/
+    fan.svg
+    damper.svg
+```
+
+```json
+{
+  "id": "acme-tiles",
+  "name": "Acme tiles",
+  "version": "1.0.0",
+  "astra": "^1.0",
+  "tiles": "./tiles"
+}
+```
+
+| Field     | What                                                  |
+|-----------|-------------------------------------------------------|
+| `id`      | the ext's id, unique among those loaded: "acme-tiles" |
+| `name`    | what it is, for the startup log: "Acme tiles"         |
+| `version` | its version                                           |
+| `astra`   | the versions of Astra it works with, as an npm range  |
+| `tiles`   | its folder of tiles, relative to ext.json             |
+
+Exts load once, at startup: a change needs a restart. Astra loads its own
+tiles, built as the icons are; then each ext's, in the order astra.json
+lists them, each cleaned and checked as `npm run schematics` does
+Astra's, so an integrator's tiles are as safe as Astra's own. Each
+replaces Astra's tile of its name.
+
+Astra's tile of a name is the contract for that name: an ext's must fit
+the same cells, with the same ports and anchors, so the layout never
+knows who drew a tile. Astra does not start if:
+
+- an ext's tile has a name no tile of Astra's has, as nothing would draw
+  it
+- an ext's tile does not fit Astra's of its name
+- two exts replace one tile
+- an ext's `astra` range does not hold Astra's version
+
+The startup log lists each tile an ext replaces.
+
+The browser gets the tiles as one file,
+`/static/schematics/tiles-{hash}.json`: every tile, Astra's or an ext's,
+as one set. It never knows which drew a tile. The hash is of the set, so
+the file is cached for good, and a change, at a restart, is a new file.
+
+Later, perhaps: an ext named by its npm package, `"@acme/astra-tiles"`,
+for a set of tiles shared by many sites.
+
+## Code
+
+| Where              | What                                                                                    |
+|--------------------|-----------------------------------------------------------------------------------------|
+| `core/shared`      | `Schematic`, `PlacedTile`: the data the server sends                                    |
+| `core/server`      | `TileLayout`, `BlockTileLayout`, its tables, filling slots; the tiles; the routes       |
+| `core/client`      | `schematic(cx, asset)`: draws a `Schematic` with the tiles; `schematic.css`, the tokens |
+| `core/schematics/` | Astra's tiles, the grid template, a style guide README                                  |
+| `tools/schematics` | cleans, checks, builds, previews; shares the XML parser of `tools/icons`                |
+| `apps/app-equip`   | shows `schematic()` on the asset page                                                   |
+
+A `TileLayout` returns plain data, and the browser only draws it, so
+the layouts are tested in Node, without a browser.
+
+## Order
+
+1. The grid, the tile format, the build and checks, the preview, the
+   `TileLayout` and `Schematic`, and the air layout, for a VAV: all that
+   the layouts share.
+2. The board: cheap, and every type without another layout gets it.
+3. The AHU: the return lane, the mixing box, probes.
+4. The water layout: banks, headers, a plant from what feeds what, tried
+   on Lumon's and STM's.
+5. One-line, later: few projects have the data yet.
+6. Exts of tiles, once exts are built.
+
+## Open questions
+
+1. A pump's page: the whole loop with the pump marked, as above, or only
+   the pump and its pipes?
+2. Who draws the tiles: Claude by hand, as SVG, to start, or a designer
+   from the grid template?
+3. Heat: Astra keeps warm colours for status. Is a coil tinted warm for
+   heat read as a warning? If so, heat takes another colour, such as rose.
+4. The list: only the schematic's points, or every point of the asset,
+   for a technician?
