@@ -3,18 +3,23 @@
 
 //
 // Builds the preview page for tiles, so a designer can see them
-// before Astra draws them. It shows every tile off and on, with
-// connectors in all four rotations and ports marked, plus a VAV
-// pieced together by hand to check how tiles join. An ext's
-// tiles appear next to the ones they replace. Light and dark
-// are shown side by side.
+// before Astra draws them. It shows a sample VAV, drawn the way
+// the app draws it, in a few states. Then it shows every tile
+// off and on, with connectors in all four turns and their ports
+// marked. An ext's tiles appear next to the ones they replace.
+// Light and dark are shown side by side.
 //
-// The CSS here stands in for the real schematic.css, which the
-// client will have once schematics are drawn in the app.
+// The page uses the app's own tokens and schematic.css, so what
+// it shows is what the app will show.
 //
 
+import { readFileSync } from "node:fs";
+import {
+  drawSchematic, type PlacedTile, type Schematic, type SchematicTone, type TileLook,
+} from "@astra-obi/shared/internal/schematic";
 import { TILE_CELL, TILE_SPECS, type Tile, type TileSet, type TileSpec } from "@astra-obi/shared/internal/tile";
 import { escapeXml } from "../../icons/src/xml.ts";
+import { PATHS } from "./build.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // previewHtml
@@ -25,21 +30,23 @@ import { escapeXml } from "../../icons/src/xml.ts";
  * given, its tiles are shown next to the ones they replace.
  */
 export function previewHtml(astra: TileSet, ext?: { dir: string; tiles: TileSet }): string {
+  const tiles = { ...astra, ...ext?.tiles };
   const body = [
     `<h2>Fan-powered VAV</h2>`,
-    vav(astra, "off"),
-    vav(astra, "on"),
+    VAV_STATES.map((s) => vav(tiles, s)).join(""),
     ext === undefined ? "" : `<h2>The ext's tiles, beside Astra's</h2><p class="note">${escapeXml(ext.dir)}</p>`
       + Object.values(ext.tiles).map((t) => extRow(astra[t.name], t)).join(""),
     `<h2>Tiles</h2>`,
     TILE_SPECS.filter((s) => astra[s.name]).map((s) => tileRow(astra[s.name], s)).join(""),
   ].join("");
+  const css = PATHS.css.map((p) => readFileSync(p, "utf8")).join("\n");
   return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
 <title>Schematic tiles</title>
-<style>${CSS}</style>
+<style>${css}</style>
+<style>${PAGE_CSS}</style>
 </head>
 <body>
 <div class="scheme light">${body}</div>
@@ -49,7 +56,117 @@ export function previewHtml(astra: TileSet, ext?: { dir: string; tiles: TileSet 
 `;
 }
 
-/** Return a row showing `tile` in each state and rotation. */
+//////////////////////////////////////////////////////////////////////////
+// Sample VAV
+//////////////////////////////////////////////////////////////////////////
+
+/** Points of the sample VAV, with their values in each state. */
+const POINTS: Record<string, { name: string; on: string; off: string; pct?: number }> = {
+  "s.1.1": { name: "Airflow", on: "320 L/s", off: "0 L/s" },
+  "s.1.2": { name: "Damper", on: "38 %", off: "0 %", pct: 0.38 },
+  "s.1.3": { name: "Fan", on: "On", off: "Off" },
+  "s.1.4": { name: "Reheat", on: "22 %", off: "0 %", pct: 0.22 },
+  "s.1.5": { name: "Inlet air", on: "13.1 °C", off: "13.1 °C" },
+  "s.1.6": { name: "Supply air", on: "18.4 °C", off: "13.4 °C" },
+  "s.1.7": { name: "Space", on: "21.9 °C", off: "21.9 °C" },
+  "s.1.8": { name: "Setpoint", on: "Set 22.0 °C", off: "Set 22.0 °C" },
+};
+
+/**
+ * A fan-powered VAV with reheat, laid out by hand as the air
+ * layout will lay it out. Each duct takes the airflow point, so
+ * it shows air moving while there is any.
+ */
+export const SAMPLE_VAV: Schematic = {
+  cols: 15,
+  rows: 4,
+  tiles: [
+    { tile: "space", col: 9, row: 0, turn: 0, label: "Room 101", slots: { main: "s.1.7", sp: "s.1.8" } },
+    ...lane([
+      "duct-end", "duct", "duct", "damper", "duct", "duct", "duct", "fan",
+      "duct", "duct", "duct", "coil", "duct", "duct", "duct-end",
+    ]),
+    { tile: "probe", col: 1, row: 2, turn: 0, slots: {} },
+    { tile: "probe", col: 13, row: 2, turn: 0, slots: {} },
+    { tile: "alarm", col: 7, row: 2, turn: 0, slots: { main: "s.1.3" } },
+  ],
+  tags: [
+    { col: 3, row: 1, pointId: "s.1.2" },
+    { col: 7, row: 1, pointId: "s.1.3" },
+    { col: 11, row: 1, pointId: "s.1.4" },
+    { col: 1, row: 3, pointId: "s.1.5" },
+    { col: 7, row: 3, pointId: "s.1.1" },
+    { col: 13, row: 3, pointId: "s.1.6" },
+  ],
+};
+
+/** Return the tiles of the VAV's duct, in row 2. */
+function lane(names: string[]): PlacedTile[] {
+  const parts: Record<string, { tone: SchematicTone; point: string }> = {
+    damper: { tone: "supply", point: "s.1.2" },
+    fan: { tone: "run", point: "s.1.3" },
+    coil: { tone: "heat", point: "s.1.4" },
+  };
+  return names.map((tile, col) => {
+    const outlet = tile === "duct-end" && col === names.length - 1;
+    const part = parts[tile];
+    return {
+      tile, col, row: 2, turn: outlet ? 180 : 0, tone: part?.tone ?? "supply",
+      ...outlet ? { reverse: true } : {},
+      slots: { main: part?.point ?? "s.1.1" },
+    };
+  });
+}
+
+/** A state to draw the sample VAV in. */
+interface VavState {
+  /** Caption above it. */
+  name: string;
+
+  /** Whether its points read their on values. */
+  on: boolean;
+
+  /** Ids of points with a fault. */
+  faults: string[];
+}
+
+/** States the sample VAV is drawn in. */
+const VAV_STATES: VavState[] = [
+  { name: "Off", on: false, faults: [] },
+  { name: "Heating", on: true, faults: [] },
+  { name: "Fan fault, with its alarm", on: false, faults: ["s.1.3"] },
+];
+
+/** Return the sample VAV drawn with `tiles`, in `state`. */
+function vav(tiles: TileSet, state: VavState): string {
+  const val = (id: string) => state.on ? POINTS[id].on : POINTS[id].off;
+  const look = (p: PlacedTile): TileLook => {
+    const main = p.slots.main;
+    if (main === undefined) return {};
+    const fault = state.faults.includes(main);
+    return {
+      state: fault ? "fault" : state.on ? "on" : "off",
+      pct: state.on ? POINTS[main].pct : undefined,
+      alarm: fault,
+      vals: Object.fromEntries(Object.entries(p.slots).map(([slot, id]) => [slot, val(id)])),
+    };
+  };
+  const svg = drawSchematic(SAMPLE_VAV, tiles, {
+    label: "VAV 1-01",
+    look,
+    tagText: (t) => ({ name: POINTS[t.pointId].name, val: val(t.pointId) }),
+  });
+  return `<p class="note">${escapeXml(state.name)}</p><div class="vav">${svg}</div>`;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Tiles
+//////////////////////////////////////////////////////////////////////////
+
+/** Tones the tile rows show each tile in while on. */
+const TONES: Record<string, SchematicTone> = { fan: "run", coil: "heat" };
+
+/** Return a row showing `tile` in each state and turn. */
 function tileRow(tile: Tile, spec: TileSpec): string {
   const turns = spec.kind === "connector" ? [90, 180, 270] : [];
   return `<div class="row">
@@ -75,7 +192,8 @@ function extRow(astra: Tile, ext: Tile): string {
 
 /**
  * Return `tile` drawn over its grid cells, in state `state` and
- * rotated `turn` degrees, with its ports marked.
+ * turned `turn` degrees, with its ports marked. It is drawn with
+ * its placeholder text, to show the design.
  */
 function tileSvg(tile: Tile, spec: TileSpec, state: "on" | "off", turn = 0): string {
   const w = tile.cols * TILE_CELL;
@@ -96,65 +214,16 @@ function tileSvg(tile: Tile, spec: TileSpec, state: "on" | "off", turn = 0): str
       : [at, h, at, h + 6];
     return `<line class="port" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
   });
-  return `<svg class="tile" width="${(w + 2 * pad) * SCALE}" height="${(h + 2 * pad) * SCALE}"
+  const tone = spec.kind === "overlay" ? "" : `data-tone="${TONES[tile.name] ?? "supply"}"`;
+  const on = state === "on" ? `data-alarm style="--pct: 0.6"` : "";
+  return `<svg class="astra-schematic tile" width="${(w + 2 * pad) * SCALE}" height="${(h + 2 * pad) * SCALE}"
     viewBox="${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}">
     <g transform="rotate(${turn} ${w / 2} ${h / 2})">
       ${cells.join("")}
-      <g data-tile="${tile.name}" ${stateAttrs(state)}>${tile.svg}</g>
+      <g data-tile="${tile.name}" data-state="${state}" ${tone} ${on}>${tile.svg}</g>
       ${ports.join("")}
     </g>
   </svg>`;
-}
-
-/**
- * Return a VAV pieced together by hand from `tiles`, in state
- * `state`. It stands in for a layout until there is one, to
- * check that the tiles join cleanly.
- */
-function vav(tiles: TileSet, state: "on" | "off"): string {
-  const on = state === "on";
-  const train = [
-    "duct-end", "duct", "duct", "damper", "duct", "duct", "duct", "fan",
-    "duct", "duct", "duct", "coil", "duct", "duct", "duct-end",
-  ];
-  const w = train.length * TILE_CELL;
-  const h = 4 * TILE_CELL;
-  const draw = (name: string, col: number, row: number, pct = 0) => {
-    const tile = tiles[name];
-    if (!tile) return "";
-    const outlet = name === "duct-end" && col === train.length - 1;
-    const turn = outlet ? ` rotate(180 ${TILE_CELL / 2} ${TILE_CELL / 2})` : "";
-    return `<g data-tile="${name}" style="--pct: ${pct}" class="${outlet ? "outlet" : ""}"
-      transform="translate(${col * TILE_CELL} ${row * TILE_CELL})${turn}">${tile.svg}</g>`;
-  };
-  const damper = on ? 38 : 0;
-  const reheat = on ? 22 : 0;
-  const lane = train.map((name, col) =>
-    draw(name, col, 2, (name === "damper" ? damper : reheat) / 100));
-  const tag = (col: number, above: boolean, label: string, value: string) =>
-    `<g class="tag" transform="translate(${(col + 0.5) * TILE_CELL} ${above ? 51 : 135})">
-      <text class="caption">${escapeXml(label)}</text>
-      <text y="16">${escapeXml(value)}</text>
-    </g>`;
-  return `<p class="note">${on ? "Heating" : "Off"}</p>
-  <svg class="tile vav" width="${w * SCALE}" viewBox="0 0 ${w} ${h}">
-    <g data-state="${state}">
-      ${draw("space", train.length - tiles.space.cols, 0)}
-      ${lane.join("")}
-      ${draw("probe", 1, 2)}${draw("probe", 13, 2)}
-      ${tag(3, true, "Damper", damper + "%")}
-      ${tag(7, true, "Fan speed", on ? "64%" : "Off")}
-      ${tag(11, true, "Reheat", on ? reheat + "%" : "Off")}
-      ${tag(1, false, "Inlet air", "13.1 °C")}
-      ${tag(7, false, "Airflow", on ? "320 L/s" : "0 L/s")}
-      ${tag(13, false, "Supply air", on ? "18.4 °C" : "—")}
-    </g>
-  </svg>`;
-}
-
-/** Return the attributes for `state`; on shows values at 60%. */
-function stateAttrs(state: "on" | "off"): string {
-  return state === "on" ? `data-state="on" data-alarm style="--pct: 0.6"` : `data-state="off" style="--pct: 0"`;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -164,66 +233,24 @@ function stateAttrs(state: "on" | "off"): string {
 /** Pixels per SVG unit on the preview page. */
 const SCALE = 1.5;
 
-/** Page style, including swatch colours and role animations. */
-const CSS = `
-  body { margin: 0; display: flex; font-family: Inter, system-ui, sans-serif; }
-  .scheme { flex: 1; padding: 24px; min-width: 0; }
-  .light {
-    --fan: #008675; --heat: #d45910;
-    background: #fff; color: #111318;
-    --line: #20334b; --body: #d6e0eb; --conduit: #e5edf6; --label: #52677f; --bg: #ffffff;
-    --off: #94a9bf; --on: #087bc1; --warn: #b54708; --grid: #e5e7eb; --port: #e11d48;
+/** Style of the page around the schematics. */
+const PAGE_CSS = `
+  body { margin: 0; display: flex; font-family: var(--astra-font); }
+  .scheme {
+    flex: 1; padding: 24px; min-width: 0;
+    background: var(--astra-color-bg); color: var(--astra-color-fg);
+    --grid: var(--astra-chart-grid); --port: light-dark(#e11d48, #fb7185);
   }
-  .dark {
-    --fan: #40d6ba; --heat: #ff984e;
-    background: #111d2e; color: #e6e8eb;
-    --line: #e0ebf8; --body: #2b4059; --conduit: #20344c; --label: #94a9bf; --bg: #111d2e;
-    --off: #5b6470; --on: #51baff; --warn: #fdb022; --grid: #2b4059; --port: #fb7185;
-  }
+  .light { color-scheme: light; }
+  .dark { color-scheme: dark; }
   h2 { font-size: 15px; font-weight: 600; margin: 32px 0 8px; }
-  .note { font-size: 12px; color: var(--label); margin: 8px 0 4px; }
-  .row { display: flex; gap: 16px; align-items: flex-start; padding: 8px 0; }
+  .note { font-size: 12px; color: var(--astra-color-fg-muted); margin: 16px 0 4px; }
+  .vav { max-width: ${SAMPLE_VAV.cols * TILE_CELL * SCALE}px; }
+  .row { display: flex; gap: 16px; align-items: flex-start; padding: 8px 0; overflow-x: auto; }
+  .row svg { flex: none; }
   .name { flex: none; width: 140px; font-weight: 500; font-size: 13px; }
-  .name small { display: block; font-weight: 400; color: var(--label); margin-top: 2px; }
-  svg.tile { display: block; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
+  .name small { display: block; font-weight: 400; color: var(--astra-color-fg-muted); margin-top: 2px; }
   .cell { fill: none; stroke: var(--grid); stroke-width: 0.5; stroke-dasharray: 2 2; }
   .port { stroke: var(--port); stroke-width: 2; }
-  .vav { max-width: 100%; }
-  .tag { font-size: 14px; text-anchor: middle; fill: var(--line); font-weight: 600; }
-  .caption { font-size: 12px; fill: var(--label); font-weight: 500; }
-  .row { overflow-x: auto; }
-  .row svg { flex: none; }
   @media (max-width: 1100px) { body { display: block; } }
-  text { font-family: Inter, system-ui, sans-serif; }
-
-  .fill-line { fill: var(--line); }       .stroke-line { stroke: var(--line); }
-  .fill-body { fill: var(--body); }       .stroke-body { stroke: var(--body); }
-  .fill-conduit { fill: var(--conduit); } .stroke-conduit { stroke: var(--conduit); }
-  .fill-label { fill: var(--label); }     .stroke-label { stroke: var(--label); }
-  .fill-bg { fill: var(--bg); }           .stroke-bg { stroke: var(--bg); }
-  [data-state] { --state: var(--off); }
-  [data-state="on"] { --state: var(--on); }
-  [data-state="on"] [data-role="spin"] { --state: var(--fan); }
-  [data-state="on"] [data-tile="coil"], [data-state="on"][data-tile="coil"] { --state: var(--heat); }
-  .fill-state { fill: var(--state); }     .stroke-state { stroke: var(--state); }
-
-  [data-role="flow"] { opacity: 0; }
-  [data-state="on"] [data-role="flow"] { opacity: 1; animation: flow 1s linear infinite; }
-  [data-state="on"] .outlet [data-role="flow"] {
-    animation-name: outlet;
-  }
-  @keyframes outlet { from { stroke-dashoffset: 8; } to { stroke-dashoffset: 28; } }
-  @keyframes flow { to { stroke-dashoffset: -20; } }
-  [data-role="spin"] { transform-box: fill-box; transform-origin: center; }
-  [data-state="on"] [data-role="spin"] { animation: spin 5s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  [data-role="turn"] { transform-box: fill-box; transform-origin: center;
-    transform: rotate(calc(var(--pct) * 90deg)); }
-  [data-role="fill"] { transform-box: fill-box; transform-origin: bottom; transform: scaleY(var(--pct)); }
-  [data-role="alarm"] { display: none; }
-  [data-alarm] [data-role="alarm"] { display: inline; }
-  [data-alarm] [data-role="alarm"] .fill-state { fill: var(--warn); }
-  @media (prefers-reduced-motion: reduce) {
-    [data-role] { animation: none !important; }
-  }
 `;

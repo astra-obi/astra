@@ -6,6 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
+import { SCHEMATIC_TONES } from "@astra-obi/shared/internal/schematic";
 import { PATHS, readTiles, tilesJsonText } from "../src/build.ts";
 import { previewHtml } from "../src/preview.ts";
 
@@ -19,14 +20,22 @@ describe("Astra's tiles", () => {
   test("the VAV has a separate space summary and two open duct ends", async () => {
     const tiles = await readTiles(PATHS.tilesDir, true);
     const html = previewHtml(tiles);
-    const diagrams = [...html.matchAll(/<svg class="tile vav"[^>]*>([\s\S]*?)<\/svg>/g)];
-    assert.equal(diagrams.length, 4);
+    const diagrams = [...html.matchAll(/<div class="vav"><svg class="astra-schematic"[^>]*>([\s\S]*?)<\/svg>/g)];
+    assert.equal(diagrams.length, 6);
     for (const [, svg] of diagrams) {
       assert.equal(svg.match(/data-tile="duct-end"/g)?.length, 2);
-      assert.match(svg, /class="outlet"/);
-      assert.match(svg, /data-tile="space"[^>]*translate\(\d+ 0\)/);
+      assert.match(svg, /data-tile="duct-end"[^>]*data-turn="180" data-reverse/);
+      assert.match(svg, /data-tile="space"[^>]*translate\(360 0\)/);
       assert.match(svg, /data-slot="sp"/);
       assert.ok(svg.indexOf('data-tile="fan"') < svg.indexOf('data-tile="coil"'));
+    }
+  });
+
+  test("the stylesheet has a token and a rule for every tone", async () => {
+    const [tokens, css] = await Promise.all(PATHS.css.map((p) => readFile(p, "utf8")));
+    for (const tone of SCHEMATIC_TONES) {
+      assert.match(tokens, new RegExp(`--astra-schematic-${tone}:`), tone);
+      assert.match(css, new RegExp(`\\[data-tone="${tone}"\\] \\{ --tone: var\\(--astra-schematic-${tone}\\); \\}`), tone);
     }
   });
 });

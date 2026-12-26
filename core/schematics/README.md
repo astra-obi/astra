@@ -24,10 +24,8 @@ open end extends the flow past the duct wall. When drawing
 that tile rotated 180° at an outlet, reverse the dash motion
 and start the offset at 8 to match the adjoining duct.
 
-The VAV preview uses blue for airflow and damper position,
-teal for a running fan, and orange for reheat. Idle parts use
-the off colour. Keep the rotor circular and the discharge
-housing stationary. Probes point down to their readings.
+Keep the rotor circular and the discharge housing stationary.
+Probes point down to their readings.
 
 The space summary sits above the duct at the right. Custom
 `space.svg` tiles that used the old 3 × 3 duct connection must
@@ -47,8 +45,9 @@ ports. Keep the `label`, `val` and `val-sp` text layers.
 2. Name each layer that moves or shows data after its role (below).
 3. Save it as `tiles/{name}.svg`, using the name from its spec.
 4. Run `npm run schematics` and open `var/schematics-preview.html`. It
-   shows each tile off and on, rotated if it rotates, with its ports
-   marked, plus a VAV built from the tiles.
+   shows a sample VAV drawn as the app draws it, off, heating, and
+   with a fault. Below that is each tile off and on, rotated if it
+   rotates, with its ports marked.
 
 Connectors, like duct elbows, are drawn once and rotated to fit, so
 draw them starting from the left. Parts, like fans, are never rotated,
@@ -70,6 +69,14 @@ mode.
 | `label`   | `#6b7280` | secondary text                                             |
 | `bg`      | `#ffffff` | the background, to cut one shape out of another            |
 | `state`   | `#5b4bd6` | anything that shows state: grey when off, coloured when on |
+
+Draw everything that shows state in `state`, and never pick its
+colour yourself. The layout gives each tile a tone, such as "supply"
+for a duct, "run" for a fan, or "heat" for a reheat coil, and the
+`state` swatch takes that tone's colour while the tile is on. So one
+fan tile is teal while it runs, and a coil is orange while it heats or
+blue while it cools. The colours are tokens a theme can change; see
+[State, colour, and motion](../../spec/schematics.md#state-colour-and-motion).
 
 Give every shape a fill, even if it's `fill="none"`. Without one, SVG
 fills it black, which isn't a swatch.

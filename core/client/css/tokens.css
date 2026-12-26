@@ -113,6 +113,33 @@
   /* a band shaded between two series: see through, so the grid
      shows under it; over white, it comes out #f3f7fd */
   --astra-chart-band: light-dark(rgb(105 155 230 / 8%), rgb(105 155 230 / 10%));
+
+  /*
+   * Schematic colours (schematic.css). The first five are the
+   * swatches tiles are drawn in. The rest are tones: a tile
+   * takes its tone's colour while on, and the off colour while
+   * off. Some tones start as another's colour, so changing the
+   * one changes both.
+   */
+  --astra-schematic-line: light-dark(#20334b, #e0ebf8);
+  --astra-schematic-body: light-dark(#d6e0eb, #2b4059);
+  --astra-schematic-conduit: light-dark(#e5edf6, #20344c);
+  --astra-schematic-label: light-dark(#52677f, #94a9bf);
+  --astra-schematic-bg: var(--astra-color-bg);
+  --astra-schematic-off: light-dark(#94a9bf, #5b6470);
+  --astra-schematic-supply: light-dark(#087bc1, #51baff);
+  --astra-schematic-outside: var(--astra-schematic-supply);
+  --astra-schematic-return: light-dark(#5b8db5, #8cb8dc);
+  --astra-schematic-exhaust: var(--astra-schematic-return);
+  --astra-schematic-chilled: light-dark(#087bc1, #51baff);
+  --astra-schematic-hot: light-dark(#d45910, #ff984e);
+  --astra-schematic-condenser: light-dark(#0f8a5f, #3ccf95);
+  --astra-schematic-power: light-dark(#6a4ce2, #9887ef);
+  --astra-schematic-run: light-dark(#008675, #40d6ba);
+  --astra-schematic-heat: var(--astra-schematic-hot);
+  --astra-schematic-cool: var(--astra-schematic-chilled);
+  --astra-schematic-alarm: var(--astra-color-warn);
+  --astra-schematic-fault: var(--astra-color-fault);
 }
 
 :root[data-color-scheme="light"] {

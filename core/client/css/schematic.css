@@ -1,0 +1,158 @@
+/* Copyright (c) Novant, LLC */
+/* SPDX-License-Identifier: MIT */
+
+/*
+ * Schematics, as drawn by drawSchematic. Code only marks each
+ * tile with its state, tone, and value, and everything here
+ * follows from those marks. Colours come from the
+ * --astra-schematic-* tokens.
+ */
+
+.astra-schematic {
+  display: block;
+  overflow: visible;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.astra-schematic text {
+  font-family: var(--astra-font);
+}
+
+/* Swatches: the colours tiles are drawn in. */
+
+.astra-schematic .fill-line { fill: var(--astra-schematic-line); }
+.astra-schematic .fill-body { fill: var(--astra-schematic-body); }
+.astra-schematic .fill-label { fill: var(--astra-schematic-label); }
+.astra-schematic .fill-bg { fill: var(--astra-schematic-bg); }
+.astra-schematic .fill-state { fill: var(--state); }
+
+/*
+ * A hairline round each conduit hides the seam that
+ * anti-aliasing leaves where two tiles meet. The stroke rules
+ * after it still win, for a shape that has its own.
+ */
+.astra-schematic .fill-conduit {
+  fill: var(--astra-schematic-conduit);
+  stroke: var(--astra-schematic-conduit);
+  stroke-width: 0.5;
+}
+
+.astra-schematic .stroke-line { stroke: var(--astra-schematic-line); }
+.astra-schematic .stroke-body { stroke: var(--astra-schematic-body); }
+.astra-schematic .stroke-conduit { stroke: var(--astra-schematic-conduit); }
+.astra-schematic .stroke-label { stroke: var(--astra-schematic-label); }
+.astra-schematic .stroke-bg { stroke: var(--astra-schematic-bg); }
+.astra-schematic .stroke-state { stroke: var(--state); }
+
+/*
+ * The state swatch: the off colour, unless the tile is on and
+ * has a tone, or has a fault. An alarm badge always takes the
+ * alarm colour.
+ */
+
+.astra-schematic [data-tile] { --state: var(--astra-schematic-off); --pct: 0; }
+.astra-schematic [data-tone="supply"] { --tone: var(--astra-schematic-supply); }
+.astra-schematic [data-tone="return"] { --tone: var(--astra-schematic-return); }
+.astra-schematic [data-tone="outside"] { --tone: var(--astra-schematic-outside); }
+.astra-schematic [data-tone="exhaust"] { --tone: var(--astra-schematic-exhaust); }
+.astra-schematic [data-tone="chilled"] { --tone: var(--astra-schematic-chilled); }
+.astra-schematic [data-tone="hot"] { --tone: var(--astra-schematic-hot); }
+.astra-schematic [data-tone="condenser"] { --tone: var(--astra-schematic-condenser); }
+.astra-schematic [data-tone="power"] { --tone: var(--astra-schematic-power); }
+.astra-schematic [data-tone="run"] { --tone: var(--astra-schematic-run); }
+.astra-schematic [data-tone="heat"] { --tone: var(--astra-schematic-heat); }
+.astra-schematic [data-tone="cool"] { --tone: var(--astra-schematic-cool); }
+.astra-schematic [data-state="on"] { --state: var(--tone, var(--astra-schematic-off)); }
+.astra-schematic [data-state="fault"] { --state: var(--astra-schematic-fault); }
+.astra-schematic [data-role="alarm"] { --state: var(--astra-schematic-alarm); }
+
+/* A tile whose points can't be read dims, and holds still. */
+
+.astra-schematic [data-stale] { opacity: 0.4; }
+.astra-schematic [data-stale] [data-role] { animation: none; }
+
+/* Roles. */
+
+.astra-schematic [data-role="alarm"] {
+  display: none;
+}
+
+.astra-schematic [data-alarm] [data-role="alarm"] {
+  display: inline;
+}
+
+/*
+ * Flow dashes repeat every 20 units. A tile turned half way
+ * round starts its dashes 8 in, so they meet its neighbour's.
+ */
+.astra-schematic [data-role="flow"] {
+  opacity: 0;
+  --flow-from: 0px;
+}
+
+.astra-schematic [data-turn="180"] [data-role="flow"] {
+  --flow-from: 8px;
+}
+
+.astra-schematic [data-state="on"] [data-role="flow"] {
+  opacity: 1;
+  animation: astra-schematic-flow 1s linear infinite;
+}
+
+.astra-schematic [data-reverse] [data-role="flow"] {
+  animation-direction: reverse;
+}
+
+@keyframes astra-schematic-flow {
+  from { stroke-dashoffset: var(--flow-from); }
+  to { stroke-dashoffset: calc(var(--flow-from) - 20px); }
+}
+
+.astra-schematic [data-role="spin"],
+.astra-schematic [data-role="turn"] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.astra-schematic [data-state="on"] [data-role="spin"] {
+  animation: astra-schematic-spin 5s linear infinite;
+}
+
+@keyframes astra-schematic-spin {
+  to { transform: rotate(360deg); }
+}
+
+.astra-schematic [data-role="turn"] {
+  transform: rotate(calc(var(--pct) * 90deg));
+}
+
+.astra-schematic [data-role="fill"] {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transform: scaleY(var(--pct));
+}
+
+/* Value tags. */
+
+.astra-schematic-tag {
+  text-anchor: middle;
+}
+
+.astra-schematic-tag-name {
+  font-size: 12px;
+  font-weight: 500;
+  fill: var(--astra-schematic-label);
+}
+
+.astra-schematic-tag-val {
+  font-size: 14px;
+  font-weight: 600;
+  fill: var(--astra-schematic-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .astra-schematic [data-role] {
+    animation: none;
+  }
+}

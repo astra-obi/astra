@@ -26,6 +26,9 @@ export const PATHS = {
   /** Astra's tiles, built from the SVG files. */
   tilesJson: join(ROOT, "core/schematics/tiles.json"),
 
+  /** Stylesheets the preview draws with, as the app does. */
+  css: [join(ROOT, "core/client/css/tokens.css"), join(ROOT, "core/client/css/schematic.css")],
+
   /** Preview page, rebuilt each time and not kept in git. */
   preview: join(ROOT, "var/schematics-preview.html"),
 };

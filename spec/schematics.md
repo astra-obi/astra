@@ -2,7 +2,8 @@
 
 How Astra draws equipment: a schematic, a diagram of an asset with its
 live values in place, its parts moving and coloured by state. Status:
-proposed, for review; nothing here is built yet.
+being built. The tiles, their checks, and drawing a schematic are
+done; the tile layout is next.
 
 A schematic is not drawn by hand for each asset. Astra assembles it from
 tiles, small SVG drawings of parts, such as a damper, a fan, a coil, or a
@@ -271,11 +272,8 @@ interface TileLayout {
   tiles(): readonly string[];
 }
 
-/** A schematic laid out: plain data, versioned. */
+/** A schematic laid out: plain data. */
 interface Schematic {
-  /** Version of this shape: 1. */
-  v: 1;
-
   /** Size of the grid, in cells. */
   cols: number;
   rows: number;
@@ -297,15 +295,19 @@ interface PlacedTile {
   row: number;
   turn: 0 | 90 | 180 | 270;
 
-  /** What it carries: "supply", "hot", "power"; if a conduit. */
-  tone?: string;
+  /** The tone it takes while on: "supply", "run", "heat". */
+  tone?: SchematicTone;
 
-  /** The asset it draws, if not the one asked for: a plant's. */
-  assetId?: string;
+  /** Whether air or water runs against the way it is drawn. */
+  reverse?: boolean;
+
+  /** Text for its `label` layer: a space's name. */
+  label?: string;
 
   /**
    * The point filling each of its slots, by slot: "main" for a
-   * role without one, "sp" for `val-sp`.
+   * role without one, "sp" for `val-sp`. The main point also
+   * sets its state.
    */
   slots: Record<string, string>;
 }
@@ -337,8 +339,9 @@ At startup, Astra checks that its tiles include every tile its
 asset's page.
 
 The `Schematic` is the contract between laying out and drawing: the
-browser draws whatever one it is given, from any `TileLayout`. Its `v`
-changes when its shape does.
+browser draws whatever one it is given, from any `TileLayout`. Its
+shape has no version: the server and the browser always come from the
+same install, as with every other `/data` route.
 
 ## Showing a schematic
 
@@ -370,31 +373,95 @@ takes focus.
 
 ## State, colour, and motion
 
-Code only marks each tile, and CSS draws the rest:
+Colour is decided in three places, each owned by someone
+different, so any one can change without the others:
 
-| Mark         | What                                                               |
-|--------------|--------------------------------------------------------------------|
-| `data-state` | "on", "off", "fault", or "stale"                                   |
-| `data-tone`  | what it carries: "supply", "return", "chilled", "hot", "power" ... |
-| `data-alarm` | set while an alarm point of its slots' types is on                 |
-| `--pct`      | its value as a fraction, 0 to 1, for `turn` and `fill`             |
+| Who        | Decides                        | How                                                     |
+|------------|--------------------------------|---------------------------------------------------------|
+| The tile   | where colour goes              | the shapes it draws in the `state` swatch               |
+| The layout | what kind of colour            | the tone it gives each placed tile, such as "supply"    |
+| The theme  | what that colour looks like    | one token for each tone, `--astra-schematic-{tone}`     |
 
-A tile is on if its value is true, a state other than off, or a number
-above zero. Colours are tokens, `--astra-schematic-*`, light and dark:
+So a designer never picks a hue, the layout never names one, and a
+user who wants hot water drawn in red changes one token.
 
-| State | Drawn                                      |
-|-------|--------------------------------------------|
-| Off   | the line grey                              |
-| On    | its tone's colour                          |
-| Heat  | a coil tinted warm while its valve is open |
-| Cool  | a coil tinted cool                         |
-| Fault | the critical colour, with an icon          |
-| Alarm | the badge, in the warning colour           |
-| Stale | dimmed                                     |
+### The rules
+
+1. A tile is on while the point in its main slot is on: true, a
+   state other than off, or a number above zero. A tile with no main
+   point is always off.
+2. While a tile is on, its `state` swatch takes its tone's colour.
+   While it is off, or if it has no tone, it takes the off colour.
+3. A fault on its main point turns its `state` swatch the fault
+   colour, whatever its tone.
+4. An `alarm` layer shows only while one of the tile's alarms is on,
+   always in the alarm colour.
+5. A tile whose points can't be read dims and holds still, still
+   showing what it last read.
+6. Things move only while on: `spin` turns, and `flow` dashes run the
+   way the air or water does. `turn` and `fill` follow the main
+   value as a percent, on or off. With reduced motion, nothing moves,
+   and colour and values still show the state.
+
+Ducts and pipes have no point of their own, so the layout gives them
+the point that says whether anything is moving through them: the fan's
+status, or else the airflow. A duct then flows while the fan runs.
 
 State is never shown by colour alone: a tag says "On" or "Off", and a
-fault has its icon. With `prefers-reduced-motion`, nothing spins or flows;
-colour and values still show the state.
+fault has its icon.
+
+### Tones
+
+A tone names what a tile carries or does, never a colour
+(`SCHEMATIC_TONES`). Some start as another's colour, so a theme that
+changes "hot" changes "heat" too, unless it sets both.
+
+| Tone        | For                                       | Starts as        |
+|-------------|-------------------------------------------|------------------|
+| `supply`    | supply air                                | blue             |
+| `outside`   | outside air                               | `supply`         |
+| `return`    | return air                                | a greyer blue    |
+| `exhaust`   | exhaust air                               | `return`         |
+| `chilled`   | chilled water                             | blue             |
+| `hot`       | hot water                                 | orange           |
+| `condenser` | condenser water                           | green            |
+| `power`     | electrical power                          | violet           |
+| `run`       | a motor running: a fan, pump, compressor  | teal             |
+| `heat`      | heating: a reheat coil, a boiler's burner | `hot`            |
+| `cool`      | cooling: a cooling coil, a chiller        | `chilled`        |
+
+The layout picks a tile's tone by these rules:
+
+| Tile                       | Tone                                                  |
+|----------------------------|-------------------------------------------------------|
+| A duct, or a damper in one | the air it carries: every duct of a VAV is `supply`   |
+| A pipe                     | the water it carries: `chilled`, `hot`, `condenser`   |
+| A bus                      | `power`                                               |
+| A fan, pump, or compressor | `run`                                                 |
+| A coil                     | `heat` or `cool`, by the type of its valve's point    |
+| An overlay: a probe, space | none                                                  |
+
+### Marks
+
+Code only marks each tile, and CSS (`schematic.css`) does the rest:
+
+| Mark           | What                                                        |
+|----------------|-------------------------------------------------------------|
+| `data-tile`    | the tile's name                                             |
+| `data-state`   | "on", "off", or "fault"                                     |
+| `data-tone`    | its tone, if it has one                                     |
+| `data-turn`    | its turn, if not 0                                          |
+| `data-reverse` | set if air or water runs against the way it is drawn        |
+| `data-alarm`   | set while one of its alarms is on                           |
+| `data-stale`   | set while its points can't be read                          |
+| `data-point`   | the point behind its state; on a role layer, behind that    |
+| `--pct`        | its main value as a fraction from 0 to 1, for turn and fill |
+
+The other colours are tokens too: the five swatches tiles are drawn in
+(`--astra-schematic-line` and so on), and `off`, `alarm`, and `fault`.
+They live in core's `tokens.css` beside the chart colours. A theme,
+once Astra has them, overrides them, and an ext's tiles are coloured
+by them as Astra's are.
 
 ## Customizing
 
@@ -467,9 +534,9 @@ for a set of tiles shared by many sites.
 
 | Where              | What                                                                                    |
 |--------------------|-----------------------------------------------------------------------------------------|
-| `core/shared`      | `Schematic`, `PlacedTile`: the data the server sends                                    |
+| `core/shared`      | `Schematic`, `PlacedTile`, the tones; `drawSchematic`, which turns one into SVG         |
 | `core/server`      | `TileLayout`, `BlockTileLayout`, its tables, filling slots; the tiles; the routes       |
-| `core/client`      | `schematic(cx, asset)`: draws a `Schematic` with the tiles; `schematic.css`, the tokens |
+| `core/client`      | `schematic(cx, asset)`, which keeps a drawn schematic live; `schematic.css`; the tokens |
 | `core/schematics/` | Astra's tiles, the grid template, a style guide README                                  |
 | `tools/schematics` | cleans, checks, builds, previews; shares the XML parser of `tools/icons`                |
 | `apps/app-equip`   | shows `schematic()` on the asset page                                                   |

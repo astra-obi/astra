@@ -17,7 +17,8 @@
 //   core/schematics/tiles.json
 //       the cleaned tiles, ready to draw
 //   var/schematics-preview.html
-//       a page showing every tile, and a VAV built from them
+//       a page showing every tile, and a sample VAV drawn
+//       from them in a few states
 //
 // If any tile has a problem, it writes nothing and lists them.
 //
