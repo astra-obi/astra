@@ -7,12 +7,27 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { PATHS, readTiles, tilesJsonText } from "../src/build.ts";
+import { previewHtml } from "../src/preview.ts";
 
 describe("Astra's tiles", () => {
   test("the built tiles.json matches the SVG files", async () => {
     const tiles = await readTiles(PATHS.tilesDir, true);
     const built = await readFile(PATHS.tilesJson, "utf8");
     assert.ok(built === tilesJsonText(tiles), "tiles out of date: run npm run schematics");
+  });
+
+  test("the VAV has a separate space summary and two open duct ends", async () => {
+    const tiles = await readTiles(PATHS.tilesDir, true);
+    const html = previewHtml(tiles);
+    const diagrams = [...html.matchAll(/<svg class="tile vav"[^>]*>([\s\S]*?)<\/svg>/g)];
+    assert.equal(diagrams.length, 4);
+    for (const [, svg] of diagrams) {
+      assert.equal(svg.match(/data-tile="duct-end"/g)?.length, 2);
+      assert.match(svg, /class="outlet"/);
+      assert.match(svg, /data-tile="space"[^>]*translate\(\d+ 0\)/);
+      assert.match(svg, /data-slot="sp"/);
+      assert.ok(svg.indexOf('data-tile="fan"') < svg.indexOf('data-tile="coil"'));
+    }
   });
 });
 

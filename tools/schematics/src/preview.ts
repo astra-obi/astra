@@ -26,7 +26,7 @@ import { escapeXml } from "../../icons/src/xml.ts";
  */
 export function previewHtml(astra: TileSet, ext?: { dir: string; tiles: TileSet }): string {
   const body = [
-    `<h2>A VAV, joined by hand</h2>`,
+    `<h2>Fan-powered VAV</h2>`,
     vav(astra, "off"),
     vav(astra, "on"),
     ext === undefined ? "" : `<h2>The ext's tiles, beside Astra's</h2><p class="note">${escapeXml(ext.dir)}</p>`
@@ -100,7 +100,7 @@ function tileSvg(tile: Tile, spec: TileSpec, state: "on" | "off", turn = 0): str
     viewBox="${-pad} ${-pad} ${w + 2 * pad} ${h + 2 * pad}">
     <g transform="rotate(${turn} ${w / 2} ${h / 2})">
       ${cells.join("")}
-      <g ${stateAttrs(state)}>${tile.svg}</g>
+      <g data-tile="${tile.name}" ${stateAttrs(state)}>${tile.svg}</g>
       ${ports.join("")}
     </g>
   </svg>`;
@@ -112,33 +112,43 @@ function tileSvg(tile: Tile, spec: TileSpec, state: "on" | "off", turn = 0): str
  * check that the tiles join cleanly.
  */
 function vav(tiles: TileSet, state: "on" | "off"): string {
-  const lane = 1;
-  const train = ["duct-end", "duct", "damper", "duct", "coil", "fan", "duct"];
-  const placed = [
-    ...train.map((name, col) => ({ name, col, row: lane })),
-    { name: "space", col: train.length, row: lane - 1 },
-    { name: "probe", col: 1, row: lane },
-    { name: "probe", col: 6, row: lane },
-    { name: "alarm", col: 2, row: lane },
+  const on = state === "on";
+  const train = [
+    "duct-end", "duct", "duct", "damper", "duct", "duct", "duct", "fan",
+    "duct", "duct", "duct", "coil", "duct", "duct", "duct-end",
   ];
-  const tags = [
-    { col: 1, text: "13.1 °C" },
-    { col: 2, text: "34 %" },
-    { col: 4, text: "22 %" },
-    { col: 6, text: "18.4 °C" },
-  ];
-  const cols = train.length + 3;
-  const rows = 3;
-  const w = cols * TILE_CELL;
-  const h = rows * TILE_CELL;
-  const drawn = placed.filter((p) => tiles[p.name]).map((p) =>
-    `<g transform="translate(${p.col * TILE_CELL} ${p.row * TILE_CELL})">${tiles[p.name].svg}</g>`);
-  const tagY = (lane - 1) * TILE_CELL + TILE_CELL / 2 + 4;
-  const tagText = tags.map((t) =>
-    `<text class="tag" x="${(t.col + 0.5) * TILE_CELL}" y="${tagY}">${escapeXml(t.text)}</text>`);
-  return `<p class="note">${state === "on" ? "On, with an alarm on the damper" : "Off"}</p>
-  <svg class="tile" width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}">
-    <g ${stateAttrs(state)}>${drawn.join("")}${tagText.join("")}</g>
+  const w = train.length * TILE_CELL;
+  const h = 4 * TILE_CELL;
+  const draw = (name: string, col: number, row: number, pct = 0) => {
+    const tile = tiles[name];
+    if (!tile) return "";
+    const outlet = name === "duct-end" && col === train.length - 1;
+    const turn = outlet ? ` rotate(180 ${TILE_CELL / 2} ${TILE_CELL / 2})` : "";
+    return `<g data-tile="${name}" style="--pct: ${pct}" class="${outlet ? "outlet" : ""}"
+      transform="translate(${col * TILE_CELL} ${row * TILE_CELL})${turn}">${tile.svg}</g>`;
+  };
+  const damper = on ? 38 : 0;
+  const reheat = on ? 22 : 0;
+  const lane = train.map((name, col) =>
+    draw(name, col, 2, (name === "damper" ? damper : reheat) / 100));
+  const tag = (col: number, above: boolean, label: string, value: string) =>
+    `<g class="tag" transform="translate(${(col + 0.5) * TILE_CELL} ${above ? 51 : 135})">
+      <text class="caption">${escapeXml(label)}</text>
+      <text y="16">${escapeXml(value)}</text>
+    </g>`;
+  return `<p class="note">${on ? "Heating" : "Off"}</p>
+  <svg class="tile vav" width="${w * SCALE}" viewBox="0 0 ${w} ${h}">
+    <g data-state="${state}">
+      ${draw("space", train.length - tiles.space.cols, 0)}
+      ${lane.join("")}
+      ${draw("probe", 1, 2)}${draw("probe", 13, 2)}
+      ${tag(3, true, "Damper", damper + "%")}
+      ${tag(7, true, "Fan speed", on ? "64%" : "Off")}
+      ${tag(11, true, "Reheat", on ? reheat + "%" : "Off")}
+      ${tag(1, false, "Inlet air", "13.1 °C")}
+      ${tag(7, false, "Airflow", on ? "320 L/s" : "0 L/s")}
+      ${tag(13, false, "Supply air", on ? "18.4 °C" : "—")}
+    </g>
   </svg>`;
 }
 
@@ -159,14 +169,16 @@ const CSS = `
   body { margin: 0; display: flex; font-family: Inter, system-ui, sans-serif; }
   .scheme { flex: 1; padding: 24px; min-width: 0; }
   .light {
+    --fan: #008675; --heat: #d45910;
     background: #fff; color: #111318;
-    --line: #2b2f37; --body: #e6e9ee; --conduit: #cfd6df; --label: #6b7280; --bg: #ffffff;
-    --off: #9aa3ae; --on: #16a34a; --warn: #b54708; --grid: #e5e7eb; --port: #e11d48;
+    --line: #20334b; --body: #d6e0eb; --conduit: #e5edf6; --label: #52677f; --bg: #ffffff;
+    --off: #94a9bf; --on: #087bc1; --warn: #b54708; --grid: #e5e7eb; --port: #e11d48;
   }
   .dark {
-    background: #0f1115; color: #e6e8eb;
-    --line: #c4c8ce; --body: #1f242c; --conduit: #2c333d; --label: #9aa3ae; --bg: #0f1115;
-    --off: #5b6470; --on: #34d399; --warn: #fdb022; --grid: #1f242c; --port: #fb7185;
+    --fan: #40d6ba; --heat: #ff984e;
+    background: #111d2e; color: #e6e8eb;
+    --line: #e0ebf8; --body: #2b4059; --conduit: #20344c; --label: #94a9bf; --bg: #111d2e;
+    --off: #5b6470; --on: #51baff; --warn: #fdb022; --grid: #2b4059; --port: #fb7185;
   }
   h2 { font-size: 15px; font-weight: 600; margin: 32px 0 8px; }
   .note { font-size: 12px; color: var(--label); margin: 8px 0 4px; }
@@ -176,7 +188,12 @@ const CSS = `
   svg.tile { display: block; overflow: visible; stroke-linecap: round; stroke-linejoin: round; }
   .cell { fill: none; stroke: var(--grid); stroke-width: 0.5; stroke-dasharray: 2 2; }
   .port { stroke: var(--port); stroke-width: 2; }
-  .tag { font-size: 12px; text-anchor: middle; fill: var(--line); font-weight: 500; }
+  .vav { max-width: 100%; }
+  .tag { font-size: 14px; text-anchor: middle; fill: var(--line); font-weight: 600; }
+  .caption { font-size: 12px; fill: var(--label); font-weight: 500; }
+  .row { overflow-x: auto; }
+  .row svg { flex: none; }
+  @media (max-width: 1100px) { body { display: block; } }
   text { font-family: Inter, system-ui, sans-serif; }
 
   .fill-line { fill: var(--line); }       .stroke-line { stroke: var(--line); }
@@ -186,13 +203,19 @@ const CSS = `
   .fill-bg { fill: var(--bg); }           .stroke-bg { stroke: var(--bg); }
   [data-state] { --state: var(--off); }
   [data-state="on"] { --state: var(--on); }
+  [data-state="on"] [data-role="spin"] { --state: var(--fan); }
+  [data-state="on"] [data-tile="coil"], [data-state="on"][data-tile="coil"] { --state: var(--heat); }
   .fill-state { fill: var(--state); }     .stroke-state { stroke: var(--state); }
 
   [data-role="flow"] { opacity: 0; }
   [data-state="on"] [data-role="flow"] { opacity: 1; animation: flow 1s linear infinite; }
+  [data-state="on"] .outlet [data-role="flow"] {
+    animation-name: outlet;
+  }
+  @keyframes outlet { from { stroke-dashoffset: 8; } to { stroke-dashoffset: 28; } }
   @keyframes flow { to { stroke-dashoffset: -20; } }
   [data-role="spin"] { transform-box: fill-box; transform-origin: center; }
-  [data-state="on"] [data-role="spin"] { animation: spin 1.5s linear infinite; }
+  [data-state="on"] [data-role="spin"] { animation: spin 5s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   [data-role="turn"] { transform-box: fill-box; transform-origin: center;
     transform: rotate(calc(var(--pct) * 90deg)); }

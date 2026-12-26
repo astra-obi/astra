@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
   <path d="M0 8 H40 V32 H32 V40 H8 V32 H0 Z" fill="#cfd6df"/>
-  <line x1="0" y1="8" x2="40" y2="8" stroke="#2b2f37" stroke-width="2"/>
-  <path d="M0 32 H8 V40" fill="none" stroke="#2b2f37" stroke-width="2"/>
-  <path d="M40 32 H32 V40" fill="none" stroke="#2b2f37" stroke-width="2"/>
-  <g id="flow" fill="none" stroke="#5b4bd6" stroke-width="2" stroke-dasharray="8 12">
+  <line x1="0" y1="8" x2="40" y2="8" stroke="#2b2f37" stroke-width="1"/>
+  <path d="M0 32 H8 V40" fill="none" stroke="#2b2f37" stroke-width="1"/>
+  <path d="M40 32 H32 V40" fill="none" stroke="#2b2f37" stroke-width="1"/>
+  <g id="flow" fill="none" stroke="#5b4bd6" stroke-width="1.5" stroke-dasharray="8 12">
     <line x1="0" y1="20" x2="40" y2="20"/>
     <line x1="20" y1="20" x2="20" y2="40"/>
   </g>

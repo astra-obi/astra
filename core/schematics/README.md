@@ -17,6 +17,23 @@ checked against their specs, including any tile an ext provides to
 replace one of Astra's. After changing a tile, run `npm run schematics`
 and commit the result.
 
+## Precision style
+
+Use thin slate duct walls and a single dashed flow line. The
+open end extends the flow past the duct wall. When drawing
+that tile rotated 180° at an outlet, reverse the dash motion
+and start the offset at 8 to match the adjoining duct.
+
+The VAV preview uses blue for airflow and damper position,
+teal for a running fan, and orange for reheat. Idle parts use
+the off colour. Keep the rotor circular and the discharge
+housing stationary. Probes point down to their readings.
+
+The space summary sits above the duct at the right. Custom
+`space.svg` tiles that used the old 3 × 3 duct connection must
+now use a 6 × 1 overlay with `viewBox="0 0 240 40"` and no
+ports. Keep the `label`, `val` and `val-sp` text layers.
+
 ## Drawing a tile
 
 1. Draw it on the grid:

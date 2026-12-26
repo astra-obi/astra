@@ -155,10 +155,10 @@ export const TILE_SPECS: readonly TileSpec[] = [
     desc: "Coil, tinted as its valve opens" },
   { name: "fan", kind: "part", cols: 1, rows: 1, ports: [duct("left"), duct("right")], roles: ["spin"],
     desc: "Fan with a rotor that spins while on" },
-  { name: "space", kind: "part", cols: 3, rows: 3, ports: [duct("left", 1)], roles: ["label", "val"],
-    desc: "Space showing its name and temperature" },
+  { name: "space", kind: "overlay", cols: 6, rows: 1, ports: [], roles: ["label", "val"],
+    desc: "Space name, temperature and setpoint" },
   { name: "probe", kind: "overlay", cols: 1, rows: 1, ports: [], roles: [],
-    desc: "Sensor on a duct, under its value" },
+    desc: "Sensor on a duct, above its value" },
   { name: "alarm", kind: "overlay", cols: 1, rows: 1, ports: [], roles: ["alarm"],
     desc: "Alarm badge" },
 ];
