@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <rect x="0" y="48" width="8" height="24" fill="#cfd6df"/>
+  <line x1="0" y1="48" x2="6" y2="48" stroke="#2b2f37" stroke-width="2"/>
+  <line x1="0" y1="72" x2="6" y2="72" stroke="#2b2f37" stroke-width="2"/>
+  <rect x="6" y="6" width="108" height="108" rx="6" fill="#ffffff" stroke="#2b2f37" stroke-width="2"/>
+  <line x1="11" y1="50" x2="11" y2="70" stroke="#2b2f37" stroke-width="1.5"/>
+  <line x1="15" y1="54" x2="15" y2="66" stroke="#2b2f37" stroke-width="1.5"/>
+  <text id="label" x="60" y="34" text-anchor="middle" font-size="12" fill="#6b7280">Room 101</text>
+  <text id="val" x="60" y="65" text-anchor="middle" font-size="14" font-weight="600" fill="#2b2f37">21.9 °C</text>
+  <text id="val-sp" x="60" y="86" text-anchor="middle" font-size="12" fill="#6b7280">Set 22.0 °C</text>
+</svg>

@@ -151,10 +151,14 @@ async function readModules(pkg: string, dir: string): Promise<SourceModule[]> {
 /**
  * Return whether module `path` ("store/store") is public by
  * package `exports`: exported at its own path, other than under
- * "./internal/". Throw if one is exported at another path, which
- * the links, by import path, would miss.
+ * "./internal/", and not in a package's own `src/internal/`.
+ * Throw if one is exported at another path, which the links, by
+ * import path, would miss.
  */
 function isPublic(exports: Record<string, string>, path: string): boolean {
+  if (path.startsWith("internal/")) {
+    return false;
+  }
   const file = `./src/${path}.ts`;
   for (const [key, target] of Object.entries(exports)) {
     const [pre, post] = target.split("*");

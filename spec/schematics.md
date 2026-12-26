@@ -28,8 +28,13 @@ Every schematic is laid out on one grid, of one kind of tile:
 | Cell      | 40 x 40 units                                                                |
 | Tile      | a whole number of cells: a damper 1 x 2, a fan 2 x 2, a chiller 3 x 3        |
 | Ports     | where a tile joins the next: on a cell's edge, at a lane's centre line       |
-| Anchors   | named places on a tile where its value tags go                               |
 | Tag bands | rows beside each lane that hold the tags, so no tag covers another or a part |
+
+Each tile has a spec, of its name, in Astra's code (`TILE_SPECS`): its
+size in cells, its kind, its ports, and the roles it must have. The specs
+are the contract for Astra's tiles, and for any an ext draws to replace
+them. A tile has no place for value tags: the layout puts each tag in a
+band, beside the tile it belongs to.
 
 Connectors are tiles too: duct, pipe, and bus, each with straight, elbow,
 tee, and header pieces. What a connector carries sets its tone, not its
@@ -168,22 +173,26 @@ tools export as ids, say what each part does; a tile names no point, as
 the layout binds its slots when it places it.
 
 ```svg
-<svg viewBox="0 0 40 80">              a damper: 1 x 2 cells
-  <rect ... />                         the housing: always drawn
+<svg viewBox="0 0 40 40">              a damper: 1 x 1 cell
+  <rect ... />                         the duct and housing: always drawn
+  <line id="flow" ... />               air moving, while on
   <line id="turn" ... />               the blade: turns 0 to 90° with position
-  <g id="tag" transform="..." />       where its value tag goes
 </svg>
 ```
 
 | Role    | On      | Does                                                           |
 |---------|---------|----------------------------------------------------------------|
 | `val`   | text    | the value and its unit                                         |
+| `label` | text    | the name of what it draws: a space's                           |
 | `spin`  | a rotor | turns about its centre while on: a fan, a pump                 |
 | `flow`  | a path  | dashes move along it, in its direction, while on or above zero |
 | `turn`  | a blade | turns 0 to 90° by percent: a damper, a breaker's handle        |
 | `fill`  | a shape | fills by percent: a valve, a dim level, a load                 |
 | `alarm` | a badge | shown while an alarm point of its slot's types is on           |
-| `tag`   | a place | an anchor for a value tag                                      |
+
+A role, then a dash and a slot, names one of several: `val-sp`, a space's
+setpoint beside its temperature, `val`. A value shown inside a tile, such
+as a space's temperature, is `val` text; a value beside one is its tag.
 
 An alarm point never fills a slot, but `alarm` shows it where it belongs:
 "Diagnostic: Flow Sensor Failure" as a badge on the flow sensor.
@@ -194,15 +203,18 @@ Flat line art: quiet greys, with colour kept for state, as in the rest of
 Astra's chrome. No 3D, gradients, shadows, or photos. Text is drawn in the
 page's font, so tiles never embed one.
 
-| Rule    | What                                                                 |
-|---------|----------------------------------------------------------------------|
-| Size    | whole cells; ports at the lane's centre line, on the cell's edge     |
-| Strokes | 2 wide, with round caps and joins                                    |
-| Text    | 12 or 14 units                                                       |
-| Colours | only the template's swatches: line, body, conduit, label, background |
+| Rule    | What                                                     |
+|---------|----------------------------------------------------------|
+| Size    | its spec's cells; a duct 24 wide, centred on its cell    |
+| Strokes | 1, 1.5, or 2 wide, drawn with round caps and joins       |
+| Text    | 12 or 14 units                                           |
+| Colours | only the swatches: line, body, conduit, label, bg, state |
 
 The cleaner maps each swatch to a CSS token, so light and dark, and a
-theme later, come free; any other colour fails the build.
+theme later, come free; any other colour fails the build. The `state`
+swatch draws in the colour of the tile's state: grey while off, its
+tone's colour while on. The style guide, for whoever draws tiles, is
+[core/schematics/README.md](../core/schematics/README.md).
 
 ### Building
 
@@ -211,8 +223,8 @@ theme later, come free; any other colour fails the build.
 - cleans what design tools add
 - removes what a tile must not do: scripts, `on*` handlers,
   `foreignObject`, links outside the file, `@import`
-- checks each tile's size and ports against the grid, its layers'
-  names against the roles, and its colours against the swatches
+- checks each tile against its spec: its size, and the roles it must
+  have; and its colours against the swatches
 - writes `var/schematics-preview.html`: each tile, and sample schematics
   of each layout, in light and dark, with made-up values, in every state
 
@@ -270,6 +282,9 @@ interface Schematic {
 
   /** The tiles placed on it. */
   tiles: PlacedTile[];
+
+  /** The value tags placed in its bands. */
+  tags: PlacedTag[];
 }
 
 /** A tile, where it goes, and what fills it. */
@@ -288,8 +303,21 @@ interface PlacedTile {
   /** The asset it draws, if not the one asked for: a plant's. */
   assetId?: string;
 
-  /** The point filling each of its slots, by the slot's anchor. */
+  /**
+   * The point filling each of its slots, by slot: "main" for a
+   * role without one, "sp" for `val-sp`.
+   */
   slots: Record<string, string>;
+}
+
+/** A value tag, where it goes, and whose value it shows. */
+interface PlacedTag {
+  /** The cell it is centred in, in a tag band. */
+  col: number;
+  row: number;
+
+  /** The point whose value it shows. */
+  pointId: string;
 }
 ```
 
@@ -416,7 +444,7 @@ Astra's, so an integrator's tiles are as safe as Astra's own. Each
 replaces Astra's tile of its name.
 
 Astra's tile of a name is the contract for that name: an ext's must fit
-the same cells, with the same ports and anchors, so the layout never
+the same cells, with the same ports and roles, so the layout never
 knows who drew a tile. Astra does not start if:
 
 - an ext's tile has a name no tile of Astra's has, as nothing would draw

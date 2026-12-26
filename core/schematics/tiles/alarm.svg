@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <g id="alarm">
+    <circle cx="31" cy="9" r="7" fill="#5b4bd6" stroke="#ffffff" stroke-width="2"/>
+    <line x1="31" y1="5.5" x2="31" y2="9.5" stroke="#ffffff" stroke-width="2"/>
+    <circle cx="31" cy="12.5" r="1" fill="#ffffff"/>
+  </g>
+</svg>

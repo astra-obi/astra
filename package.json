@@ -16,6 +16,7 @@
     "astra": "node core/astra/src/main.ts",
     "doc": "node tools/astradoc/src/main.ts",
     "icons": "node tools/icons/src/main.ts",
+    "schematics": "node tools/schematics/src/main.ts",
     "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json && tsc -p tsconfig.shared.json",
     "test": "npm run typecheck && node --test \"core/*/test/*.test.ts\" \"dx/*/test/*.test.ts\" \"apps/*/test/*.test.ts\" \"tools/*/test/*.test.ts\""
   },
