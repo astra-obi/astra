@@ -3,11 +3,11 @@
 
 //
 // Builds the preview page for tiles, so a designer can see them
-// before Astra draws them. It shows a sample VAV, drawn the way
-// the app draws it, in a few states. Then it shows every tile
-// off and on, with connectors in all four turns and their ports
-// marked. An ext's tiles appear next to the ones they replace.
-// Light and dark are shown side by side.
+// before Astra draws them. It shows a sample VAV, laid out and
+// drawn the way the app does it, in a few states. Then it shows
+// every tile off and on, with connectors in all four turns and
+// their ports marked. An ext's tiles appear next to the ones
+// they replace. Light and dark are shown side by side.
 //
 // The page uses the app's own tokens and schematic.css, so what
 // it shows is what the app will show.
@@ -17,6 +17,8 @@ import { readFileSync } from "node:fs";
 import {
   drawSchematic, type PlacedTile, type Schematic, type SchematicTone, type TileLook,
 } from "@astra-obi/shared/internal/schematic";
+import { BlockTileLayout } from "@astra-obi/shared/internal/tile-layout";
+import { Proj } from "@astra-obi/shared/proj";
 import { TILE_CELL, TILE_SPECS, type Tile, type TileSet, type TileSpec } from "@astra-obi/shared/internal/tile";
 import { escapeXml } from "../../icons/src/xml.ts";
 import { PATHS } from "./build.ts";
@@ -60,73 +62,65 @@ export function previewHtml(astra: TileSet, ext?: { dir: string; tiles: TileSet 
 // Sample VAV
 //////////////////////////////////////////////////////////////////////////
 
-/** Points of the sample VAV, with their values in each state. */
-const POINTS: Record<string, { name: string; on: string; off: string; pct?: number }> = {
-  "s.1.1": { name: "Airflow", on: "320 L/s", off: "0 L/s" },
-  "s.1.2": { name: "Damper", on: "38 %", off: "0 %", pct: 0.38 },
-  "s.1.3": { name: "Fan", on: "On", off: "Off" },
-  "s.1.4": { name: "Reheat", on: "22 %", off: "0 %", pct: 0.22 },
-  "s.1.5": { name: "Inlet air", on: "13.1 °C", off: "13.1 °C" },
-  "s.1.6": { name: "Supply air", on: "18.4 °C", off: "13.4 °C" },
-  "s.1.7": { name: "Space", on: "21.9 °C", off: "21.9 °C" },
-  "s.1.8": { name: "Setpoint", on: "Set 22.0 °C", off: "Set 22.0 °C" },
-};
+/** A point of the sample VAV, with its value in each state. */
+interface SamplePoint {
+  /** Name, which its tag shows. */
+  name: string;
 
-/**
- * A fan-powered VAV with reheat, laid out by hand as the air
- * layout will lay it out. Each duct takes the airflow point, so
- * it shows air moving while there is any.
- */
-export const SAMPLE_VAV: Schematic = {
-  cols: 15,
-  rows: 4,
-  tiles: [
-    { tile: "space", col: 9, row: 0, turn: 0, label: "Room 101", slots: { main: "s.1.7", sp: "s.1.8" } },
-    ...lane([
-      "duct-end", "duct", "duct", "damper", "duct", "duct", "duct", "fan",
-      "duct", "duct", "duct", "coil", "duct", "duct", "duct-end",
-    ]),
-    { tile: "probe", col: 1, row: 2, turn: 0, slots: {} },
-    { tile: "probe", col: 13, row: 2, turn: 0, slots: {} },
-    { tile: "alarm", col: 7, row: 2, turn: 0, slots: { main: "s.1.3" } },
-  ],
-  tags: [
-    { col: 3, row: 1, pointId: "s.1.2" },
-    { col: 7, row: 1, pointId: "s.1.3" },
-    { col: 11, row: 1, pointId: "s.1.4" },
-    { col: 1, row: 3, pointId: "s.1.5" },
-    { col: 7, row: 3, pointId: "s.1.1" },
-    { col: 13, row: 3, pointId: "s.1.6" },
-  ],
-};
+  /** Novant point type. */
+  type: string;
 
-/** Return the tiles of the VAV's duct, in row 2. */
-function lane(names: string[]): PlacedTile[] {
-  const parts: Record<string, { tone: SchematicTone; point: string }> = {
-    damper: { tone: "supply", point: "s.1.2" },
-    fan: { tone: "run", point: "s.1.3" },
-    coil: { tone: "heat", point: "s.1.4" },
-  };
-  return names.map((tile, col) => {
-    const outlet = tile === "duct-end" && col === names.length - 1;
-    const part = parts[tile];
-    return {
-      tile, col, row: 2, turn: outlet ? 180 : 0, tone: part?.tone ?? "supply",
-      ...outlet ? { reverse: true } : {},
-      slots: { main: part?.point ?? "s.1.1" },
-    };
-  });
+  /** Its value while the VAV is heating, and while it is off. */
+  on: string;
+  off: string;
+
+  /** Its value as a fraction while heating, if a percent. */
+  pct?: number;
+
+  /** Its props, such as `modifier`. */
+  props?: Record<string, string>;
 }
+
+/** Points of the sample VAV, as one source's, ids "s.1.1" on. */
+const SAMPLE_POINTS: SamplePoint[] = [
+  { name: "Space temp", type: "zone_air_temp_sensor", on: "21.9 °C", off: "21.9 °C" },
+  { name: "Space setpoint", type: "zone_air_temp_setpoint", on: "Set 22.0 °C", off: "Set 22.0 °C" },
+  { name: "Inlet air", type: "inlet_air_temp_sensor", on: "13.1 °C", off: "13.1 °C" },
+  { name: "Airflow", type: "discharge_air_flow_sensor", on: "320 L/s", off: "0 L/s" },
+  { name: "Damper", type: "damper_sensor", on: "38 %", off: "0 %", pct: 0.38 },
+  { name: "Fan", type: "fan_run_sensor", on: "On", off: "Off" },
+  { name: "Fan alarm", type: "fan_run_sensor", on: "Normal", off: "Normal", props: { modifier: "alarm" } },
+  { name: "Reheat", type: "hot_water_valve_sensor", on: "22 %", off: "0 %", pct: 0.22 },
+  { name: "Supply air", type: "discharge_air_temp_sensor", on: "18.4 °C", off: "13.4 °C" },
+];
+
+/** A project with just the sample VAV and the room it serves. */
+const SAMPLE_PROJ = new Proj({
+  meta: { id: 1, name: "Sample", version: "1", city: "", tz: "New_York", currency: "USD" },
+  zones: [],
+  spaces: [{ id: "sp.1", name: "Room 101", type: "room", parentZoneIds: [], containsAssetIds: [],
+    fedByAssetIds: ["a.1"], props: {} }],
+  assets: [{ id: "a.1", name: "VAV 1-01", type: "mech.vav", parentZoneIds: [], fedByAssetIds: [],
+    sourceIds: ["s.1"], props: {} }],
+  sources: [{ id: "s.1", name: "VAV 1-01", type: "bacnet", addr: "", enabled: true, bound: true,
+    sourceMapId: "sm.1", parentAssetId: "a.1" }],
+  sourceMaps: [{ id: "sm.1", name: "VAV", points: SAMPLE_POINTS.map((p, i) => ({
+    id: i + 1, name: p.name, type: p.type, addr: "", kind: "num" as const, writable: false, props: p.props ?? {},
+  })) }],
+});
+
+/** The sample VAV, laid out as the app lays it out. */
+export const SAMPLE_VAV: Schematic = new BlockTileLayout().layout(SAMPLE_PROJ, SAMPLE_PROJ.asset("a.1")!)!;
 
 /** A state to draw the sample VAV in. */
 interface VavState {
   /** Caption above it. */
   name: string;
 
-  /** Whether its points read their on values. */
+  /** Whether its points read their heating values. */
   on: boolean;
 
-  /** Ids of points with a fault. */
+  /** Names of points with a fault, or whose alarm is on. */
   faults: string[];
 }
 
@@ -134,19 +128,20 @@ interface VavState {
 const VAV_STATES: VavState[] = [
   { name: "Off", on: false, faults: [] },
   { name: "Heating", on: true, faults: [] },
-  { name: "Fan fault, with its alarm", on: false, faults: ["s.1.3"] },
+  { name: "Fan fault, with its alarm", on: false, faults: ["Fan", "Fan alarm"] },
 ];
 
 /** Return the sample VAV drawn with `tiles`, in `state`. */
 function vav(tiles: TileSet, state: VavState): string {
-  const val = (id: string) => state.on ? POINTS[id].on : POINTS[id].off;
+  const point = (id: string) => SAMPLE_POINTS[Number(id.split(".")[2]) - 1];
+  const val = (id: string) => state.on ? point(id).on : point(id).off;
   const look = (p: PlacedTile): TileLook => {
     const main = p.slots.main;
     if (main === undefined) return {};
-    const fault = state.faults.includes(main);
+    const fault = state.faults.includes(point(main).name);
     return {
-      state: fault ? "fault" : state.on ? "on" : "off",
-      pct: state.on ? POINTS[main].pct : undefined,
+      state: fault && p.tile !== "alarm" ? "fault" : state.on ? "on" : "off",
+      pct: state.on ? point(main).pct : undefined,
       alarm: fault,
       vals: Object.fromEntries(Object.entries(p.slots).map(([slot, id]) => [slot, val(id)])),
     };
@@ -154,7 +149,7 @@ function vav(tiles: TileSet, state: VavState): string {
   const svg = drawSchematic(SAMPLE_VAV, tiles, {
     label: "VAV 1-01",
     look,
-    tagText: (t) => ({ name: POINTS[t.pointId].name, val: val(t.pointId) }),
+    tagText: (t) => ({ name: point(t.pointId).name, val: val(t.pointId) }),
   });
   return `<p class="note">${escapeXml(state.name)}</p><div class="vav">${svg}</div>`;
 }

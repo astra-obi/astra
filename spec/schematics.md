@@ -2,8 +2,8 @@
 
 How Astra draws equipment: a schematic, a diagram of an asset with its
 live values in place, its parts moving and coloured by state. Status:
-being built. The tiles, their checks, and drawing a schematic are
-done; the tile layout is next.
+being built. The tiles, their checks, drawing a schematic, and the
+layout of a VAV are done; showing it live in the app is next.
 
 A schematic is not drawn by hand for each asset. Astra assembles it from
 tiles, small SVG drawings of parts, such as a damper, a fan, a coil, or a
@@ -161,8 +161,8 @@ it. A slot never takes an alarm, a limit, an offset, a runtime, a
 simulation, or a setpoint for when a space is empty or on standby. Of the
 rest, it prefers the point whose `modifier` is "effective", then a plain
 one, then one for the occupied schedule, then a local one; and a meter's
-total or average over a single phase. These are the rules of
-`schematicPoints` in app-equip today, which move into the tile layout.
+total or average over a single phase. These rules are `pickPoint`, used
+by every layout.
 
 A section draws if any of its slots is filled; a slot no point fills
 leaves its tag out.
@@ -258,18 +258,18 @@ Laying out and drawing are apart, joined by plain data, a `Schematic`:
  model ──▶ TileLayout ──▶ Schematic ──▶ schematic(), with the tiles ──▶ SVG
 ```
 
-The server lays out; the browser draws. A `TileLayout` takes an asset
-and its project, and returns its schematic: the tiles, where each goes on
-the grid, and which point fills each slot.
+Both happen in the browser, which already has the project from
+`cx.proj()` and the tiles as JSON. A `TileLayout` takes an asset and its
+project, and returns its schematic: the tiles, where each goes on the
+grid, and which point fills each slot. `drawSchematic` turns that into
+SVG. Both are plain functions of their inputs, with no I/O, so both are
+tested in Node.
 
 ```ts
 /** What lays out the schematic of an asset. */
 interface TileLayout {
   /** Return the schematic of `asset` in `proj`; undefined if none. */
   layout(proj: Proj, asset: Asset): Schematic | undefined;
-
-  /** Return the names of every tile it may place. */
-  tiles(): readonly string[];
 }
 
 /** A schematic laid out: plain data. */
@@ -323,33 +323,32 @@ interface PlacedTag {
 }
 ```
 
-`GET /data/proj/{proj}/schematic/{asset}` returns an asset's `Schematic`.
-A schematic depends only on the model, so the server keeps it until the
-project's version changes.
+Laying out one asset takes no time worth saving, so nothing caches it,
+and there is no route for it.
 
 Astra has one `TileLayout`, `BlockTileLayout`, named for the block model
-it reads: the four layouts, and their tables. Like the dx, the
-`TileLayout` is internal, in `@astra-obi/server/internal/tile-layout`,
-and `main.ts` creates the one Astra uses, and hands it to core, as it
-does each `NovantDx`. So another could replace it, one day, in code: a
-better one, or one served by Novant; never from astra.json, or an ext.
+it reads: the four layouts, and their tables. It is internal, in
+`@astra-obi/shared/internal/tile-layout`. The interface is there so
+another could replace it one day, in code, but never from astra.json or
+an ext.
 
-At startup, Astra checks that its tiles include every tile its
-`TileLayout` may place, so a missing tile is an error then, not on an
-asset's page.
+An ext can only replace tiles, never remove them, so every tile a layout
+places always exists. A test lays out sample assets and draws them with
+Astra's tiles, so a layout that places a tile Astra doesn't have fails
+`npm test`.
 
 The `Schematic` is the contract between laying out and drawing: the
 browser draws whatever one it is given, from any `TileLayout`. Its
-shape has no version: the server and the browser always come from the
-same install, as with every other `/data` route.
+shape has no version, as the layout and the drawing always ship
+together.
 
 ## Showing a schematic
 
-`schematic(cx, asset)`, in core's client, returns the asset's schematic:
-it reads its `Schematic` from the server, and the tiles, once, puts the
-tiles inline in the page where it says, so CSS can style and code update
-them, and keeps their values live through `cx.watchVals()`, as the value
-list does now. Being core, any app can show one: a VAV's in a comfort
+`schematic(cx, asset)`, in core's client, returns the asset's schematic.
+It lays the asset out from `cx.proj()`, loads the tiles once, and draws
+the schematic inline in the page, so CSS can style it and code can
+update it. Then it keeps its values live through `cx.watchVals()`, as
+the value list does now. Being core, any app can show one: a VAV's in a comfort
 app's popup.
 
 | What    | How                                                                                         |
@@ -534,15 +533,15 @@ for a set of tiles shared by many sites.
 
 | Where              | What                                                                                    |
 |--------------------|-----------------------------------------------------------------------------------------|
-| `core/shared`      | `Schematic`, `PlacedTile`, the tones; `drawSchematic`, which turns one into SVG         |
-| `core/server`      | `TileLayout`, `BlockTileLayout`, its tables, filling slots; the tiles; the routes       |
+| `core/shared`      | `TileLayout`, `BlockTileLayout`, its tables, `pickPoint`; `Schematic`; `drawSchematic`  |
+| `core/server`      | serves the tiles, Astra's and any ext's, as one file                                    |
 | `core/client`      | `schematic(cx, asset)`, which keeps a drawn schematic live; `schematic.css`; the tokens |
 | `core/schematics/` | Astra's tiles, the grid template, a style guide README                                  |
 | `tools/schematics` | cleans, checks, builds, previews; shares the XML parser of `tools/icons`                |
 | `apps/app-equip`   | shows `schematic()` on the asset page                                                   |
 
-A `TileLayout` returns plain data, and the browser only draws it, so
-the layouts are tested in Node, without a browser.
+Laying out and drawing are plain functions in shared code, so both are
+tested in Node, without a browser.
 
 ## Order
 

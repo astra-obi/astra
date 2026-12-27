@@ -25,7 +25,7 @@ describe("Astra's tiles", () => {
     for (const [, svg] of diagrams) {
       assert.equal(svg.match(/data-tile="duct-end"/g)?.length, 2);
       assert.match(svg, /data-tile="duct-end"[^>]*data-turn="180" data-reverse/);
-      assert.match(svg, /data-tile="space"[^>]*translate\(360 0\)/);
+      assert.match(svg, /data-tile="space"[^>]*translate\(\d+ 0\)/);
       assert.match(svg, /data-slot="sp"/);
       assert.ok(svg.indexOf('data-tile="fan"') < svg.indexOf('data-tile="coil"'));
     }
