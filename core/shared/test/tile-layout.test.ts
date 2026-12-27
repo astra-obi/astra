@@ -195,13 +195,196 @@ describe("BlockTileLayout for a VAV", () => {
 
   test("a CAV is laid out as a VAV is, and other types not yet", () => {
     assert.deepEqual(layout(TRANE, "mech.cav"), layout(TRANE));
-    assert.equal(layout(TRANE, "mech.ahu"), undefined);
+    assert.equal(layout(TRANE, "mech.chiller"), undefined);
   });
 
   test("every schematic it lays out draws with Astra's tiles", () => {
     const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
     for (const points of [TRANE, FAN_POWERED, [pt("temp", "zone_air_temp_sensor")], []]) {
       assert.doesNotThrow(() => drawSchematic(layout(points)!, tiles));
+    }
+  });
+});
+
+/** A built-up AHU's points, as Lumon's AHU-1 has them. */
+const BUILT_UP = [
+  pt("dat", "discharge_air_temp_sensor"),
+  pt("dat-sp", "discharge_air_temp_setpoint"),
+  pt("mat", "mixed_air_temp_sensor"),
+  pt("rat", "return_air_temp_sensor"),
+  pt("sf-cmd", "discharge_fan_run_cmd"),
+  pt("sf", "discharge_fan_run_sensor"),
+  pt("sf-speed", "discharge_fan_speed_cmd"),
+  pt("rf", "return_fan_run_cmd"),
+  pt("rf-speed", "return_fan_speed_cmd"),
+  pt("dsp", "discharge_air_pressure_sensor"),
+  pt("dsp-sp", "discharge_air_pressure_setpoint"),
+  pt("oad", "outside_damper_cmd"),
+  pt("chw", "chilled_water_valve_cmd"),
+  pt("preheat", "preheat_valve_cmd"),
+  pt("filter", "filter_pressure_sensor"),
+  pt("freeze", "freeze_sensor"),
+];
+
+/**
+ * A packaged AHU's points, as STM's L-AC-1 has them: DX
+ * cooling and heating by capacity, a filter's state with its
+ * alarm, and the space it serves.
+ */
+const PACKAGED = [
+  pt("oat", "outside_air_temp_sensor", { modifier: "effective" }),
+  pt("dat", "discharge_air_temp_sensor", { modifier: "effective" }),
+  pt("mat", "mixed_air_temp_sensor"),
+  pt("rat", "return_air_temp_sensor"),
+  pt("sf", "fan_run_sensor"),
+  pt("sf-alarm", "fan_run_sensor", { modifier: "alarm" }),
+  pt("sf-speed", "supply_fan_speed_cmd"),
+  pt("oad", "outside_damper_cmd"),
+  pt("cool", "cool_cmd"),
+  pt("heat", "heat_cmd"),
+  pt("filter", "filter_sensor"),
+  pt("filter-hours", "filter_sensor", { modifier: "runtime" }),
+  pt("filter-alarm", "filter_sensor", { modifier: "alarm" }),
+  pt("dsp", "discharge_air_pressure_sensor", { modifier: "effective" }),
+  pt("dsp-high", "discharge_air_pressure_sensor", { limit: "max", modifier: "alarm" }),
+  pt("temp", "zone_air_temp_sensor", { modifier: "effective" }),
+  pt("sp", "zone_air_temp_setpoint", { modifier: "effective" }),
+];
+
+/** A DOAS's points: outside air only, so no return duct. */
+const OUTSIDE_ONLY = [
+  pt("oat", "outside_air_temp_sensor"),
+  pt("sf", "fan_run_sensor"),
+  pt("chw", "chilled_water_valve_cmd"),
+  pt("hw", "hot_water_valve_cmd"),
+  pt("dat", "discharge_air_temp_sensor"),
+];
+
+/** Rows of an AHU with a return duct. */
+const RET = 1;
+const SUPPLY = 3;
+
+/** Return the tiles of `s` in row `r` as [col, name]. */
+function cells(s: Schematic, r: number): [number, string][] {
+  return s.tiles.filter((t) => t.row === r).sort((a, b) => a.col - b.col).map((t) => [t.col, t.tile]);
+}
+
+/** Return the tags of `s` in row `r` as [col, point name]. */
+function tagsIn(s: Schematic, r: number, points: Omit<SourceMapPoint, "id">[]): [number, string][] {
+  return s.tags.filter((t) => t.row === r).sort((a, b) => a.col - b.col)
+    .map((t) => [t.col, points[Number(t.pointId.split(".")[2]) - 1].name]);
+}
+
+describe("BlockTileLayout for an AHU", () => {
+  test("draws its supply parts in the order air reaches them, past the mixing box", () => {
+    const s = layout(BUILT_UP, "mech.ahu")!;
+    const parts = s.tiles.filter((t) => t.row === SUPPLY && !["duct", "duct-end", "probe"].includes(t.tile));
+    assert.deepEqual(parts.map((t) => [t.col, t.tile, t.tone]), [
+      [3, "damper", "outside"],
+      [9, "filter", "supply"],
+      [12, "coil", "heat"],
+      [15, "coil", "cool"],
+      [18, "fan", "run"],
+    ]);
+    const mix = s.tiles.find((t) => t.tile === "mixing-box")!;
+    assert.deepEqual([mix.col, mix.row], [5, RET]);
+    assert.deepEqual([s.title, s.cols, s.rows], ["Supply and return air", 24, 5]);
+  });
+
+  test("tags its supply parts above the supply duct, and its sensors below", () => {
+    const s = layout(BUILT_UP, "mech.ahu")!;
+    assert.deepEqual(tagsIn(s, 2, BUILT_UP), [[3, "oad"], [9, "filter"], [12, "preheat"], [15, "chw"], [18, "sf-speed"]]);
+    assert.deepEqual(tagsIn(s, 4, BUILT_UP), [[6, "mat"], [19, "dat"], [22, "dsp"]]);
+  });
+
+  test("runs its return duct right to left above, with its tags above it", () => {
+    const s = layout(BUILT_UP, "mech.ahu")!;
+    const ret = s.tiles.filter((t) => t.row === RET && t.tile !== "mixing-box");
+    assert.ok(ret.filter((t) => t.tile !== "probe" && t.col !== 23).every((t) => t.reverse));
+    assert.deepEqual(cells(s, RET).filter(([, t]) => t !== "duct"), [
+      [0, "duct-end"], [5, "mixing-box"], [19, "fan"], [22, "probe"], [23, "duct-end"],
+    ]);
+    assert.equal(s.tiles.find((t) => t.tile === "probe" && t.row === RET)?.turn, 180);
+    assert.deepEqual(tagsIn(s, 0, BUILT_UP), [[19, "rf-speed"], [22, "rat"]]);
+  });
+
+  test("air takes the outside, return, mixed, then discharge temperature", () => {
+    const points = PACKAGED;
+    const s = layout(points, "mech.ahu")!;
+    const air = (col: number, r = SUPPLY) => s.tiles.find((t) => t.col === col && t.row === r && t.tile !== "probe"
+      && t.tile !== "alarm")?.slots.air;
+    assert.equal(air(1), id(points, "oat"));
+    assert.equal(air(5, RET), id(points, "rat"));
+    assert.equal(air(7), id(points, "mat"));
+    assert.equal(air(12), id(points, "dat"));
+    assert.equal(air(10, RET), id(points, "rat"));
+  });
+
+  test("draws a packaged unit's DX cooling and heating as coils, and its space past the outlet", () => {
+    const s = layout(PACKAGED, "mech.ahu")!;
+    assert.deepEqual(tagsIn(s, 2, PACKAGED), [[3, "oad"], [9, "filter"], [12, "cool"], [15, "heat"], [18, "sf-speed"]]);
+    const space = s.tiles.find((t) => t.tile === "space")!;
+    assert.deepEqual([space.col, space.row, space.slots], [24, SUPPLY, { main: id(PACKAGED, "temp"), sp: id(PACKAGED, "sp") }]);
+    assert.equal(s.cols, 28);
+  });
+
+  test("badges the filter, the fan, and the duct static for their alarms", () => {
+    const s = layout(PACKAGED, "mech.ahu")!;
+    const alarms = s.tiles.filter((t) => t.tile === "alarm").map((t) => [t.col, t.slots.main]);
+    assert.deepEqual(alarms, [
+      [9, id(PACKAGED, "filter-alarm")],
+      [18, id(PACKAGED, "sf-alarm")],
+      [22, id(PACKAGED, "dsp-high")],
+    ]);
+  });
+
+  test("a mixing box shows its return damper only if it has one, tagged beside it", () => {
+    const points = [...BUILT_UP, pt("rad", "return_damper_cmd")];
+    const s = layout(points, "mech.ahu")!;
+    assert.deepEqual(s.tiles.find((t) => t.tile === "mixing-box")!.slots,
+      { main: id(points, "sf"), damper: id(points, "rad"), air: id(points, "rat") });
+    assert.deepEqual(tagsIn(s, 2, points).find(([, n]) => n === "rad"), [6.5, "rad"]);
+    assert.equal(layout(BUILT_UP, "mech.ahu")!.tiles.find((t) => t.tile === "mixing-box")!.slots.damper, undefined);
+  });
+
+  test("an exhaust damper goes on the return duct, over the outside damper", () => {
+    const points = [...BUILT_UP, pt("ead", "exhaust_damper_cmd")];
+    const s = layout(points, "mech.ahu")!;
+    assert.deepEqual(cells(s, RET).find(([c]) => c === 3), [3, "damper"]);
+    assert.deepEqual(tagsIn(s, 0, points)[0], [3, "ead"]);
+  });
+
+  test("one with only outside air has no return duct or mixing box", () => {
+    const s = layout(OUTSIDE_ONLY, "mech.doas")!;
+    assert.deepEqual([s.title, s.rows], ["Supply air", 3]);
+    assert.deepEqual(row(s, LANE, (t) => !isOverlay(t)), [
+      "duct-end", "duct",
+      "duct", "coil", "duct",
+      "duct", "coil", "duct",
+      "duct", "fan", "duct",
+      "duct-end",
+    ]);
+    assert.ok(s.tiles.every((t) => t.row === LANE));
+  });
+
+  test("tags in a row are three cells apart, but the return damper's is nearer", () => {
+    const cases = [BUILT_UP, PACKAGED, OUTSIDE_ONLY, [...BUILT_UP, pt("rad", "return_damper_cmd"),
+      pt("ead", "exhaust_damper_cmd")], [pt("rat", "return_air_temp_sensor"), pt("rf", "return_fan_run_cmd")]];
+    for (const points of cases) {
+      const s = layout(points, "mech.ahu")!;
+      for (const a of s.tags) {
+        for (const b of s.tags) {
+          const near = a.label === "Return damper" || b.label === "Return damper" ? 2 : 3;
+          if (a !== b && a.row === b.row) assert.ok(Math.abs(a.col - b.col) >= near, JSON.stringify([a, b]));
+        }
+      }
+    }
+  });
+
+  test("every schematic it lays out draws with Astra's tiles", () => {
+    const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
+    for (const points of [BUILT_UP, PACKAGED, OUTSIDE_ONLY, []]) {
+      assert.doesNotThrow(() => drawSchematic(layout(points, "mech.ahu")!, tiles));
     }
   });
 });

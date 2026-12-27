@@ -2,8 +2,9 @@
 
 How Astra draws equipment: a schematic, a diagram of an asset with its
 live values in place, its parts moving and coloured by state. Status:
-being built. A VAV or CAV shows a live schematic on its asset page;
-other types show a placeholder until their layouts are built.
+being built. A VAV, CAV, AHU, RTU, DOAS, or MAU shows a live schematic
+on its asset page; other types show a placeholder until their layouts
+are built.
 
 A schematic is not drawn by hand for each asset. Astra assembles it from
 tiles, small SVG drawings of parts, such as a damper, a fan, a coil, or a
@@ -47,8 +48,9 @@ size, but its text never scales: it is always the page's size, 12px
 captions and 13px values. Outlines thicken only up to 1.25 times, so a
 large schematic isn't heavy. Since the text stays small, the tag bands
 are cut to the text in them, so a large schematic has no empty band
-above or below it. The drawing never goes below one unit to a pixel,
-where its text would crowd; a narrower stage scrolls.
+above or below it. The drawing shrinks to fit too, but never below 0.8
+of its size, where tags three cells apart would crowd; a narrower stage
+scrolls.
 
 A schematic has a title, which says what it shows, such as "Airflow and
 reheat". The layout writes it from the parts it drew, and a page can use
@@ -77,16 +79,32 @@ outside air → OA damper → mixing box → filter → preheat → heat wheel
 
 - A section is drawn if the asset has points for it: an outside air
   damper's point draws the OA damper; a preheat valve's, the preheat coil.
-- A return or exhaust fan, or a return air temperature, adds a second
-  lane above, of return and exhaust air; the mixing box is the one tile
-  across both lanes.
+- A return fan, return or exhaust damper, or return air temperature adds
+  a second lane above, the return duct, which runs right to left: in
+  from the space past the return air probe and the return fan, then out
+  past the exhaust damper, above the OA damper. The mixing box is the one
+  tile across both lanes, with the return damper in it.
 - A sensor is a probe, a dot on the duct between sections, with its tag:
-  mixed air temperature after the mixing box; discharge temperature and
-  duct static pressure after the fan.
-- The train ends in the asset's space, its parent, by name: the space's
-  temperature, and its setpoints.
+  outside air temperature at the inlet; mixed air temperature after the
+  mixing box; discharge temperature and duct static pressure after the
+  fan.
+- Parts on the supply duct are tagged above it, and sensors below it.
+  Everything on the return duct is tagged above it, so its probes are
+  turned to point up at their tags.
+- Tags in a row are three cells apart, so that at the smallest the
+  drawing goes, their text still has room. The return damper's tag sits
+  beside the mixing box, a little nearer.
+- The air in each length of duct takes the temperature measured there:
+  outside air up to the mixing box, return air in it, mixed air after it,
+  and discharge air from the first coil that changes it.
+- The train ends in the space the asset serves, by name, with the space's
+  temperature and setpoint, if it has points for them.
 - What feeds the asset labels its inlet: "From AHU-1". A coil fed by a
   pump says so: "CHW from CHWP-1", where the air side meets the water.
+
+An AHU, RTU, DOAS, and MAU are laid out this way. Heat wheels,
+humidifiers, and exhaust fans aren't drawn yet, and the return fan is
+drawn facing the way the supply fan does.
 
 A VAV is a short train: inlet, damper, a fan if it has one, reheat coil,
 space.
@@ -403,7 +421,8 @@ user who wants hot water drawn in red changes one token.
 ### The rules
 
 1. A tile is on while the point in its main slot is on: true, a
-   state other than off, or a number above zero. A tile with no main
+   number above zero, or a named state other than one that means off,
+   such as "Off", "Stopped", "Idle", or "Closed". A tile with no main
    point is always off.
 2. While a tile is on, its `state` swatch takes its tone's colour.
    While it is off, or if it has no tone, it takes the off colour.
@@ -582,8 +601,8 @@ tested in Node, without a browser.
 1. The grid, the tile format, the build and checks, the preview, the
    `TileLayout` and `Schematic`, and the air layout, for a VAV: all that
    the layouts share.
-2. The board: cheap, and every type without another layout gets it.
-3. The AHU: the return lane, the mixing box, probes.
+2. The AHU: the return lane, the mixing box, probes.
+3. The board: cheap, and every type without another layout gets it.
 4. The water layout: banks, headers, a plant from what feeds what, tried
    on Lumon's and STM's.
 5. One-line, later: few projects have the data yet.

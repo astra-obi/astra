@@ -140,6 +140,218 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
   return { title: sayList(named), cols, rows: 3, tiles, tags };
 }
 
+//////////////////////////////////////////////////////////////////////////
+// handlerLayout
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return the schematic of air handler `asset`, such as an AHU,
+ * from its `points`.
+ *
+ * Its supply duct runs left to right: outside air in, through
+ * its outside damper, then a part for each of `HANDLER_PARTS`
+ * it has points for, then out past its discharge sensors. The
+ * space it serves comes after the outlet, as for a VAV.
+ *
+ * An air handler with a return fan, return air temperature, or
+ * return or exhaust damper has a return duct too, above the
+ * supply, which runs right to left: in from the space, through
+ * the return fan, to the mixing box, and out past the exhaust
+ * damper. The mixing box joins the two, with the return damper
+ * between them.
+ *
+ * Supply parts are tagged above the supply duct, and its sensors
+ * below it. Return parts and sensors are tagged above the return
+ * duct, so its probes are turned to point up. Tags in a row are
+ * at least three cells apart, so their text has room, but the
+ * return damper's sits beside the mixing box, a little nearer.
+ */
+export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]): Schematic {
+  const pick = (types: readonly string[]) => pickPoint(points, types);
+  const lane: LaneTile[] = [];
+  const band: Tag[] = [];
+  const below: Tag[] = [];
+  const top: Tag[] = [];
+  const overlays: Overlay[] = [];
+
+  const supplyFan = pick(SUPPLY_FAN) ?? pick(SUPPLY_FAN_SPEED);
+  const returnFan = pick(RETURN_FAN) ?? pick(RETURN_FAN_SPEED);
+  const outsideDamper = pick(OUTSIDE_DAMPER);
+  const returnDamper = pick(RETURN_DAMPER);
+  const exhaustDamper = pick(EXHAUST_DAMPER);
+  const outside = pick(OUTSIDE_TEMP);
+  const mixed = pick(MIXED_TEMP);
+  const ret = pick(RETURN_TEMP);
+  const discharge = pick(DISCHARGE_TEMP);
+  const hasReturn = [returnFan, returnDamper, exhaustDamper, ret].some((p) => p !== undefined);
+  const row = hasReturn ? { top: 0, ret: 1, band: 2, lane: 3, below: 4 } : { top: 0, ret: 0, band: 0, lane: 1, below: 2 };
+
+  // Badge column `col` of row `r` if it has an alarm on `types`.
+  const alarm = (col: number, types: readonly string[], r = row.lane) => {
+    const found = alarmPoints(points, types)[0];
+    if (found !== undefined) overlays.push({ tile: "alarm", col, row: r, point: found });
+  };
+
+  // Probe column `col` of the supply duct for the first of
+  // `types` it has, tagged below it as `label`.
+  const probe = (col: number, types: readonly string[], label: string) => {
+    const point = pick(types);
+    if (point === undefined) return;
+    overlays.push({ tile: "probe", col, point });
+    below.push({ col, point, label });
+    alarm(col, types);
+  };
+
+  // Outside air in, through the outside damper. Its column
+  // holds the exhaust damper on the return duct, so there is
+  // one if either damper is.
+  lane.push({ tile: "duct-end" }, { tile: "duct" });
+  probe(1, OUTSIDE_TEMP, "Outside air");
+  let damperCol: number | undefined;
+  if (outsideDamper !== undefined || (hasReturn && exhaustDamper !== undefined)) {
+    damperCol = lane.length + 1;
+    const damper = outsideDamper === undefined ? { tile: "duct" }
+      : { tile: "damper", tone: "outside" as const, main: outsideDamper };
+    lane.push({ tile: "duct" }, damper, { tile: "duct" });
+    if (outsideDamper !== undefined) band.push({ col: damperCol, point: outsideDamper, label: "Outside damper" });
+    alarm(damperCol, OUTSIDE_DAMPER);
+  }
+
+  // The mixing box, then two lengths of duct, the first with
+  // the mixed air probe. The return damper's tag goes beside
+  // the box, over the gap between them.
+  let mix: number | undefined;
+  if (hasReturn) {
+    mix = lane.length;
+    lane.push({ tile: "mixing-box" }, { tile: "duct" }, { tile: "duct" });
+    probe(mix + 1, MIXED_TEMP, "Mixed air");
+    if (returnDamper !== undefined) band.push({ col: mix + 1.5, point: returnDamper, label: "Return damper" });
+  }
+
+  // Each part it has a point for, with a length of duct on each
+  // side, as for a VAV. A part with no state of its own, like a
+  // filter, flows while the supply fan runs.
+  let warmed: number | undefined;
+  for (const part of HANDLER_PARTS) {
+    const own = part.main === undefined ? undefined : pick(part.main);
+    const tagged = (part.tag === undefined ? undefined : pick(part.tag)) ?? own;
+    if (tagged === undefined) continue;
+    const col = lane.length + 1;
+    if (part.warms) warmed ??= col;
+    lane.push({ tile: "duct" }, { tile: part.tile, tone: part.tone, main: part.main === undefined ? supplyFan : own },
+      { tile: "duct" });
+    band.push({ col, point: tagged, label: part.label });
+    alarm(col, [...part.main ?? [], ...part.tag ?? []]);
+  }
+
+  // The discharge sensors, the first on the duct just past the
+  // last part, each three cells from the last tag below. Then
+  // room on the return duct for its fan and probe past the
+  // mixing box, and the outlet.
+  for (const [types, label] of DISCHARGE_PROBES) {
+    if (pick(types) === undefined) continue;
+    const col = Math.max(lane.length - 1, (below.at(-1)?.col ?? -3) + 3);
+    while (lane.length <= col) lane.push({ tile: "duct" });
+    probe(col, types, label);
+  }
+  while (mix !== undefined && lane.length < mix + (returnFan === undefined ? 3 : 6)) lane.push({ tile: "duct" });
+  const outlet = lane.length;
+  lane.push({ tile: "duct-end", outlet: true });
+
+  // Air takes the outside air temperature up to the mixing box,
+  // the return air temperature in it, and the mixed air
+  // temperature after it, until a part that changes it; then the
+  // discharge temperature.
+  const tempAt = (col: number) => {
+    if (warmed !== undefined && col >= warmed) return discharge;
+    if (mix === undefined) return outside ?? (warmed === undefined ? discharge : undefined);
+    if (col < mix) return outside;
+    if (col === mix) return ret;
+    return mixed ?? (warmed === undefined ? discharge : undefined);
+  };
+
+  const tiles: PlacedTile[] = [];
+  lane.forEach((t, col) => {
+    const duct = t.tile === "duct" || t.tile === "duct-end" || t.tile === "mixing-box";
+    tiles.push({
+      tile: t.tile, col, row: t.tile === "mixing-box" ? row.ret : row.lane, turn: t.outlet ? 180 : 0,
+      tone: t.tone ?? (mix !== undefined && col < mix ? "outside" : "supply"),
+      ...t.outlet ? { reverse: true } : {},
+      slots: slots({
+        main: duct ? supplyFan : t.main,
+        ...t.tile === "mixing-box" ? { damper: returnDamper } : {},
+        air: tempAt(col),
+      }),
+    });
+  });
+
+  // The return duct, right to left from above the outlet: in
+  // from the space, past the return air probe and return fan,
+  // over the mixing box, and out past the exhaust damper.
+  if (mix !== undefined) {
+    const moving = returnFan ?? supplyFan;
+    const fanCol = returnFan === undefined ? undefined : outlet - 4;
+    for (let col = 0; col <= outlet; col++) {
+      if (col === mix) continue;
+      const tone: SchematicTone = col < mix ? "exhaust" : "return";
+      const part: LaneTile = col === fanCol ? { tile: "fan", tone: "run", main: returnFan }
+        : col === damperCol && exhaustDamper !== undefined ? { tile: "damper", tone, main: exhaustDamper }
+        : { tile: col === 0 || col === outlet ? "duct-end" : "duct", tone, main: moving };
+      tiles.push({
+        tile: part.tile, col, row: row.ret, turn: col === outlet ? 180 : 0, tone: part.tone,
+        ...col === outlet ? {} : { reverse: true },
+        slots: slots({ main: part.main, air: ret }),
+      });
+    }
+    if (fanCol !== undefined) {
+      top.push({ col: fanCol, point: pick(RETURN_FAN_SPEED) ?? returnFan!, label: "Return fan" });
+      alarm(fanCol, [...RETURN_FAN, ...RETURN_FAN_SPEED], row.ret);
+    }
+    if (damperCol !== undefined && exhaustDamper !== undefined) {
+      top.push({ col: damperCol, point: exhaustDamper, label: "Exhaust damper" });
+      alarm(damperCol, EXHAUST_DAMPER, row.ret);
+    }
+    if (ret !== undefined) {
+      overlays.push({ tile: "probe", col: outlet - 1, row: row.ret, turn: 180, point: ret });
+      top.push({ col: outlet - 1, point: ret, label: "Return air" });
+      alarm(outlet - 1, RETURN_TEMP, row.ret);
+    }
+  }
+  for (const o of overlays) {
+    tiles.push({ tile: o.tile, col: o.col, row: o.row ?? row.lane, turn: o.turn ?? 0, slots: { main: o.point.id } });
+  }
+
+  // The space it serves, just past the outlet.
+  let cols = lane.length;
+  const zoneTemp = pick(ZONE_TEMP);
+  const zoneSp = pick(ZONE_SP);
+  if (zoneTemp !== undefined || zoneSp !== undefined) {
+    tiles.push({
+      tile: "space", col: cols, row: row.lane, turn: 0, label: spaceName(proj, asset),
+      slots: slots({ main: zoneTemp, sp: zoneSp }),
+    });
+    cols += SPACE_COLS;
+  }
+
+  const place = (tags: Tag[], r: number, align: PlacedTag["align"]) =>
+    tags.map((t) => ({ col: t.col, row: r, pointId: t.point.id, label: t.label, align }));
+  return {
+    title: hasReturn ? "Supply and return air" : "Supply air",
+    cols,
+    rows: hasReturn ? 5 : 3,
+    tiles,
+    tags: [
+      ...hasReturn ? place(top, row.top, "bottom") : [],
+      ...place(band, row.band, "bottom"),
+      ...place(below, row.below, "top"),
+    ],
+  };
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Support
+//////////////////////////////////////////////////////////////////////////
+
 /** Return `words` as a list: "Airflow, fan and reheat". */
 function sayList(words: readonly string[]): string {
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
@@ -190,13 +402,19 @@ interface Tag {
   label: string;
 }
 
-/** An overlay on the duct, before it is placed. */
+/** An overlay on a duct, before it is placed. */
 interface Overlay {
   /** Name of the tile: "probe" or "alarm". */
   tile: string;
 
   /** Column of its cell. */
   col: number;
+
+  /** Row of its cell, if not the supply duct's. */
+  row?: number;
+
+  /** Degrees it is turned, if any: 180 to point up. */
+  turn?: 180;
 
   /** The point it marks. */
   point: Point;
@@ -241,6 +459,34 @@ interface Part {
   warms?: boolean;
 }
 
+/** A part of an air handler, along its supply duct. */
+interface HandlerPart {
+  /** Name of its tile. */
+  tile: string;
+
+  /** Tone it takes while on, if it ever takes one. */
+  tone?: SchematicTone;
+
+  /** Caption of the tag above it: "Cooling". */
+  label: string;
+
+  /**
+   * Point types for its state, the first the asset has. A part
+   * with none flows while the supply fan runs.
+   */
+  main?: readonly string[];
+
+  /**
+   * Point types for the tag above it, the first the asset has,
+   * if not its state's: a fan's speed rather than whether it
+   * runs.
+   */
+  tag?: readonly string[];
+
+  /** Whether it changes the air's temperature, like a coil. */
+  warms?: boolean;
+}
+
 //////////////////////////////////////////////////////////////////////////
 // Tables
 //////////////////////////////////////////////////////////////////////////
@@ -262,6 +508,60 @@ const DISCHARGE_TEMP = ["discharge_air_temp_sensor"];
 
 /** Point types of the airflow. */
 const AIRFLOW = ["discharge_air_flow_sensor"];
+
+/** Point types of an air handler's supply fan running. */
+const SUPPLY_FAN = ["discharge_fan_run_sensor", "fan_run_sensor", "discharge_fan_run_cmd", "fan_run_cmd"];
+
+/** Point types of its supply fan's speed. */
+const SUPPLY_FAN_SPEED = ["fan_speed_feedback_sensor", "supply_fan_speed_cmd", "discharge_fan_speed_cmd",
+  "fan_speed_cmd"];
+
+/** Point types of its return fan running. */
+const RETURN_FAN = ["return_fan_run_sensor", "return_fan_run_cmd"];
+
+/** Point types of its return fan's speed. */
+const RETURN_FAN_SPEED = ["return_fan_speed_cmd"];
+
+/** Point types of its outside air damper. */
+const OUTSIDE_DAMPER = ["outside_damper_sensor", "outside_damper_cmd", "economizing_damper_sensor",
+  "economizing_damper_cmd"];
+
+/** Point types of its return air damper, into the mixing box. */
+const RETURN_DAMPER = ["return_damper_sensor", "return_damper_cmd", "mixed_damper_sensor", "mixed_damper_cmd"];
+
+/** Point types of its exhaust air damper. */
+const EXHAUST_DAMPER = ["exhaust_damper_sensor", "exhaust_damper_cmd"];
+
+/** Point types of the outside air coming in. */
+const OUTSIDE_TEMP = ["outside_air_temp_sensor"];
+
+/** Point types of the air after the mixing box. */
+const MIXED_TEMP = ["mixed_air_temp_sensor"];
+
+/** Point types of the air coming back from the space. */
+const RETURN_TEMP = ["return_air_temp_sensor"];
+
+/** Point types of the supply duct's static pressure. */
+const DUCT_STATIC = ["supply_air_pressure_sensor", "discharge_air_pressure_sensor"];
+
+/** Sensors after an air handler's parts, with their tags. */
+const DISCHARGE_PROBES: readonly [readonly string[], string][] = [
+  [DISCHARGE_TEMP, "Discharge air"],
+  [DUCT_STATIC, "Duct static"],
+];
+
+/** Parts of an air handler, in the order air reaches them. */
+const HANDLER_PARTS: readonly HandlerPart[] = [
+  { tile: "filter", label: "Filter", tag: ["filter_pressure_sensor", "supply_air_filter_sensor", "filter_sensor"] },
+  { tile: "coil", tone: "heat", label: "Preheat", main: ["preheat_valve_sensor", "preheat_valve_cmd", "preheat_cmd"],
+    warms: true },
+  { tile: "coil", tone: "cool", label: "Cooling", main: ["chilled_water_valve_sensor", "chilled_water_valve_cmd",
+    "cool_cmd", "cool_stage_cmd", "compressor_run_sensor", "compressor_run_cmd"], warms: true },
+  { tile: "coil", tone: "heat", label: "Heating", main: ["hot_water_valve_sensor", "hot_water_valve_cmd", "heat_cmd",
+    "heat_stage_sensor", "heat_stage_cmd"], warms: true },
+  { tile: "fan", tone: "run", label: "Supply fan", main: [...SUPPLY_FAN, ...SUPPLY_FAN_SPEED],
+    tag: SUPPLY_FAN_SPEED },
+];
 
 /** Point types of the space's temperature. */
 const ZONE_TEMP = ["zone_air_temp_sensor"];

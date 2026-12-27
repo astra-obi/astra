@@ -25,7 +25,8 @@ that tile rotated 180° at an outlet, reverse the dash motion
 and start the offset at 8 to match the adjoining duct.
 
 Keep the rotor circular and the discharge housing stationary.
-Probes point down to their readings.
+Probes point down to their readings. On a return duct, whose
+readings are above it, Astra turns them to point up.
 
 The space summary comes after the outlet, where the air goes:
 three captions with their values, stacked and centred on the
@@ -57,9 +58,9 @@ its own row.
 2. Name each layer that moves or shows data after its role (below).
 3. Save it as `tiles/{name}.svg`, using the name from its spec.
 4. Run `npm run schematics` and open `var/schematics-preview.html`. It
-   shows a sample VAV drawn as the app draws it, off, heating, and
-   with a fault. Below that is each tile off and on, rotated if it
-   rotates, with its ports marked.
+   shows a sample VAV and AHU drawn as the app draws them, off,
+   running, and with a fault. Below that is each tile off and on,
+   rotated if it rotates, with its ports marked.
 
 Connectors, like duct elbows, are drawn once and rotated to fit, so
 draw them starting from the left. Parts, like fans, are never rotated,
@@ -119,7 +120,9 @@ them to centre the box. A role layer can't have its own transform,
 because the role sets one; wrap it in a group instead.
 
 Space `flow` dashes so they repeat every 20 units, such as "8 12", so
-the motion lines up from one tile to the next.
+the motion lines up from one tile to the next. A flow path drawn right
+to left, like the top of the mixing box, takes the pattern backwards,
+such as "0 12 8 0", to line up with the duct beside it.
 
 ## What a tile can't contain
 

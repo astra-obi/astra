@@ -20,7 +20,7 @@ describe("Astra's tiles", () => {
   test("the VAV has a separate space summary and two open duct ends", async () => {
     const tiles = await readTiles(PATHS.tilesDir, true);
     const html = previewHtml(tiles);
-    const diagrams = [...html.matchAll(/<div class="vav"><svg class="astra-schematic"[^>]*>([\s\S]*?)<\/svg>/g)];
+    const diagrams = samples(html, "mech.vav");
     assert.equal(diagrams.length, 6);
     for (const [, svg] of diagrams) {
       assert.equal(svg.match(/data-tile="duct-end"/g)?.length, 2);
@@ -28,6 +28,19 @@ describe("Astra's tiles", () => {
       assert.match(svg, /data-tile="space"[^>]*translate\(\d+ 40\)/);
       assert.match(svg, /data-slot="sp"/);
       assert.ok(svg.indexOf('data-tile="fan"') < svg.indexOf('data-tile="coil"'));
+    }
+  });
+
+  test("the AHU has a return duct over its supply, joined by its mixing box", async () => {
+    const tiles = await readTiles(PATHS.tilesDir, true);
+    const diagrams = samples(previewHtml(tiles), "mech.ahu");
+    assert.equal(diagrams.length, 6);
+    for (const [, svg] of diagrams) {
+      assert.equal(svg.match(/data-tile="duct-end"/g)?.length, 4);
+      assert.equal(svg.match(/data-tile="mixing-box"/g)?.length, 1);
+      assert.match(svg, /data-tile="filter"/);
+      assert.match(svg, /data-tile="probe"[^>]*data-turn="180"/);
+      assert.match(svg, /data-role="turn" data-slot="damper" data-point="s\.1\.\d+"/);
     }
   });
 
@@ -39,6 +52,12 @@ describe("Astra's tiles", () => {
     }
   });
 });
+
+/** Return the sample diagrams of asset type `type` in `html`. */
+function samples(html: string, type: string): RegExpExecArray[] {
+  const re = new RegExp(`<div class="sample" data-type="${type}"[^>]*><svg class="astra-schematic"[^>]*>([\\s\\S]*?)</svg>`, "g");
+  return [...html.matchAll(re)];
+}
 
 describe("readTiles", () => {
   test("an ext can replace just some of the tiles", async () => {

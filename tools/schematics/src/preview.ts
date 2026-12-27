@@ -3,8 +3,8 @@
 
 //
 // Builds the preview page for tiles, so a designer can see them
-// before Astra draws them. It shows a sample VAV, laid out and
-// drawn the way the app does it, in a few states. Then it shows
+// before Astra draws them. It shows a sample VAV and AHU, laid
+// out and drawn the way the app does it, in a few states. Then it shows
 // every tile off and on, with connectors in all four turns and
 // their ports marked. An ext's tiles appear next to the ones
 // they replace. Light and dark are shown side by side.
@@ -34,8 +34,8 @@ import { PATHS } from "./build.ts";
 export function previewHtml(astra: TileSet, ext?: { dir: string; tiles: TileSet }): string {
   const tiles = { ...astra, ...ext?.tiles };
   const body = [
-    `<h2>Fan-powered VAV</h2>`,
-    VAV_STATES.map((s) => vav(tiles, s)).join(""),
+    SAMPLES.map((sample) => `<h2>${escapeXml(sample.title)}</h2>`
+      + sample.states.map((s) => drawSample(tiles, sample, s)).join("")).join(""),
     ext === undefined ? "" : `<h2>The ext's tiles, beside Astra's</h2><p class="note">${escapeXml(ext.dir)}</p>`
       + Object.values(ext.tiles).map((t) => extRow(astra[t.name], t)).join(""),
     `<h2>Tiles</h2>`,
@@ -59,10 +59,25 @@ export function previewHtml(astra: TileSet, ext?: { dir: string; tiles: TileSet 
 }
 
 //////////////////////////////////////////////////////////////////////////
-// Sample VAV
+// Samples
 //////////////////////////////////////////////////////////////////////////
 
-/** A point of the sample VAV, with its value in each state. */
+/** An asset the preview draws, laid out as the app lays it out. */
+interface Sample {
+  /** Heading above it. */
+  title: string;
+
+  /** Its Novant type. */
+  type: string;
+
+  /** Its points, as one source's, ids "s.1.1" on. */
+  points: SamplePoint[];
+
+  /** States it is drawn in. */
+  states: SampleState[];
+}
+
+/** A point of a sample, with its value in each state. */
 interface SamplePoint {
   /** Name, which its tag shows. */
   name: string;
@@ -70,70 +85,110 @@ interface SamplePoint {
   /** Novant point type. */
   type: string;
 
-  /** Its value while the VAV is heating, and while it is off. */
+  /** Its value while running, and while off. */
   on: string;
   off: string;
 
-  /** Its value as a fraction while heating, if a percent. */
+  /** Its value as a fraction while running, if a percent. */
   pct?: number;
 
   /** Its props, such as `modifier`. */
   props?: Record<string, string>;
 }
 
-/** Points of the sample VAV, as one source's, ids "s.1.1" on. */
-const SAMPLE_POINTS: SamplePoint[] = [
-  { name: "Space temp", type: "zone_air_temp_sensor", on: "21.9 °C", off: "21.9 °C" },
-  { name: "Space setpoint", type: "zone_air_temp_setpoint", on: "22.0 °C", off: "22.0 °C" },
-  { name: "Inlet air", type: "inlet_air_temp_sensor", on: "13.1 °C", off: "13.1 °C" },
-  { name: "Airflow", type: "discharge_air_flow_sensor", on: "320 L/s", off: "0 L/s" },
-  { name: "Damper", type: "damper_sensor", on: "38 %", off: "0 %", pct: 0.38 },
-  { name: "Fan", type: "fan_run_sensor", on: "On", off: "Off" },
-  { name: "Fan alarm", type: "fan_run_sensor", on: "Normal", off: "Normal", props: { modifier: "alarm" } },
-  { name: "Reheat", type: "hot_water_valve_sensor", on: "22 %", off: "0 %", pct: 0.22 },
-  { name: "Discharge air", type: "discharge_air_temp_sensor", on: "32.3 °C", off: "13.4 °C" },
-];
-
-/** A project with just the sample VAV and the room it serves. */
-const SAMPLE_PROJ = new Proj({
-  meta: { id: 1, name: "Sample", version: "1", city: "", tz: "New_York", currency: "USD" },
-  zones: [],
-  spaces: [{ id: "sp.1", name: "Room 101", type: "room", parentZoneIds: [], containsAssetIds: [],
-    fedByAssetIds: ["a.1"], props: {} }],
-  assets: [{ id: "a.1", name: "VAV 1-01", type: "mech.vav", parentZoneIds: [], fedByAssetIds: [],
-    sourceIds: ["s.1"], props: {} }],
-  sources: [{ id: "s.1", name: "VAV 1-01", type: "bacnet", addr: "", enabled: true, bound: true,
-    sourceMapId: "sm.1", parentAssetId: "a.1" }],
-  sourceMaps: [{ id: "sm.1", name: "VAV", points: SAMPLE_POINTS.map((p, i) => ({
-    id: i + 1, name: p.name, type: p.type, addr: "", kind: "num" as const, writable: false, props: p.props ?? {},
-  })) }],
-});
-
-/** The sample VAV, laid out as the app lays it out. */
-export const SAMPLE_VAV: Schematic = new BlockTileLayout().layout(SAMPLE_PROJ, SAMPLE_PROJ.asset("a.1")!)!;
-
-/** A state to draw the sample VAV in. */
-interface VavState {
+/** A state to draw a sample in. */
+interface SampleState {
   /** Caption above it. */
   name: string;
 
-  /** Whether its points read their heating values. */
+  /** Whether its points read their running values. */
   on: boolean;
 
   /** Names of points with a fault, or whose alarm is on. */
   faults: string[];
 }
 
-/** States the sample VAV is drawn in. */
-const VAV_STATES: VavState[] = [
-  { name: "Off", on: false, faults: [] },
-  { name: "Heating", on: true, faults: [] },
-  { name: "Fan fault, with its alarm", on: false, faults: ["Fan", "Fan alarm"] },
+/** The samples, in the order the page shows them. */
+const SAMPLES: Sample[] = [
+  {
+    title: "Fan-powered VAV",
+    type: "mech.vav",
+    points: [
+      { name: "Space temp", type: "zone_air_temp_sensor", on: "21.9 °C", off: "21.9 °C" },
+      { name: "Space setpoint", type: "zone_air_temp_setpoint", on: "22.0 °C", off: "22.0 °C" },
+      { name: "Inlet air", type: "inlet_air_temp_sensor", on: "13.1 °C", off: "13.1 °C" },
+      { name: "Airflow", type: "discharge_air_flow_sensor", on: "320 L/s", off: "0 L/s" },
+      { name: "Damper", type: "damper_sensor", on: "38 %", off: "0 %", pct: 0.38 },
+      { name: "Fan", type: "fan_run_sensor", on: "On", off: "Off" },
+      { name: "Fan alarm", type: "fan_run_sensor", on: "Normal", off: "Normal", props: { modifier: "alarm" } },
+      { name: "Reheat", type: "hot_water_valve_sensor", on: "22 %", off: "0 %", pct: 0.22 },
+      { name: "Discharge air", type: "discharge_air_temp_sensor", on: "32.3 °C", off: "13.4 °C" },
+    ],
+    states: [
+      { name: "Off", on: false, faults: [] },
+      { name: "Heating", on: true, faults: [] },
+      { name: "Fan fault, with its alarm", on: false, faults: ["Fan", "Fan alarm"] },
+    ],
+  },
+  {
+    title: "AHU with return fan",
+    type: "mech.ahu",
+    points: [
+      { name: "Outside air", type: "outside_air_temp_sensor", on: "2.0 °C", off: "2.0 °C" },
+      { name: "Outside damper", type: "outside_damper_cmd", on: "20 %", off: "0 %", pct: 0.2 },
+      { name: "Return damper", type: "return_damper_cmd", on: "80 %", off: "0 %", pct: 0.8 },
+      { name: "Exhaust damper", type: "exhaust_damper_cmd", on: "20 %", off: "0 %", pct: 0.2 },
+      { name: "Mixed air", type: "mixed_air_temp_sensor", on: "16.1 °C", off: "19.5 °C" },
+      { name: "Return air", type: "return_air_temp_sensor", on: "22.4 °C", off: "20.8 °C" },
+      { name: "Filter", type: "filter_pressure_sensor", on: "0.42 inH₂O", off: "0 inH₂O" },
+      { name: "Filter alarm", type: "filter_sensor", on: "Normal", off: "Normal", props: { modifier: "alarm" } },
+      { name: "Preheat", type: "preheat_valve_cmd", on: "35 %", off: "0 %", pct: 0.35 },
+      { name: "Cooling", type: "chilled_water_valve_cmd", on: "0 %", off: "0 %", pct: 0 },
+      { name: "Supply fan", type: "discharge_fan_run_sensor", on: "On", off: "Off" },
+      { name: "Supply fan speed", type: "discharge_fan_speed_cmd", on: "72 %", off: "0 %", pct: 0.72 },
+      { name: "Return fan", type: "return_fan_run_cmd", on: "On", off: "Off" },
+      { name: "Return fan speed", type: "return_fan_speed_cmd", on: "65 %", off: "0 %", pct: 0.65 },
+      { name: "Discharge air", type: "discharge_air_temp_sensor", on: "13.0 °C", off: "19.0 °C" },
+      { name: "Duct static", type: "discharge_air_pressure_sensor", on: "1.2 inH₂O", off: "0 inH₂O" },
+    ],
+    states: [
+      { name: "Off", on: false, faults: [] },
+      { name: "Running, at minimum outside air", on: true, faults: [] },
+      { name: "Dirty filter alarm", on: true, faults: ["Filter alarm"] },
+    ],
+  },
 ];
 
-/** Return the sample VAV drawn with `tiles`, in `state`. */
-function vav(tiles: TileSet, state: VavState): string {
-  const point = (id: string) => SAMPLE_POINTS[Number(id.split(".")[2]) - 1];
+/**
+ * Return a project with just `sample`, as asset "a.1", and a
+ * room it serves.
+ */
+function sampleProj(sample: Sample): Proj {
+  return new Proj({
+    meta: { id: 1, name: "Sample", version: "1", city: "", tz: "New_York", currency: "USD" },
+    zones: [],
+    spaces: [{ id: "sp.1", name: "Room 101", type: "room", parentZoneIds: [], containsAssetIds: [],
+      fedByAssetIds: ["a.1"], props: {} }],
+    assets: [{ id: "a.1", name: sample.title, type: sample.type, parentZoneIds: [], fedByAssetIds: [],
+      sourceIds: ["s.1"], props: {} }],
+    sources: [{ id: "s.1", name: sample.title, type: "bacnet", addr: "", enabled: true, bound: true,
+      sourceMapId: "sm.1", parentAssetId: "a.1" }],
+    sourceMaps: [{ id: "sm.1", name: sample.title, points: sample.points.map((p, i) => ({
+      id: i + 1, name: p.name, type: p.type, addr: "", kind: "num" as const, writable: false, props: p.props ?? {},
+    })) }],
+  });
+}
+
+/** Return `sample` laid out as the app lays it out. */
+export function sampleSchematic(sample: Sample): Schematic {
+  const proj = sampleProj(sample);
+  return new BlockTileLayout().layout(proj, proj.asset("a.1")!)!;
+}
+
+/** Return `sample` drawn with `tiles`, in `state`. */
+function drawSample(tiles: TileSet, sample: Sample, state: SampleState): string {
+  const laid = sampleSchematic(sample);
+  const point = (id: string) => sample.points[Number(id.split(".")[2]) - 1];
   const val = (id: string) => state.on ? point(id).on : point(id).off;
   const look = (p: PlacedTile): TileLook => {
     const main = p.slots.main;
@@ -147,12 +202,9 @@ function vav(tiles: TileSet, state: VavState): string {
       vals: Object.fromEntries(Object.entries(p.slots).map(([slot, id]) => [slot, val(id)])),
     };
   };
-  const svg = drawSchematic(SAMPLE_VAV, tiles, {
-    label: "VAV 1-01",
-    look,
-    tagVal: (t) => val(t.pointId),
-  });
-  return `<p class="note">${escapeXml(state.name)}</p><div class="vav">${svg}</div>`;
+  const svg = drawSchematic(laid, tiles, { label: sample.title, look, tagVal: (t) => val(t.pointId) });
+  return `<p class="note">${escapeXml(state.name)}</p>`
+    + `<div class="sample" data-type="${sample.type}" style="width: ${laid.cols * TILE_CELL * SCALE}px">${svg}</div>`;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -160,7 +212,7 @@ function vav(tiles: TileSet, state: VavState): string {
 //////////////////////////////////////////////////////////////////////////
 
 /** Tones the tile rows show each tile in while on. */
-const TONES: Record<string, SchematicTone> = { fan: "run", coil: "heat" };
+const TONES: Record<string, SchematicTone> = { fan: "run", coil: "heat", "mixing-box": "return" };
 
 /** Return a row showing `tile` in each state and turn. */
 function tileRow(tile: Tile, spec: TileSpec): string {
@@ -244,8 +296,8 @@ const PAGE_CSS = `
   .dark { color-scheme: dark; }
   h2 { font-size: 15px; font-weight: 600; margin: 32px 0 8px; }
   .note { font-size: 12px; color: var(--astra-color-fg-muted); margin: 16px 0 4px; }
-  .vav { width: ${SAMPLE_VAV.cols * TILE_CELL * SCALE}px; max-width: 100%; }
-  .vav .astra-schematic, .row .astra-schematic { --k: ${SCALE}; }
+  .sample { max-width: 100%; }
+  .sample .astra-schematic, .row .astra-schematic { --k: ${SCALE}; }
   .row { display: flex; gap: 16px; align-items: flex-start; padding: 8px 0; overflow-x: auto; }
   .row svg { flex: none; }
   .name { flex: none; width: 140px; font-weight: 500; font-size: 13px; }

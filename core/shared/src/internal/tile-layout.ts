@@ -3,7 +3,7 @@
 
 import type { Asset } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { terminalLayout } from "./air-layout.ts";
+import { handlerLayout, terminalLayout } from "./air-layout.ts";
 import type { Schematic } from "./schematic.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -47,4 +47,8 @@ export class BlockTileLayout implements TileLayout {
 const LAYOUTS: Readonly<Record<string, typeof terminalLayout>> = {
   "mech.vav": terminalLayout,
   "mech.cav": terminalLayout,
+  "mech.ahu": handlerLayout,
+  "mech.rtu": handlerLayout,
+  "mech.doas": handlerLayout,
+  "mech.mau": handlerLayout,
 };

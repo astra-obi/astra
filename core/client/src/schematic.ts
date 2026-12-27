@@ -1,7 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import { airWarmth, drawSchematic, type Schematic } from "@astra-obi/shared/internal/schematic";
+import { airWarmth, drawSchematic, isOn, type Schematic } from "@astra-obi/shared/internal/schematic";
 import { TILE_CELL, type TileSet } from "@astra-obi/shared/internal/tile";
 import { BlockTileLayout } from "@astra-obi/shared/internal/tile-layout";
 import type { Asset, Point, PointVal } from "@astra-obi/shared/model";
@@ -108,9 +108,9 @@ export function schematic(cx: AppContext, asset: Asset): HTMLElement | null {
 
 /**
  * Size `svg`, which draws `laid`, to fit `figure`: as large as
- * fits, up to `MAX_SCALE` pixels a unit but never less than
- * one, and centred. Tell the CSS the scale, as `--k`, so its
- * text stays the page's size.
+ * fits, from `MIN_SCALE` to `MAX_SCALE` pixels a unit, and
+ * centred. Tell the CSS the scale, as `--k`, so its text stays
+ * the page's size.
  *
  * The space's text stays the same size however large the rest is
  * drawn, so the space's column is cut to fit its text, and the
@@ -130,7 +130,7 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   const gap = box?.x ?? 0;
   const text = (box?.width ?? 0) * was + TEXT_PAD;
 
-  const k = Math.min(MAX_SCALE, Math.max(1, (figure.clientWidth - text) / (before + gap)));
+  const k = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (figure.clientWidth - text) / (before + gap)));
   const width = before + gap + text / k;
   svg.style.setProperty("--k", String(k));
 
@@ -138,8 +138,8 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   // all of the grid if nothing is, as while hidden.
   const drawn = svg.getBBox();
   const pad = TEXT_PAD / k;
-  const top = drawn.height === 0 ? 0 : Math.max(0, drawn.y - pad);
-  const bottom = drawn.height === 0 ? height : Math.min(height, drawn.y + drawn.height + pad);
+  const top = drawn.height === 0 ? 0 : drawn.y - pad;
+  const bottom = drawn.height === 0 ? height : drawn.y + drawn.height + pad;
   svg.setAttribute("viewBox", `0 ${top} ${width} ${bottom - top}`);
   svg.style.width = `${width * k}px`;
   svg.style.height = `${(bottom - top) * k}px`;
@@ -174,7 +174,7 @@ function showVal(el: Element, p: Point, v: PointVal, flash: boolean): void {
   const pct = pctOf(p, v);
   if (pct !== undefined) (el as SVGElement).style.setProperty("--pct", String(pct));
   if (el.hasAttribute("data-tile")) {
-    const state = stateOf(v);
+    const state = stateOf(p, v);
     el.setAttribute("data-state", state);
     if (el.getAttribute("data-tile") === "alarm") el.toggleAttribute("data-alarm", state === "on");
   }
@@ -207,12 +207,12 @@ function toCelsius(val: number, unit: string | undefined): number | undefined {
 }
 
 /**
- * Return the state value `v` gives a tile: "fault" if it is in
- * fault, "on" if it is true or above zero, else "off".
+ * Return the state value `v` of point `p` gives a tile: "fault"
+ * if it is in fault, "on" if `isOn` says so, else "off".
  */
-function stateOf(v: PointVal): "on" | "off" | "fault" {
+function stateOf(p: Point, v: PointVal): "on" | "off" | "fault" {
   if (v.status === "fault") return "fault";
-  return typeof v.val === "number" && v.val > 0 ? "on" : "off";
+  return isOn(p, v.val) ? "on" : "off";
 }
 
 /**
@@ -259,6 +259,12 @@ let tiles: Promise<TileSet> | undefined;
 
 /** Most pixels a unit is drawn at, so a short one isn't huge. */
 const MAX_SCALE = 2;
+
+/**
+ * Fewest pixels a unit is drawn at, where tags three cells apart
+ * still have room for their text.
+ */
+const MIN_SCALE = 0.8;
 
 /** Pixels kept after the space's text, so none of it is cut. */
 const TEXT_PAD = 4;

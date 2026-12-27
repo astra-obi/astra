@@ -3,7 +3,8 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { airWarmth, drawSchematic, type PlacedTile, type Schematic } from "../src/internal/schematic.ts";
+import { airWarmth, drawSchematic, isOn, type PlacedTile, type Schematic } from "../src/internal/schematic.ts";
+import type { Point } from "../src/model.ts";
 import type { TileSet } from "../src/internal/tile.ts";
 
 /** Tiles with just enough markup to see where layers end up. */
@@ -106,5 +107,28 @@ describe("drawSchematic", () => {
 describe("airWarmth", () => {
   test("runs from cold to hot by the air's own temperature", () => {
     assert.deepEqual([8, 12, 16.5, 21, 26.5, 32, 45].map(airWarmth), [0, 0, 0.25, 0.5, 0.75, 1, 1]);
+  });
+});
+
+describe("isOn", () => {
+  const point = (kind: Point["kind"], states?: string[]): Point => ({ id: "s.1.1", name: "Fan", type: "fan_run_sensor",
+    addr: "", kind, writable: false, props: {}, enumStates: states?.map((name, i) => ({ name, val: i + 1 })) });
+
+  test("a true, or a number above zero, is on", () => {
+    assert.equal(isOn(point("bool"), 1), true);
+    assert.equal(isOn(point("bool"), 0), false);
+    assert.equal(isOn(point("num"), 38), true);
+    assert.equal(isOn(point("num"), 0), false);
+  });
+
+  test("a state is on unless it is named as off, whatever its number", () => {
+    const fan = point("enum", ["Off", "On", "Not Present"]);
+    assert.deepEqual([1, 2, 3].map((v) => isOn(fan, v)), [false, true, false]);
+    assert.equal(isOn(point("enum", ["Stopped", "Cooling"]), 2), true);
+  });
+
+  test("no value, or one in fault, is off", () => {
+    assert.equal(isOn(point("num"), null), false);
+    assert.equal(isOn(point("num"), "na"), false);
   });
 });

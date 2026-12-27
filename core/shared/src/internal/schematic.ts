@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import type { Point, PointVal } from "../model.ts";
 import { TILE_CELL, type TileSet } from "./tile.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -46,8 +47,9 @@ export interface PlacedTile {
   row: number;
 
   /**
-   * Degrees it is turned clockwise. Only connectors are turned,
-   * so only they may be other than 0.
+   * Degrees it is turned clockwise. Connectors are turned to
+   * fit, and a probe is turned 180 to point up to a tag above
+   * it. Parts are never turned.
    */
   turn: 0 | 90 | 180 | 270;
 
@@ -126,6 +128,29 @@ export const SCHEMATIC_TONES = [
 
 /** Name of a tone, such as "supply" or "heat". */
 export type SchematicTone = typeof SCHEMATIC_TONES[number];
+
+//////////////////////////////////////////////////////////////////////////
+// State
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return true if value `val` of point `p` means on, which is
+ * the state a tile takes from its main point: true, a number
+ * above zero, or a state not named as off. So "On" and
+ * "Cooling" are on, while "Off", "Stopped", and "Not Present"
+ * are not.
+ */
+export function isOn(p: Point, val: PointVal["val"]): boolean {
+  if (typeof val !== "number") return false;
+  const state = p.enumStates?.find((s) => s.val === val);
+  if (state !== undefined) return !OFF_STATES.includes(state.name.trim().toLowerCase());
+  return val > 0;
+}
+
+/** Names of states that mean off, in lower case. */
+const OFF_STATES = [
+  "off", "stop", "stopped", "disabled", "inactive", "idle", "closed", "normal", "none", "not present",
+];
 
 //////////////////////////////////////////////////////////////////////////
 // Air temperature
