@@ -23,11 +23,12 @@ function proj(specs: Spec[]): Proj {
 }
 
 /**
- * A building as STM is modelled: an air system from its outside
- * air fan, a heat pump fed condenser water, and two plants.
+ * A building as STM is modelled: an outside air fan and heat
+ * wheel feeding two AHUs, a heat pump fed condenser water, and
+ * two plants.
  */
 const STM: Spec[] = [
-  ["a.1", "OAF-1", "mech.doas"],
+  ["a.1", "OAF-1", "mech.fan"],
   ["a.2", "ERW-1", "mech.heat_wheel", ["a.1"]],
   ["a.3", "AC-1", "mech.ahu", ["a.8", "a.9", "a.2"]],
   ["a.4", "VAV-1-01", "mech.vav", ["a.11", "a.3"]],
@@ -40,6 +41,7 @@ const STM: Spec[] = [
   ["a.11", "HWP-1", "mech.pump", ["a.10"]],
   ["a.12", "HWP-2", "mech.pump", ["a.10"]],
   ["a.13", "CUH-1", "mech.unit_heater", ["a.11"]],
+  ["a.14", "AC-2", "mech.ahu", ["a.2"]],
 ];
 
 /** Return the names of `assets`. */
@@ -65,7 +67,7 @@ describe("Systems", () => {
   test("an asset hangs under what feeds it air, though a pump is listed first", () => {
     const p = proj(STM);
     const parent = (id: string) => Systems.of(p).parent(p.asset(id)!)?.name;
-    assert.deepEqual(["a.2", "a.3", "a.4", "a.6"].map(parent), ["OAF-1", "ERW-1", "AC-1", "WSHP-1"]);
+    assert.deepEqual(["a.4", "a.6"].map(parent), ["AC-1", "WSHP-1"]);
   });
 
   test("an asset fed only water, or in a plant, hangs under nothing", () => {
@@ -77,6 +79,49 @@ describe("Systems", () => {
   test("an asset fed by something that is neither air nor water hangs under it", () => {
     const p = proj([["a.1", "MDP", "elec.panel"], ["a.2", "EF-1", "mech.fan", ["a.1"]]]);
     assert.equal(Systems.of(p).parent(p.asset("a.2")!)?.name, "MDP");
+  });
+
+  test("finds outside air: the fans and heat wheels that feed air handlers, in the order air goes", () => {
+    const groups = Systems.of(proj(STM)).outsideAir();
+    assert.deepEqual(groups.map((g) => [g.id, g.name, names(g.assets), names(g.serves)]), [
+      ["air:a.1", "Outside air", ["OAF-1", "ERW-1"], ["AC-1", "AC-2"]],
+    ]);
+  });
+
+  test("an air handler fed by outside air heads its system, and outside air hangs under nothing", () => {
+    const p = proj(STM);
+    const systems = Systems.of(p);
+    assert.deepEqual(["a.1", "a.2", "a.3", "a.14"].map((id) => systems.parent(p.asset(id)!)),
+      [undefined, undefined, undefined, undefined]);
+    assert.deepEqual(["a.1", "a.2", "a.3"].map((id) => systems.groupOf(p.asset(id)!)?.name),
+      ["Outside air", "Outside air", undefined]);
+    assert.equal(systems.groupOf(p.asset("a.11")!)?.name, "Hot water plant");
+  });
+
+  test("outside air is in the order air goes through it, not by name", () => {
+    const p = proj([["a.1", "Z-OAF", "mech.fan"], ["a.2", "A-ERW", "mech.heat_wheel", ["a.1"]],
+      ["a.3", "AHU-1", "mech.ahu", ["a.2"]]]);
+    assert.deepEqual(names(Systems.of(p).outsideAir()[0].assets), ["Z-OAF", "A-ERW"]);
+  });
+
+  test("a DOAS feeding an AHU heads it, as it conditions air itself", () => {
+    const p = proj([["a.1", "DOAS-1", "mech.doas"], ["a.2", "AHU-1", "mech.ahu", ["a.1"]],
+      ["a.3", "VAV-1", "mech.vav", ["a.2"]]]);
+    const systems = Systems.of(p);
+    assert.deepEqual([names(systems.path(p.asset("a.3")!)), systems.outsideAir()], [["DOAS-1", "AHU-1"], []]);
+  });
+
+  test("an ERV or fan that feeds no air handler heads its own system", () => {
+    const p = proj([["a.1", "ERV-1", "mech.erv"], ["a.2", "VAV-1", "mech.vav", ["a.1"]],
+      ["a.3", "EF-1", "mech.fan"]]);
+    const systems = Systems.of(p);
+    assert.deepEqual([systems.parent(p.asset("a.2")!)?.name, systems.outsideAir()], ["ERV-1", []]);
+  });
+
+  test("outside air groups not joined are named for their first asset too", () => {
+    const p = proj([["a.1", "OAF-1", "mech.fan"], ["a.2", "AHU-1", "mech.ahu", ["a.1"]],
+      ["a.3", "OAF-2", "mech.fan"], ["a.4", "AHU-2", "mech.ahu", ["a.3"]]]);
+    assert.deepEqual(names(Systems.of(p).outsideAir()), ["Outside air (OAF-1)", "Outside air (OAF-2)"]);
   });
 
   test("a pump fed by a pump is in the same plant", () => {
@@ -100,7 +145,7 @@ describe("Systems", () => {
 
   test("an asset's path is what it hangs under, top first", () => {
     const p = proj(STM);
-    assert.deepEqual(names(Systems.of(p).path(p.asset("a.4")!)), ["OAF-1", "ERW-1", "AC-1"]);
+    assert.deepEqual(names(Systems.of(p).path(p.asset("a.4")!)), ["AC-1"]);
   });
 
   test("the path of an asset in a plant, or fed only water, is empty", () => {

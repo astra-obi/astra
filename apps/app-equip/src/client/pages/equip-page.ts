@@ -6,7 +6,7 @@ import { Page } from "@astra-obi/client/page";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import type { TreeItem } from "@astra-obi/client/tree";
-import { type Plant, Systems } from "@astra-obi/shared/systems";
+import { Systems } from "@astra-obi/shared/systems";
 import { equipIcon, equipKind, type EquipKind } from "../equip-icon.ts";
 import { equipTree } from "../equip-tree.ts";
 
@@ -19,8 +19,8 @@ import { equipTree } from "../equip-tree.ts";
  * equipment. Its header counts it, over a bar of its mix by
  * kind; a tile per kind counts that kind and opens a popup
  * listing it by type, with a link to each; then each system,
- * from its top, and each plant, with the kinds of equipment it
- * is made of.
+ * from its top, each outside air group, and each plant, with the
+ * kinds of equipment it is made of.
  *
  * It will grow into an overview of what needs attention.
  */
@@ -40,8 +40,9 @@ export default class EquipPage extends Page {
     const kinds = byKind(assets);
     const systems = equipTree(this.cx.proj(), this.cx.typeDefs(), (id) => this.cx.pageUrl(id))
       .filter((item) => item.group !== true);
+    const air = Systems.of(this.cx.proj()).outsideAir();
     const plants = Systems.of(this.cx.proj()).plants();
-    const total = systems.length + plants.length;
+    const total = systems.length + air.length + plants.length;
     return html`
       <div class="equip-home">
         <header class="equip-home-head">
@@ -60,7 +61,9 @@ export default class EquipPage extends Page {
           <section>
             <h2 class="astra-overline">Systems</h2>
             <ul class="equip-systems">
-              ${systems.map((s) => this.#system(s))}${plants.map((p) => this.#plant(p))}
+              ${systems.map((s) => this.#system(s))}
+              ${air.map((g) => this.#group(g.name, g.assets, g.serves))}
+              ${plants.map((p) => this.#group(p.name, [...p.makers, ...p.pumps], p.loads))}
             </ul>
           </section>`}
       </div>`;
@@ -121,20 +124,19 @@ export default class EquipPage extends Page {
   }
 
   /**
-   * Return plant `p`: the icon of what makes its water, its name,
-   * a link to the page of its first asset, which shows the whole
-   * plant, then a chip per kind of equipment in it, and how many
-   * pieces it has.
+   * Return the plant or outside air group `name`, of `members`
+   * and serving `serves`: the icon of its first member, its name,
+   * a link to the page of its first member, then a chip per kind
+   * of equipment in it, and how many pieces it has.
    */
-  #plant(p: Plant): HTMLElement {
-    const members = [...p.makers, ...p.pumps];
+  #group(name: string, members: readonly Asset[], serves: readonly Asset[]): HTMLElement {
     const first = members[0];
     return html`
       <li class="equip-system">
         <span class="equip-system-icon">${icon(equipIcon(first.type))}</span>
         <div class="equip-system-title">
-          <a href="${this.cx.pageUrl(first.id)}">${p.name}</a>
-          <span>Serves ${count(p.loads.length, "piece", "pieces")} of equipment</span>
+          <a href="${this.cx.pageUrl(first.id)}">${name}</a>
+          <span>Serves ${count(serves.length, "piece", "pieces")} of equipment</span>
         </div>
         <ul class="equip-system-mix">
           ${byKind(members).map((k) => html`<li title="${k.kind.label}">${icon(k.kind.icon)}${k.assets.length}</li>`)}

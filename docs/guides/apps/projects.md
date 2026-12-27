@@ -122,8 +122,10 @@ Fed by mixes air and water: a VAV is fed air by its AHU, and hot water by
 a pump. To see how equipment works together, `Systems` from
 `@astra-obi/shared/systems` works it out from fed by. Its plants each group
 what makes a loop's water, such as boilers, with the pumps that move it,
-and what the loop serves. Other equipment hangs under what feeds it air,
-never under a pump:
+and what the loop serves. Its outside air groups each hold the fans and
+heat wheels that bring air to air handlers. Other equipment hangs under
+what feeds it air, never under a pump, and an air handler heads its own
+system:
 
 ```ts
 import { Systems } from "@astra-obi/shared/systems";
@@ -132,7 +134,7 @@ const systems = Systems.of(proj);
 for (const plant of systems.plants()) {
   console.log(plant.name, plant.pumps.map((a) => a.name));
 }
-const path = systems.path(vav);   // the AHU above it, and what feeds that
+const path = systems.path(vav);   // the AHU above it
 ```
 
 Nothing needs to be set up for this, but it is only as right as fed by.

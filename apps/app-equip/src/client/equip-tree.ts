@@ -14,17 +14,20 @@ import { equipIcon } from "./equip-icon.ts";
 
 /**
  * Return the project's equipment as a tree, by system: each
- * system from its top down, then each plant, then the rest by
- * type. Each asset links to `href(id)`, and it and each type
- * have the icon of the type (equipIcon).
+ * system from its top down, then each outside air group, then
+ * each plant, then the rest by type. Each asset links to
+ * `href(id)`, and it and each type have the icon of the type
+ * (equipIcon).
  *
  * An asset hangs under what feeds it air, or else what first
  * feeds it anything but water, as `Systems.parent` says: a VAV
- * under its AHU, never under the pump feeding its reheat. A
- * plant groups what makes its water and its pumps. A top is an
- * asset that hangs under nothing; a top that feeds nothing, or
- * an asset in a fed-by loop with no top, shows under its type's
- * group instead.
+ * under its AHU, never under the pump feeding its reheat. An
+ * outside air group holds the fans and heat wheels that bring
+ * air to air handlers, so an AHU is a top; a plant groups what
+ * makes its water and its pumps. A top is an asset that hangs
+ * under nothing; a top that feeds nothing, or an asset in a
+ * fed-by loop with no top, shows under its type's group
+ * instead.
  */
 export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => string): TreeItem[] {
   const systems = Systems.of(proj);
@@ -36,7 +39,7 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => 
   const kids = new Map<string, Asset[]>();
   const tops: Asset[] = [];
   for (const a of assets) {
-    if (systems.plantOf(a) !== undefined) continue;
+    if (systems.groupOf(a) !== undefined) continue;
     const parent = systems.parent(a);
     if (parent !== undefined) {
       push(kids, parent.id, a);
@@ -55,12 +58,14 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => 
   };
   const tree = tops.filter((a) => kids.has(a.id)).map(node);
 
-  // the plants, each what makes its water, then its pumps
-  const plants = systems.plants().map((p): TreeItem => {
-    const members = [...p.makers, ...p.pumps];
+  // the outside air groups, each in the order air goes; then the
+  // plants, each what makes its water, then its pumps
+  const group = (id: string, label: string, members: Asset[]): TreeItem => {
     for (const a of members) placed.add(a.id);
-    return { id: p.id, label: p.name, group: true, icon: equipIcon(members[0].type), children: members.map(leaf) };
-  });
+    return { id, label, group: true, icon: equipIcon(members[0].type), children: members.map(leaf) };
+  };
+  const air = systems.outsideAir().map((g) => group(g.id, g.name, g.assets));
+  const plants = systems.plants().map((p) => group(p.id, p.name, [...p.makers, ...p.pumps]));
 
   // the rest, by type
   const byType = new Map<string, Asset[]>();
@@ -78,7 +83,7 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => 
     children: list.map(leaf),
   }));
 
-  return [...tree, ...plants, ...groups.sort(byLabel)];
+  return [...tree, ...air, ...plants, ...groups.sort(byLabel)];
 }
 
 //////////////////////////////////////////////////////////////////////////

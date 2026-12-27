@@ -11,8 +11,9 @@ import type { Proj } from "./proj.ts";
 
 /**
  * How a project's equipment works together, worked out from what
- * feeds what: its plants, which make and pump water, and what
- * the rest of its equipment hangs under.
+ * feeds what: its plants, which make and pump water; its outside
+ * air, the fans and heat wheels that bring air to its air
+ * handlers; and what the rest of its equipment hangs under.
  *
  *     const systems = Systems.of(cx.proj());
  *     for (const plant of systems.plants()) console.log(plant.name);
@@ -20,8 +21,10 @@ import type { Proj } from "./proj.ts";
  * What feeds what mixes air and water: a VAV is fed air by its
  * AHU and hot water by a pump. So a plant is apart from the
  * equipment its water serves, and equipment hangs under what
- * feeds it air, never under a pump. Nothing needs to be set up
- * for this, but it is only as right as what feeds what.
+ * feeds it air, never under a pump. An air handler heads its
+ * system, though fans feed it, as people look for it first.
+ * Nothing needs to be set up for this, but it is only as right
+ * as what feeds what.
  */
 export class Systems {
   /**
@@ -58,6 +61,21 @@ export class Systems {
       p.name = same ? `${base(p)} (${(p.makers[0] ?? p.pumps[0]).name})` : base(p);
     }
     this.#plants = found;
+
+    // Outside air: each set of parts joined by what feeds what,
+    // named as plants are.
+    const parts = outsideAirParts(proj);
+    const groups: OutsideAir[] = [];
+    for (const a of proj.assets().toArray().sort(byName)) {
+      if (!parts.has(a.id) || this.#airOf.has(a.id)) continue;
+      const group = gatherAir(proj, a, parts);
+      groups.push(group);
+      for (const m of group.assets) this.#airOf.set(m.id, group);
+    }
+    for (const g of groups) {
+      if (groups.length > 1) g.name = `Outside air (${g.assets[0].name})`;
+    }
+    this.#outsideAir = groups;
   }
 
   /** Return the plants, each named, by the name of its first asset. */
@@ -74,23 +92,49 @@ export class Systems {
   }
 
   /**
+   * Return the outside air groups, each named, by the name of its
+   * first asset.
+   */
+  outsideAir(): readonly OutsideAir[] {
+    return this.#outsideAir;
+  }
+
+  /**
+   * Return the outside air group `asset` is in, as a fan or heat
+   * wheel that brings air to an air handler; undefined if none.
+   */
+  outsideAirOf(asset: Asset): OutsideAir | undefined {
+    return this.#airOf.get(asset.id);
+  }
+
+  /**
+   * Return the plant or outside air group `asset` is in;
+   * undefined if neither.
+   */
+  groupOf(asset: Asset): Plant | OutsideAir | undefined {
+    return this.plantOf(asset) ?? this.outsideAirOf(asset);
+  }
+
+  /**
    * Return what `asset` hangs under in its system: the first
    * asset that feeds it air, or else the first that feeds it
    * anything but water; undefined if none does, or if it is in a
-   * plant. A VAV hangs under its AHU, never under the pump that
-   * feeds its reheat.
+   * plant or outside air group. A VAV hangs under its AHU, never
+   * under the pump that feeds its reheat, and an AHU under
+   * nothing, though an outside air fan feeds it.
    */
   parent(asset: Asset): Asset | undefined {
-    if (this.plantOf(asset) !== undefined) return undefined;
+    if (this.groupOf(asset) !== undefined) return undefined;
     const feeders = asset.fedByAssetIds.flatMap((id) => this.#proj.asset(id) ?? [])
-      .filter((a) => !isPlantAsset(a));
+      .filter((a) => !isPlantAsset(a) && !this.#airOf.has(a.id));
     return feeders.find((a) => loopOf(this.#proj, a) === "air") ?? feeders[0];
   }
 
   /**
    * Return the assets above `asset` in its system, top first:
    * what it hangs under, what that hangs under, and so on; empty
-   * if it hangs under nothing, as an asset in a plant doesn't.
+   * if it hangs under nothing, as an asset in a plant or outside
+   * air group doesn't.
    */
   path(asset: Asset): Asset[] {
     const path: Asset[] = [];
@@ -105,6 +149,8 @@ export class Systems {
   readonly #proj: Proj;
   readonly #plants: Plant[];
   readonly #plantOf = new Map<string, Plant>();
+  readonly #outsideAir: OutsideAir[];
+  readonly #airOf = new Map<string, OutsideAir>();
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -142,8 +188,50 @@ export interface Plant {
 export type PlantLoop = "hot" | "chilled" | "condenser";
 
 //////////////////////////////////////////////////////////////////////////
+// OutsideAir
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * The fans, heat wheels, and such that bring outside air to air
+ * handlers, joined by what feeds what: an outside air fan and
+ * the heat wheel it feeds, which feeds two AHUs.
+ */
+export interface OutsideAir {
+  /** Id of the group, made from its first asset's: "air:a.32". */
+  id: string;
+
+  /**
+   * Name of the group: "Outside air", or "Outside air (OAF-1)" if
+   * the project has another.
+   */
+  name: string;
+
+  /**
+   * Its assets, in the order air goes through them, such as its
+   * fan, then its heat wheel.
+   */
+  assets: Asset[];
+
+  /** Air handlers it feeds, by name. */
+  serves: Asset[];
+}
+
+//////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
+
+/** Types of asset that condition air and head a system. */
+const HANDLER_TYPES: ReadonlySet<string> = new Set([
+  "mech.ahu", "mech.rtu", "mech.doas", "mech.mau", "mech.hp", "mech.fcu", "mech.crac",
+]);
+
+/**
+ * Types of asset that move or treat air but don't condition it,
+ * so are outside air if they feed an air handler.
+ */
+const PART_TYPES: ReadonlySet<string> = new Set([
+  "mech.fan", "mech.heat_wheel", "mech.erv", "mech.hrv", "mech.damper", "mech.filter", "mech.duct",
+]);
 
 /** Return true if asset `a` is in a plant: it makes or pumps water. */
 function isPlantAsset(a: Asset): boolean {
@@ -196,4 +284,63 @@ function gather(proj: Proj, start: Asset): Plant {
     pumps: sorted(pumps),
     loads: assets.filter((a) => !has(a.id) && a.fedByAssetIds.some(has)).sort(byName),
   };
+}
+
+/**
+ * Return the ids of the assets in `proj` that are outside air:
+ * each asset of a part type that feeds an air handler, or feeds
+ * one that is outside air.
+ */
+function outsideAirParts(proj: Proj): Set<string> {
+  const parts = new Set<string>();
+  const add = (fed: Asset) => {
+    for (const id of fed.fedByAssetIds) {
+      const a = proj.asset(id);
+      if (a === undefined || !PART_TYPES.has(a.type) || parts.has(a.id)) continue;
+      parts.add(a.id);
+      add(a);
+    }
+  };
+  for (const a of proj.assets()) {
+    if (HANDLER_TYPES.has(a.type)) add(a);
+  }
+  return parts;
+}
+
+/**
+ * Return the outside air group of `start`, one of `parts`, named
+ * "Outside air".
+ *
+ * It takes in each of `parts` that feeds or is fed by one that
+ * is in, until no more join, then puts them in the order air
+ * goes through them, by name where that doesn't say.
+ */
+function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): OutsideAir {
+  const assets = proj.assets().toArray().filter((a) => parts.has(a.id)).sort(byName);
+  const ins = new Set([start.id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const a of assets) {
+      if (ins.has(a.id)) continue;
+      const joins = a.fedByAssetIds.some((id) => ins.has(id))
+        || assets.some((b) => ins.has(b.id) && b.fedByAssetIds.includes(a.id));
+      if (joins) {
+        ins.add(a.id);
+        grew = true;
+      }
+    }
+  }
+
+  // In order: each once all that feed it are; any left, as in a
+  // loop of what feeds what, after
+  const left = assets.filter((a) => ins.has(a.id));
+  const ordered: Asset[] = [];
+  while (left.length > 0) {
+    const i = left.findIndex((a) => !a.fedByAssetIds.some((id) => left.some((b) => b.id === id)));
+    ordered.push(...left.splice(i < 0 ? 0 : i, 1));
+  }
+
+  const serves = proj.assets().toArray()
+    .filter((a) => HANDLER_TYPES.has(a.type) && a.fedByAssetIds.some((id) => ins.has(id))).sort(byName);
+  return { id: `air:${ordered[0].id}`, name: "Outside air", assets: ordered, serves };
 }

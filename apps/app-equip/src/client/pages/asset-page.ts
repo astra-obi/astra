@@ -64,17 +64,18 @@ export default class AssetPage extends Page {
 
   /**
    * Return "Equipment › AHU-1 › VAV-2", or for an asset in a
-   * plant, "Equipment › Hot water plant › HWP-1".
+   * plant or outside air group, "Equipment › Hot water plant ›
+   * HWP-1".
    */
   #breadcrumb(asset: Asset): HTMLElement {
     const cx = this.cx;
     const systems = Systems.of(cx.proj());
-    const plant = systems.plantOf(asset);
+    const group = systems.groupOf(asset);
     return breadcrumb([
       { label: "Equipment", href: cx.pageUrl() },
-      ...plant === undefined
+      ...group === undefined
         ? systems.path(asset).map((a) => ({ label: a.name, href: cx.pageUrl(a.id) }))
-        : [{ label: plant.name }],
+        : [{ label: group.name }],
       { label: asset.name },
     ]);
   }
