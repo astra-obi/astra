@@ -444,7 +444,7 @@
 
   .nameplate-fields dd {
     margin: var(--astra-space-2) 0 0;
-    font-size: var(--astra-text-lg);
+    font-size: var(--astra-text-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
