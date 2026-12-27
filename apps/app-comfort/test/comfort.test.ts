@@ -41,7 +41,7 @@ function point(id: number, type: string, unit?: string, props: Record<string, st
  */
 function roomWith(points: SourceMapPoint[]) {
   const p = new Proj({
-    meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD" },
+    meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [space("sp.1", "Floor 1"), space("sp.101", "Room 101", "sp.1", ["v1"])],
     assets: [asset("v1")],
@@ -70,7 +70,7 @@ const MODED = [
 function proj(): Proj {
   const vav = (id: string) => asset(id);
   return new Proj({
-    meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD" },
+    meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [{ id: "z.1", name: "Zone 1", type: "hvac", feedsSpaceIds: ["sp.202"], fedByAssetIds: ["v3"] }],
     spaces: [
       space("sp.1", "HQ"),

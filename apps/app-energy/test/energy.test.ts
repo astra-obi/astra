@@ -37,7 +37,7 @@ function proj(): Proj {
     asset("ahu", "AHU-1", "mech.ahu", ["main"]),
   ];
   return new Proj({
-    meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD" },
+    meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [],
     assets,

@@ -53,7 +53,7 @@ const OCC = point(5, "occ_mode_sensor", {
 function proj(more = 0): Proj {
   const extra = Array.from({ length: more }, (_, i) => `x${i}`);
   return new Proj({
-    meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD" },
+    meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [
       space("sp.1", "HQ"),

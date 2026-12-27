@@ -21,7 +21,7 @@ function pt(name: string, type: string, props: Record<string, string> = {}): Omi
  */
 function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav"): Schematic | undefined {
   const proj = new Proj({
-    meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD" },
+    meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [{ id: "sp.1", name: "Room 101", type: "room", parentZoneIds: [], containsAssetIds: [],
       fedByAssetIds: ["a.1"], props: {} }],

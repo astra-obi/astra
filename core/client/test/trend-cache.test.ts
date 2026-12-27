@@ -14,7 +14,7 @@ const NOW = Date.parse("2026-12-17T12:00:00-05:00");
 /** Return an empty project with id `id`, in New York. */
 function proj(id: number): Proj {
   return new Proj({
-    meta: { id, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD" },
+    meta: { id, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [], spaces: [], assets: [], sources: [], sourceMaps: [],
   });
 }

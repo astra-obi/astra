@@ -14,7 +14,7 @@ function fakeDx(id: number) {
     down: false,
     projMeta: async () => {
       if (dx.down) throw new Error("dx down");
-      return { id, name: `P${id}`, version: "1", city: "", tz: "New_York", currency: "USD" };
+      return { id, name: `P${id}`, version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" };
     },
     zones: async () => [],
     spaces: async () => [],

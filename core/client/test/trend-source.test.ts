@@ -15,7 +15,7 @@ const HOUR = 3_600_000;
 const DAY = Date.parse("2026-12-17T00:00:00-05:00");
 
 const proj = new Proj({
-  meta: { id: 7, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD" },
+  meta: { id: 7, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
   zones: [], spaces: [], assets: [],
   sources: [{ id: "s.1", name: "VAV-1", type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1" }],
   sourceMaps: [{ id: "sm.1", name: "VAV", points: [

@@ -48,6 +48,7 @@ export class NovantDx extends Dx {
       city: p.city,
       tz: p.tz,
       currency: p.currency,
+      localeTempUnit: p.locale_temp_unit as ProjMeta["localeTempUnit"],
     };
   }
 

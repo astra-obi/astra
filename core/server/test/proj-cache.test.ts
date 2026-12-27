@@ -27,7 +27,7 @@ class FakeDx {
   async projMeta() {
     this.metas++;
     this.#fail();
-    return { id: 7, name: `v${this.version}`, version: this.version, city: "", tz: "New_York", currency: "USD" };
+    return { id: 7, name: `v${this.version}`, version: this.version, city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" };
   }
 
   zones = async () => {

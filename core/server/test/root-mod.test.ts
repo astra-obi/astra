@@ -103,7 +103,7 @@ async function modAs(
  * `down`, whose points' values are all `val`.
  */
 function fakeDx(proj: { id: number; name: string }, down: boolean, val: number) {
-  const meta = { ...proj, version: "1", city: "Richmond", tz: "America/New_York", currency: "USD" };
+  const meta = { ...proj, version: "1", city: "Richmond", tz: "America/New_York", currency: "USD", localeTempUnit: "F" };
   const dx = {
     reads: 0,
     projMeta: async () => {

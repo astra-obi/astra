@@ -39,4 +39,11 @@ export interface ProjMeta {
    * cents, so `2500` is `$25.00`.
    */
   currency: string;
+
+  /**
+   * Preferred unit for showing temperatures where the project
+   * is: "F" for °F, "C" for °C. Point values are not converted
+   * to it: see `Point.unit` for the unit each is in.
+   */
+  localeTempUnit: "F" | "C";
 }
