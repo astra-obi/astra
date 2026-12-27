@@ -31,6 +31,12 @@ interface Other {
 
   /** Its props, such as `fluid_loop`. */
   props?: Record<string, string>;
+
+  /**
+   * Its points, if any, on a source whose id has the number of
+   * its own: "s.3" for asset "a.3".
+   */
+  points?: Omit<SourceMapPoint, "id">[];
 }
 
 /**
@@ -49,11 +55,15 @@ function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav", others:
     assets: [
       { id: "a.1", name: "VAV-1", type, parentZoneIds: [], fedByAssetIds: fedBy, sourceIds: ["s.1"], props: {} },
       ...others.map((o) => ({ id: o.id, name: o.name, type: o.type, parentZoneIds: [], fedByAssetIds: o.fedBy ?? [],
-        sourceIds: [], props: o.props ?? {} })),
+        sourceIds: o.points === undefined ? [] : [`s.${o.id.slice(2)}`], props: o.props ?? {} })),
     ],
     sources: [{ id: "s.1", name: "VAV-1", type: "bacnet", addr: "", enabled: true, bound: true,
-      sourceMapId: "sm.1" }],
-    sourceMaps: [{ id: "sm.1", name: "VAV", points: points.map((p, i) => ({ ...p, id: i + 1 })) }],
+      sourceMapId: "sm.1" },
+    ...others.flatMap((o) => o.points === undefined ? [] : [{ id: `s.${o.id.slice(2)}`, name: o.name,
+      type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: `sm.${o.id.slice(2)}` }])],
+    sourceMaps: [{ id: "sm.1", name: "VAV", points: points.map((p, i) => ({ ...p, id: i + 1 })) },
+      ...others.flatMap((o) => o.points === undefined ? [] : [{ id: `sm.${o.id.slice(2)}`, name: o.name,
+        points: o.points.map((p, i) => ({ ...p, id: i + 1 })) }])],
   });
   return new BlockTileLayout().layout(proj, proj.asset("a.1")!);
 }
@@ -152,7 +162,7 @@ describe("BlockTileLayout for a VAV", () => {
 
   test("shows the space it serves past the outlet, with the setpoint in control now", () => {
     const space = layout(TRANE)!.tiles.find((t) => t.tile === "space")!;
-    assert.deepEqual([space.col, space.row, space.label], [10, LANE, "Room 101"]);
+    assert.deepEqual([space.col, space.row, space.label, space.labelIcon], [10, LANE, "Room 101", "door"]);
     assert.deepEqual(space.slots, { main: id(TRANE, "temp-active"), sp: id(TRANE, "sp-active") });
   });
 
@@ -525,16 +535,22 @@ describe("BlockTileLayout for a board", () => {
   });
 });
 
-/** A plant: an AHU, then pumps, named for their loops or not. */
+/**
+ * A plant: an AHU, then pumps, named for their loops or not, and
+ * what makes their water.
+ */
 const PLANT: Other[] = [
   { id: "a.2", name: "AHU-1", type: "mech.ahu" },
-  { id: "a.3", name: "HWP-1", type: "mech.pump", props: { fluid_loop: "hot_water" } },
+  { id: "a.3", name: "HWP-1", type: "mech.pump", props: { fluid_loop: "hot_water" }, fedBy: ["a.4"],
+    points: [onOff("Pump Status", "pump_run_sensor")] },
   { id: "a.4", name: "B-1", type: "mech.boiler" },
-  { id: "a.5", name: "HWP-2", type: "mech.pump", fedBy: ["a.4"] },
+  { id: "a.5", name: "HWP-2", type: "mech.pump", fedBy: ["a.4"], points: [onOff("Pump Cmd", "pump_run_cmd")] },
   { id: "a.6", name: "CHWP-1", type: "mech.pump", props: { fluid_loop: "chilled_water" } },
   { id: "a.7", name: "DC-1", type: "mech.dry_cooler" },
   { id: "a.8", name: "CWP-1", type: "mech.pump", fedBy: ["a.7"] },
   { id: "a.9", name: "IAQ-1", type: "mech.iaq" },
+  { id: "a.10", name: "B-2", type: "mech.boiler" },
+  { id: "a.11", name: "HWP-3", type: "mech.pump", fedBy: ["a.10"] },
 ];
 
 /** Return the links of `s` as [name, feeds, col, label col]. */
@@ -543,16 +559,35 @@ function links(s: Schematic): [string, string, number, number][] {
 }
 
 describe("BlockTileLayout links what feeds an asset", () => {
-  test("links what feeds a VAV air at its inlet, and hot water under its reheat coil", () => {
+  test("links what feeds a VAV air at its inlet, and its hot water under its reheat coil", () => {
     const s = layout(TRANE, "mech.vav", PLANT, ["a.2", "a.3", "a.5"])!;
     const coil = s.tiles.find((t) => t.tile === "coil")!.col;
-    assert.deepEqual(links(s), [["AHU-1", "air", 0, 0], ["HWP-1", "water", coil, coil - 1],
-      ["HWP-2", "water", coil, coil + 1]]);
+    assert.deepEqual(links(s), [["AHU-1", "air", 0, 0], ["Hot water", "water", coil, coil]]);
+  });
+
+  test("an air link goes to what feeds the air", () => {
+    const s = layout(TRANE, "mech.vav", PLANT, ["a.2"])!;
+    assert.equal(s.links[0].assetId, "a.2");
+  });
+
+  test("a loop's link goes to what makes its water, past its pumps", () => {
+    const s = layout(TRANE, "mech.vav", PLANT, ["a.3", "a.5"])!;
+    assert.equal(s.links[0].assetId, "a.4");
+  });
+
+  test("a loop's link goes nowhere if more than one asset makes its water", () => {
+    const s = layout(TRANE, "mech.vav", PLANT, ["a.3", "a.11"])!;
+    assert.deepEqual([s.links.length, s.links[0].assetId], [1, undefined]);
+  });
+
+  test("a loop's link has the point that says whether each pump runs", () => {
+    const s = layout(TRANE, "mech.vav", PLANT, ["a.3", "a.5", "a.11"])!;
+    assert.deepEqual(s.links[0].pointIds, ["s.3.1", "s.5.1"]);
   });
 
   test("a pump carries what its loop says, or else what feeds it", () => {
     const s = layout(TRANE, "mech.vav", PLANT, ["a.5"])!;
-    assert.deepEqual(links(s).map(([name]) => name), ["HWP-2"]);
+    assert.deepEqual(links(s).map(([name]) => name), ["Hot water"]);
   });
 
   test("leaves out what has nowhere to join", () => {
@@ -562,20 +597,21 @@ describe("BlockTileLayout links what feeds an asset", () => {
 
   test("links an AHU's hot water to its heating coil, and chilled and condenser water to its cooling coil", () => {
     const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.6", "a.8"])!;
-    assert.deepEqual(links(s), [["CHWP-1", "water", 12, 11], ["CWP-1", "water", 12, 13], ["HWP-1", "water", 15, 15]]);
+    assert.deepEqual(links(s), [["Chilled water", "water", 12, 11], ["Condenser water", "water", 12, 13],
+      ["Hot water", "water", 15, 15]]);
   });
 
   test("keeps the links under one coil apart from those under the coil before it", () => {
     const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.5", "a.6", "a.8"])!;
     assert.deepEqual(links(s).map(([name, , , at]) => [name, at]), [
-      ["CHWP-1", 11], ["CWP-1", 13], ["HWP-1", 15], ["HWP-2", 17],
+      ["Chilled water", 11], ["Condenser water", 13], ["Hot water", 15],
     ]);
   });
 
   test("a water link takes the tone of its water", () => {
     const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.6", "a.8"])!;
-    assert.deepEqual(s.links.map((l) => [l.label, l.tone]), [["CHWP-1", "chilled"], ["CWP-1", "condenser"],
-      ["HWP-1", "hot"]]);
+    assert.deepEqual(s.links.map((l) => [l.label, l.tone]), [["Chilled water", "chilled"],
+      ["Condenser water", "condenser"], ["Hot water", "hot"]]);
   });
 
   test("a board links nothing", () => {

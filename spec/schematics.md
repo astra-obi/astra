@@ -97,19 +97,26 @@ outside air → OA damper → mixing box → filter → preheat → heat wheel
 - The air in each length of duct takes the temperature measured there:
   outside air up to the mixing box, return air in it, mixed air after it,
   and discharge air from the first coil that changes it.
-- A terminal unit's train ends in the space it serves, by name, with the
-  space's temperature and setpoint, if it has points for them. An air
-  handler's shows no space, as it feeds terminal units, not a space.
-- What feeds the asset is drawn where it joins, each a link to its page.
-  What feeds it air, such as its AHU, is named before its inlet. What
-  feeds it water, such as a pump, is named under the coil the water
-  serves, on a line down from it: hot water the heating coil, or else the
-  preheat coil, and chilled or condenser water the cooling coil. A pump's
-  water is what its `fluid_loop` says, or else what feeds the pump, such
-  as hot water from a boiler. While a pump runs, its line takes the
-  colour of its water and its icon fills, so it shows which of a pair
-  is running. What has nowhere to join, such as a pump feeding a VAV
-  with no coil, is only in the asset page's list of its connections.
+- A terminal unit's train ends in the space it serves, by name after an
+  icon of its type, such as a door for a room, with the space's
+  temperature and setpoint, if it has points for them. An air handler's
+  shows no space, as it feeds terminal units, not a space.
+- What feeds the asset is drawn where it joins. What feeds it air, such
+  as its AHU, is named before its inlet, a link to its page. Each loop
+  of water it takes is one link, named for its water, such as "Hot
+  water", under the coil the water serves, on a line down from it: hot
+  water the heating coil, or else the preheat coil, and chilled or
+  condenser water the cooling coil. A pump's water is what its
+  `fluid_loop` says, or else what feeds the pump, such as hot water from
+  a boiler.
+- A loop's link is one however many pumps feed the coil, as which pump
+  runs is the plant's concern, and pump state alone can mislead in a
+  plant of any size. It goes to what makes the water, past the pumps,
+  such as the boiler, if just one asset does; otherwise it is a name
+  only, until there is a page for the plant. While any of its pumps
+  runs, its line takes the colour of its water and its icon fills. What
+  has nowhere to join, such as a pump feeding a VAV with no coil, is
+  only in the asset page's list of its connections, as are the pumps.
 
 An AHU, RTU, DOAS, and MAU are laid out this way. Heat wheels,
 humidifiers, and exhaust fans aren't drawn yet, and the return fan is
@@ -366,6 +373,9 @@ interface PlacedTile {
 
   /** Text for its `label` layer: a space's name. */
   label?: string;
+
+  /** Icon before its `label` layer: "door" for a room. */
+  labelIcon?: string;
 
   /**
    * The point filling each of its slots, by slot: "main" for a

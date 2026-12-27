@@ -35,7 +35,9 @@ on it, centred, with the wire running into each from its sides.
 The space summary comes after the outlet, where the air goes:
 three lines, stacked and centred on the duct. The space's name,
 quiet, above its temperature, in bold, then "Set" and its
-setpoint, quiet, below. It is a 4 × 1
+setpoint, quiet, below. Astra puts an icon of the space's type,
+such as a door for a room, before the name, and moves the name
+past it, so leave room for neither. It is a 4 × 1
 overlay with `viewBox="0 0 160 40"` and no ports, with `label`,
 `val` and `val-sp` layers. Its lines are stacked with `dy` in
 `em`, so they keep together at any size, and run above and below

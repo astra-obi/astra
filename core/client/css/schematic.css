@@ -245,12 +245,22 @@
 
 /*
  * Links to what feeds the asset, in the accent colour, boxed
- * while hovered. A water link's line is drawn as quietly as a
- * probe's.
+ * while hovered. One that goes nowhere, as a loop's when more
+ * than one asset makes its water, is a name in the label
+ * colour. A water link's line is drawn as quietly as a probe's.
  */
 
 .astra-schematic-link-label {
+  color: var(--astra-schematic-label);
+}
+
+.astra-schematic a .astra-schematic-link-label {
   color: var(--astra-color-accent);
+}
+
+/* The icon before a tile's label, such as a space's type. */
+.astra-schematic-label-icon {
+  color: var(--astra-schematic-label);
 }
 
 .astra-schematic-link-name {
@@ -270,10 +280,6 @@
   stroke-width: calc(1px / var(--k));
 }
 
-.astra-schematic a:hover .astra-schematic-link-name {
-  text-decoration: underline;
-}
-
 .astra-schematic-link-stem,
 .astra-schematic-link-line {
   fill: none;
@@ -282,9 +288,11 @@
 }
 
 /*
- * While what feeds it runs, such as a pump, its line takes the
- * colour of its water, and its icon fills with it.
+ * While its water flows, as while any of its pumps runs, its
+ * line takes the colour of its water, and its icon fills with
+ * it.
  */
+.astra-schematic-link[data-state="on"] .astra-schematic-link-stem,
 .astra-schematic-link[data-state="on"] .astra-schematic-link-line {
   stroke: var(--tone);
   stroke-width: calc(1.5px * var(--sk));

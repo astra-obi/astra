@@ -1,7 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset, Point } from "../model.ts";
+import type { Asset, Point, Space } from "../model.ts";
 import type { Proj } from "../proj.ts";
 import { feederLinks } from "./feeds.ts";
 import { alarmPoints, pickPoint } from "./pick-point.ts";
@@ -129,8 +129,10 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
   const zoneTemp = pick(ZONE_TEMP);
   const zoneSp = pick(ZONE_SP);
   if (zoneTemp !== undefined || zoneSp !== undefined) {
+    const space = servedSpace(proj, asset);
     tiles.push({
-      tile: "space", col: cols, row: row.lane, turn: 0, label: spaceName(proj, asset),
+      tile: "space", col: cols, row: row.lane, turn: 0, label: space?.name,
+      ...space === undefined ? {} : { labelIcon: SPACE_ICONS[space.type] ?? "map-pin" },
       slots: slots({ main: zoneTemp, sp: zoneSp }),
     });
     cols += SPACE_COLS;
@@ -375,12 +377,12 @@ function slots(points: Record<string, Point | undefined>): Record<string, string
 }
 
 /**
- * Return the name of the space `asset` serves, or else the space
- * it is in, or undefined if it has neither.
+ * Return the space `asset` serves, or else the space it is in,
+ * or undefined if it has neither.
  */
-function spaceName(proj: Proj, asset: Asset): string | undefined {
+function servedSpace(proj: Proj, asset: Asset): Space | undefined {
   const fed = proj.spaces().find((s) => s.fedByAssetIds.includes(asset.id));
-  return (fed ?? (asset.parentSpaceId === undefined ? undefined : proj.space(asset.parentSpaceId)))?.name;
+  return fed ?? (asset.parentSpaceId === undefined ? undefined : proj.space(asset.parentSpaceId));
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -580,6 +582,16 @@ const ZONE_TEMP = ["zone_air_temp_sensor"];
 
 /** Point types of the space's setpoint. */
 const ZONE_SP = ["zone_air_temp_setpoint"];
+
+/**
+ * Icon of each type of space, before its name, as pages show
+ * it; "map-pin" for any other.
+ */
+const SPACE_ICONS: Readonly<Record<string, string>> = {
+  building: "building",
+  floor: "stack-2",
+  room: "door",
+};
 
 /** Width of the `space` tile, in cells. */
 const SPACE_COLS = 4;

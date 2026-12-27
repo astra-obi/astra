@@ -77,6 +77,12 @@ export interface PlacedTile {
   label?: string;
 
   /**
+   * Name of the icon before the text of its `label` layer, such
+   * as "door" for a room.
+   */
+  labelIcon?: string;
+
+  /**
    * Id of the point that fills each of its slots. A layer with
    * no slot in its name, such as `val`, takes the "main" slot.
    * A layer named `val-sp` takes the "sp" slot. The "air" slot
@@ -112,12 +118,19 @@ export interface PlacedTag {
   align: "top" | "bottom";
 }
 
-/** A link to an asset that feeds this one, where it joins it. */
+/**
+ * A link to what feeds this asset, where it joins it: the asset
+ * that feeds it air, or a loop of water it takes.
+ */
 export interface PlacedLink {
-  /** Id of the asset. */
-  assetId: string;
+  /**
+   * Id of the asset it goes to: what feeds air, or what makes a
+   * loop's water, such as its boiler. None if that isn't known,
+   * or if more than one asset makes the water.
+   */
+  assetId?: string;
 
-  /** Its name, which the link shows. */
+  /** Its name, which it shows: "AHU-1" or "Hot water". */
   label: string;
 
   /** What it feeds this one: "air" or "water". */
@@ -146,10 +159,11 @@ export interface PlacedLink {
   tone?: SchematicTone;
 
   /**
-   * Id of the point that says whether the asset runs, such as a
-   * pump's status, so a page can show which of several runs.
+   * Ids of the points that say whether each asset feeding its
+   * water runs, such as each pump's status. The water flows
+   * while any one of them runs.
    */
-  pointId?: string;
+  pointIds: string[];
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -295,7 +309,7 @@ export function drawSchematic(schematic: Schematic, tiles: TileSet, opts: DrawOp
   const parts = [
     ...schematic.tiles.map((p) => drawTile(schematic, tiles, p, opts.look?.(p))),
     ...schematic.tags.map((t) => drawTag(t, opts.tagVal?.(t))),
-    ...schematic.links.map((l) => drawLink(l, opts.linkHref?.(l.assetId))),
+    ...schematic.links.map((l) => drawLink(l, l.assetId === undefined ? undefined : opts.linkHref?.(l.assetId))),
   ];
   return `<svg class="astra-schematic" viewBox="0 0 ${w} ${h}" role="img"${label}>${parts.join("")}</svg>`;
 }
@@ -348,7 +362,9 @@ function style(look: TileLook): string {
 /**
  * Return tile markup `svg` with the point of each role layer's
  * slot written onto it, and the text of its `val` and `label`
- * layers replaced.
+ * layers replaced. A `label` layer with an icon has it before
+ * it, as a placeholder named by `data-icon`, which whoever
+ * shows it fills, and places at the page's text size.
  */
 function fillRoles(svg: string, placed: PlacedTile, look: TileLook): string {
   // The tile build writes `data-role`, then `data-slot`, as the
@@ -362,7 +378,10 @@ function fillRoles(svg: string, placed: PlacedTile, look: TileLook): string {
       + `${point === undefined ? "" : ` data-point="${esc(point)}"`}${close}>`;
     if (placeholder === undefined) return open;
     const text = role === "label" ? placed.label : role === "val" ? look.vals?.[slot ?? "main"] : undefined;
-    return `${open}${esc(text ?? "")}</${tag}>`;
+    const icon = role !== "label" || placed.labelIcon === undefined ? ""
+      : `<svg class="astra-icon astra-schematic-label-icon" viewBox="0 0 24 24"`
+        + ` data-icon="${esc(placed.labelIcon)}"/>`;
+    return `${icon}${open}${esc(text ?? "")}</${tag}>`;
   });
 }
 
@@ -388,8 +407,8 @@ function drawTag(tag: PlacedTag, val?: string): string {
  *
  * An air link's name ends just before its inlet. A water link
  * hangs below its coil: a line down from the coil, across to
- * its name, and down to it. A link with a point is marked with
- * it, and with its tone, so it can show while the asset runs.
+ * its name, and down to it. A link is marked with its tone and
+ * its points, so it can show while its water flows.
  *
  * Its icon is a placeholder, named by `data-icon`, and its icon
  * and name are placed at the page's text size by whoever shows
@@ -406,8 +425,9 @@ function drawLink(link: PlacedLink, href?: string): string {
     return href === undefined ? body : `<a href="${esc(href)}" tabindex="-1">${body}</a>`;
   };
   const group = (inner: string) => `<g class="astra-schematic-link" data-feeds="${link.feeds}"`
-    + ` data-asset="${esc(link.assetId)}"${link.tone === undefined ? "" : ` data-tone="${link.tone}"`}`
-    + `${link.pointId === undefined ? "" : ` data-point="${esc(link.pointId)}"`}>${inner}</g>`;
+    + `${link.assetId === undefined ? "" : ` data-asset="${esc(link.assetId)}"`}`
+    + `${link.tone === undefined ? "" : ` data-tone="${link.tone}"`}`
+    + `${link.pointIds.length === 0 ? "" : ` data-points="${esc(link.pointIds.join(" "))}"`}>${inner}</g>`;
   if (link.feeds === "air") {
     return group(anchor(link.col * TILE_CELL - 4, (link.row + 0.5) * TILE_CELL));
   }

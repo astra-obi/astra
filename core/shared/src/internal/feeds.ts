@@ -11,18 +11,24 @@ import type { PlacedLink, SchematicTone } from "./schematic.ts";
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return links to the assets that feed `asset`, each placed
- * where it joins the drawing, at the cells in `at`: what feeds
- * it air at its inlet, and what feeds it water under the coil
+ * Return links to what feeds `asset`, each placed where it
+ * joins the drawing, at the cells in `at`: what feeds it air at
+ * its inlet, and each loop of water it takes under the coil
  * the water serves. Hot water serves the heating coil, and
- * chilled or condenser water the cooling coil. An asset with
- * nowhere to join gets no link, and a page lists it apart.
+ * chilled or condenser water the cooling coil. What has nowhere
+ * to join gets no link, and a page lists it apart.
+ *
+ * A loop gets one link, named for its water, however many pumps
+ * feed it, as which pump runs is the plant's concern, not the
+ * coil's. It goes to what makes the water, such as the boiler
+ * the pumps draw from, if just one does. It takes the tone of
+ * its water, and the points that say whether each of its
+ * feeders runs, such as their pumps' status, so a page can show
+ * the water flowing while any one does.
  *
  * The links under one coil are `LINK_GAP` cells apart, centred
  * under it, but never nearer than that to the links under the
- * coil before it. Each water link takes the tone of its water,
- * and the point that says whether its asset runs, such as a
- * pump's status, if it has one.
+ * coil before it.
  */
 export function feederLinks(proj: Proj, asset: Asset, at: FeederCells): PlacedLink[] {
   const feeders = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
@@ -30,28 +36,49 @@ export function feederLinks(proj: Proj, asset: Asset, at: FeederCells): PlacedLi
 
   const air = feeders.find((a) => loopOf(proj, a) === "air");
   if (air !== undefined && at.inlet !== undefined) {
-    links.push({ assetId: air.id, label: air.name, feeds: "air", ...at.inlet, labelCol: at.inlet.col });
+    links.push({ assetId: air.id, label: air.name, feeds: "air", ...at.inlet, labelCol: at.inlet.col,
+      pointIds: [] });
   }
 
   const coils = [
-    { cell: at.heat, feeders: feeders.filter((a) => loopOf(proj, a) === "hot") },
-    { cell: at.cool, feeders: feeders.filter((a) => ["chilled", "condenser"].includes(loopOf(proj, a) ?? "")) },
-  ].flatMap(({ cell, feeders }) => cell === undefined || feeders.length === 0 ? [] : [{ cell, feeders }])
-    .sort((a, b) => a.cell.col - b.cell.col);
+    { cell: at.heat, loops: ["hot"] as const },
+    { cell: at.cool, loops: ["chilled", "condenser"] as const },
+  ].flatMap(({ cell, loops }) => {
+    const found = loops.flatMap((loop) => {
+      const on = feeders.filter((a) => loopOf(proj, a) === loop);
+      return on.length === 0 ? [] : [{ loop, feeders: on }];
+    });
+    return cell === undefined || found.length === 0 ? [] : [{ cell, found }];
+  }).sort((a, b) => a.cell.col - b.cell.col);
   let next = -Infinity;
-  for (const { cell, feeders } of coils) {
-    const start = Math.max(cell.col - (feeders.length - 1) * LINK_GAP / 2, next);
-    feeders.forEach((a, i) => {
-      const loop = loopOf(proj, a)!;
-      const run = pickPoint(a.sourceIds.flatMap((id) => proj.points(id)), RUN);
+  for (const { cell, found } of coils) {
+    const start = Math.max(cell.col - (found.length - 1) * LINK_GAP / 2, next);
+    found.forEach(({ loop, feeders }, i) => {
+      const makers = new Set(feeders.flatMap((a) => makersOf(proj, a)));
+      const runs = feeders.flatMap((a) => pickPoint(a.sourceIds.flatMap((id) => proj.points(id)), RUN) ?? []);
       links.push({
-        assetId: a.id, label: a.name, feeds: "water", ...cell, labelCol: start + i * LINK_GAP,
-        tone: LOOP_TONES[loop], ...run === undefined ? {} : { pointId: run.id },
+        ...makers.size === 1 ? { assetId: [...makers][0] } : {},
+        label: LOOP_NAMES[loop], feeds: "water", ...cell, labelCol: start + i * LINK_GAP,
+        tone: LOOP_TONES[loop], pointIds: runs.map((p) => p.id),
       });
     });
-    next = start + feeders.length * LINK_GAP;
+    next = start + found.length * LINK_GAP;
   }
   return links;
+}
+
+/**
+ * Return the ids of what makes the water asset `a` carries: `a`
+ * itself if it is a boiler, chiller, or the like, or else what
+ * makes the water of what feeds it, as for a pump.
+ */
+function makersOf(proj: Proj, a: Asset, seen: ReadonlySet<string> = new Set()): string[] {
+  if (WATER_TYPES[a.type] !== undefined) return [a.id];
+  if (seen.has(a.id)) return [];
+  return a.fedByAssetIds.flatMap((id) => {
+    const feeder = proj.asset(id);
+    return feeder === undefined ? [] : makersOf(proj, feeder, new Set([...seen, a.id]));
+  });
 }
 
 /**
@@ -126,6 +153,13 @@ const WATER_TYPES: Readonly<Record<string, Loop>> = {
   "mech.chiller": "chilled",
   "mech.cooling_tower": "condenser",
   "mech.dry_cooler": "condenser",
+};
+
+/** Name of the water of each loop of water. */
+const LOOP_NAMES: Readonly<Record<Exclude<Loop, "air">, string>> = {
+  hot: "Hot water",
+  chilled: "Chilled water",
+  condenser: "Condenser water",
 };
 
 /** Tone of the water of each loop. */

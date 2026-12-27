@@ -32,10 +32,12 @@ import { icon } from "./icon.ts";
  * reheat", which a page may also use as its heading.
  *
  * What feeds the asset is drawn where it joins: what feeds it
- * air at its inlet, and what feeds it water under the coil it
- * serves. Each is a link to `opts.href` of it, if given. Only
- * the mouse can follow these, so a page should list what feeds
- * the asset apart too.
+ * air at its inlet, and each loop of water under the coil it
+ * serves, which takes its water's colour while any of its pumps
+ * runs. Each is a link to `opts.href` of the asset it names, if
+ * given, or of what makes a loop's water. Only the mouse can
+ * follow these, so a page should list what feeds the asset
+ * apart too.
  *
  * The drawing is centred in its container, as large as fits up
  * to twice its own size, while its text stays the page's size.
@@ -56,25 +58,27 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
   const shown = new Set([
     ...laid.tiles.flatMap((t) => Object.values(t.slots)),
     ...laid.tags.map((t) => t.pointId),
-    ...laid.links.flatMap((l) => l.pointId ?? []),
+    ...laid.links.flatMap((l) => l.pointIds),
   ]);
   const points = new Map<string, Point>();
   const latest = new Map<string, PointVal>();
   const marks = new Map<string, Element[]>();
   const airs = new Map<string, Element[]>();
+  const runs = new Map<string, Element[]>();
   const show = (v: PointVal, flash: boolean) => {
     const p = points.get(v.id);
     if (p === undefined) return;
     for (const el of marks.get(v.id) ?? []) showVal(el, p, v, flash);
     for (const el of airs.get(v.id) ?? []) showAir(el, p, v);
+    for (const el of runs.get(v.id) ?? []) showRun(el, points, latest);
   };
   const stale = (ids: readonly string[], on: boolean) => {
     for (const id of ids) for (const el of marks.get(id) ?? []) el.toggleAttribute("data-stale", on);
   };
 
-  // Its own sources, and those of what feeds it, to show
-  // whether each runs.
-  const feeders = laid.links.flatMap((l) => proj.asset(l.assetId)?.sourceIds ?? []);
+  // Its own sources, and those of what feeds its water, to show
+  // whether the water flows.
+  const feeders = laid.links.flatMap((l) => l.pointIds.map((id) => id.slice(0, id.lastIndexOf("."))));
   for (const sourceId of new Set([...asset.sourceIds, ...feeders])) {
     const ids = proj.points(sourceId).filter((p) => shown.has(p.id)).map((p) => {
       points.set(p.id, p);
@@ -85,8 +89,9 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
       (vals) => {
         for (const v of vals) {
           if (!points.has(v.id)) continue;
-          show(v, latest.has(v.id));
+          const flash = latest.has(v.id);
           latest.set(v.id, v);
+          show(v, flash);
         }
         stale(ids, false);
         refit();
@@ -99,8 +104,8 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
     (tiles) => {
       const href = opts.href;
       const linkHref = href === undefined ? undefined : (id: string) => {
-        const feeder = proj.asset(id);
-        return feeder === undefined ? undefined : href(feeder);
+        const to = proj.asset(id);
+        return to === undefined ? undefined : href(to);
       };
       elem.innerHTML = drawSchematic(laid, tiles, { label: asset.name, linkHref });
       const svg = elem.querySelector("svg")!;
@@ -108,10 +113,9 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
       refit = () => fit(elem, svg, laid);
       new ResizeObserver(refit).observe(elem);
       void document.fonts.ready.then(refit);
-      for (const [attr, map] of [["data-point", marks], ["data-air", airs]] as const) {
+      for (const [attr, map] of [["data-point", marks], ["data-air", airs], ["data-points", runs]] as const) {
         for (const el of elem.querySelectorAll(`[${attr}]`)) {
-          const id = el.getAttribute(attr)!;
-          map.set(id, [...map.get(id) ?? [], el]);
+          for (const id of el.getAttribute(attr)!.split(" ")) map.set(id, [...map.get(id) ?? [], el]);
         }
       }
       for (const v of latest.values()) show(v, false);
@@ -126,8 +130,8 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
 /** Options for `schematic`. */
 export interface SchematicOpts {
   /**
-   * Return the URL of an asset's page, which a link to an asset
-   * that feeds this one goes to. Without one, they are drawn as
+   * Return the URL of an asset's page, which a link to what
+   * feeds this one goes to. Without one, they are drawn as
    * names only.
    */
   href?: (asset: Asset) => string;
@@ -153,6 +157,7 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   const was = Number(svg.style.getPropertyValue("--k")) || 1;
 
   // The space's text in pixels, and the gap before it in units.
+  placeLabelIcons(svg, was);
   const box = space === undefined ? undefined
     : svg.querySelector<SVGGraphicsElement>("[data-tile=space]")?.getBBox();
   const gap = box?.x ?? 0;
@@ -173,6 +178,7 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   const k = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (figure.clientWidth - text - left - right) / (before + gap)));
   const width = before + gap + (text + left + right) / k;
   svg.style.setProperty("--k", String(k));
+  placeLabelIcons(svg, k);
   placeLinks(svg, k);
 
   // What is drawn, top to bottom, with its text at the new size;
@@ -211,7 +217,7 @@ function placeLinks(svg: SVGSVGElement, k: number): void {
     text.setAttribute("dominant-baseline", air ? "central" : "hanging");
     const box = text.getBBox();
     const left = box.x - gap - size;
-    setAttrs(label.querySelector("svg")!, { x: left, y: box.y + (box.height - size) / 2, width: size, height: size });
+    placeIcon(label.querySelector(".astra-icon")!, left, box.y + (box.height - size) / 2, size);
     setAttrs(label.querySelector("rect")!, {
       x: left - 2 * gap, y: box.y - gap, width: box.x + box.width - left + 4 * gap, height: box.height + 2 * gap,
     });
@@ -259,6 +265,31 @@ function placeLinks(svg: SVGSVGElement, k: number): void {
   }
 }
 
+/**
+ * Place the icon before each tile's label in `svg`, drawn at
+ * `k` pixels a unit, at the page's text size, where the label
+ * starts, and move the label past it.
+ */
+function placeLabelIcons(svg: SVGSVGElement, k: number): void {
+  const size = LINK_ICON / k;
+  for (const icon of svg.querySelectorAll(".astra-schematic-label-icon")) {
+    const text = icon.nextElementSibling as SVGTextElement;
+    text.dataset.x ??= text.getAttribute("x") ?? "0";
+    const x = Number(text.dataset.x);
+    text.setAttribute("x", String(x + size + LINK_GAP / k));
+    const box = text.getBBox();
+    placeIcon(icon, x, box.y + (box.height - size) / 2, size);
+  }
+}
+
+/**
+ * Place `icon` with its top left at `x`, `y`, `size` units
+ * square.
+ */
+function placeIcon(icon: Element, x: number, y: number, size: number): void {
+  setAttrs(icon, { x, y, width: size, height: size });
+}
+
 /** Set each of `attrs` on `el`. */
 function setAttrs(el: Element, attrs: Record<string, number>): void {
   for (const [name, val] of Object.entries(attrs)) el.setAttribute(name, String(val));
@@ -292,11 +323,26 @@ function showVal(el: Element, p: Point, v: PointVal, flash: boolean): void {
   // A tile, or a layer that moves with its value.
   const pct = pctOf(p, v);
   if (pct !== undefined) (el as SVGElement).style.setProperty("--pct", String(pct));
-  if (el.hasAttribute("data-tile") || el.classList.contains("astra-schematic-link")) {
+  if (el.hasAttribute("data-tile")) {
     const state = stateOf(p, v);
     el.setAttribute("data-state", state);
     if (el.getAttribute("data-tile") === "alarm") el.toggleAttribute("data-alarm", state === "on");
   }
+}
+
+/**
+ * Show on link `el` whether its water flows: "on" while any of
+ * the points it names is on, by its value in `latest`, of the
+ * points in `points`, else "off".
+ */
+function showRun(el: Element, points: ReadonlyMap<string, Point>,
+  latest: ReadonlyMap<string, PointVal>): void {
+  const on = el.getAttribute("data-points")!.split(" ").some((id) => {
+    const p = points.get(id);
+    const v = latest.get(id);
+    return p !== undefined && v !== undefined && stateOf(p, v) === "on";
+  });
+  el.setAttribute("data-state", on ? "on" : "off");
 }
 
 /**
@@ -389,10 +435,10 @@ const MIN_SCALE = 0.8;
 /** Pixels kept beyond text at either end, so none is cut. */
 const TEXT_PAD = 4;
 
-/** Size of a link's icon, in pixels. */
+/** Size of a link's icon, or a label's, in pixels. */
 const LINK_ICON = 14;
 
-/** Pixels between a link's icon and its name. */
+/** Pixels between a link's icon, or a label's, and its text. */
 const LINK_GAP = 4;
 
 /** Pixels between the boxes of two links' names. */
