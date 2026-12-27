@@ -110,7 +110,7 @@ export function daysOf(range: TimeRange, tz: string): { startDate: string; endDa
 //////////////////////////////////////////////////////////////////////////
 
 /** Return point `id` in `proj`, or `undefined` if not found. */
-function findPoint(proj: Proj, id: string): Point | undefined {
+export function findPoint(proj: Proj, id: string): Point | undefined {
   const dot = id.lastIndexOf(".");
   return dot < 0 ? undefined : proj.points(id.slice(0, dot)).find((p) => p.id === id);
 }

@@ -15,6 +15,7 @@ import type { AppInfo } from "./app-info.ts";
 import type { BrandInfo } from "./brand-info.ts";
 import { fetchJson } from "./fetch-json.ts";
 import { LiveStatus } from "./live-status.ts";
+import { localeProj } from "./locale-temps.ts";
 import { projDataUrl } from "./urls.ts";
 import type { UserInfo } from "./user-info.ts";
 
@@ -54,13 +55,29 @@ export class Session {
   }
 
   /**
-   * Return the current project, read from the server the first
-   * time; a failed read is forgotten, so the next call tries
-   * again.
+   * Return the current project, as pages see it: its
+   * temperatures in its own unit (see `localeProj`). It is read
+   * from the server the first time; a failed read is forgotten,
+   * so the next call tries again.
    */
   proj(): Promise<Proj> {
-    this.#proj ??= once(async () => new Proj(await fetchJson(projDataUrl())), () => { this.#proj = undefined; });
+    this.#proj ??= once(async () => {
+      this.#publishedProj = new Proj(await fetchJson(projDataUrl()));
+      return localeProj(this.#publishedProj);
+    }, () => { this.#proj = undefined; });
     return this.#proj;
+  }
+
+  /**
+   * The current project as published, which says what unit the
+   * server sends each point's values in. Throw if `proj` has not
+   * read it yet.
+   */
+  get publishedProj(): Proj {
+    if (this.#publishedProj === undefined) {
+      throw new Error("astra: the project has not been read");
+    }
+    return this.#publishedProj;
   }
 
   /** Return the type defs, read like proj(). */
@@ -70,6 +87,7 @@ export class Session {
   }
 
   #proj: Promise<Proj> | undefined;
+  #publishedProj: Proj | undefined;
   #typeDefs: Promise<TypeDefs> | undefined;
 }
 

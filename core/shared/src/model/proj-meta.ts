@@ -41,9 +41,10 @@ export interface ProjMeta {
   currency: string;
 
   /**
-   * Preferred unit for showing temperatures where the project
-   * is: "F" for °F, "C" for °C. Point values are not converted
-   * to it: see `Point.unit` for the unit each is in.
+   * Unit temperatures are shown in where the project is: "F"
+   * for °F, "C" for °C. Pages see every temperature in it; on
+   * the server, each is in the unit it was published in, its
+   * `Point.unit`.
    */
   localeTempUnit: "F" | "C";
 }

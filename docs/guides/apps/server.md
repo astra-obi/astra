@@ -125,6 +125,11 @@ number. A query the data source refuses, such as a span longer than it keeps,
 throws. Each call reads the data source, so an app that reads the same
 data often should keep what it read, for as long as it stays fresh enough.
 
+Temperatures here are as published, each in its point's `unit`, which may be
+°C in a project whose pages show °F: Astra converts what a page reads
+through its own context, not what your routes send it. So if a route sends
+temperatures, send the unit of each too.
+
 For a failure the page should handle, return the status, with a JSON body
 whose `error` says what went wrong, as above. A handler that throws answers
 500, and Astra logs the error: let it, for a failure that's a bug.

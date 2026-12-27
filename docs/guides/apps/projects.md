@@ -218,15 +218,22 @@ date, and so on.
 
 `proj.meta` describes the project:
 
-| Field            | What                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------ |
-| `id`             | Its Novant id                                                                        |
-| `name`           | Its name                                                                             |
-| `city`           | Where it is, such as "Richmond, VA"                                                  |
-| `tz`             | Its time zone, which trends and charts use                                           |
-| `area`           | Its gross floor area, if known                                                       |
-| `currency`       | Its currency, such as "USD": currency props are in cents, or the like                |
-| `localeTempUnit` | Unit people there expect temperatures in, "F" or "C"; values are not converted to it |
+| Field            | What                                                                  |
+| ---------------- | --------------------------------------------------------------------- |
+| `id`             | Its Novant id                                                         |
+| `name`           | Its name                                                              |
+| `city`           | Where it is, such as "Richmond, VA"                                   |
+| `tz`             | Its time zone, which trends and charts use                            |
+| `area`           | Its gross floor area, if known                                        |
+| `currency`       | Its currency, such as "USD": currency props are in cents, or the like |
+| `localeTempUnit` | Its unit for temperatures, "F" or "C", from where it is               |
+
+Some projects publish temperatures in °C where people use °F, or a mix of
+the two. In pages, Astra converts them all to the project's
+`localeTempUnit`: each point's `unit`, its live values, and its trends. So a
+page never needs to convert a temperature, only to show it with its point's
+`unit`. Other units are left as published, and so is everything an app's
+server side reads: see {@link guides/apps/server}.
 
 ## Next
 

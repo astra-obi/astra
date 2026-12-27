@@ -8,6 +8,7 @@ import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import type { AppInfo } from "./app-info.ts";
 import { fetchJson } from "./fetch-json.ts";
 import { LIVE_INTERVAL, type LiveFeed } from "./live-status.ts";
+import { localeFrame, localeVals } from "./locale-temps.ts";
 import type { SeriesSource } from "./series.ts";
 import type { Session } from "./session.ts";
 import { TrendCache } from "./trend-cache.ts";
@@ -105,7 +106,9 @@ export class AppContext {
 
   /**
    * Return the current project, read before the page loads, so
-   * any page method can call this.
+   * any page method can call this. Its temperature points are
+   * all in its `meta.localeTempUnit`, and so are their values
+   * from `watchVals` and `trends`.
    */
   proj(): Proj {
     return this.#proj;
@@ -162,9 +165,9 @@ export class AppContext {
    *     const temps = cx.trends(["s.3.12", "s.3.14"], { interval: "15min" });
    */
   trends(pointIds: readonly string[], opts?: TrendOpts): SeriesSource {
-    const read = (query: TrendQuery, signal?: AbortSignal) => {
+    const read = async (query: TrendQuery, signal?: AbortSignal) => {
       const s = signal === undefined ? this.#abort.signal : AbortSignal.any([signal, this.#abort.signal]);
-      return trendCache.read(this.#proj, query, s);
+      return localeFrame(this.#session.publishedProj, await trendCache.read(this.#proj, query, s));
     };
     return trendSource(read, this.#proj, pointIds, opts);
   }
@@ -324,7 +327,8 @@ class ValBatch {
     }
     let vals: PointVal[];
     try {
-      vals = await fetchJson<PointVal[]>(`${projDataUrl("vals")}?${params}`, { signal: this.#signal });
+      const published = await fetchJson<PointVal[]>(`${projDataUrl("vals")}?${params}`, { signal: this.#signal });
+      vals = localeVals(this.#session.publishedProj, published);
     } catch (err) {
       for (const id of ids) {
         const w = this.#watches.get(id);
