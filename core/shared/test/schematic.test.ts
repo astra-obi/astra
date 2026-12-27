@@ -88,10 +88,10 @@ describe("drawSchematic", () => {
       { col: 1, row: 2, pointId: "s.1.3", label: "Airflow", align: "top" },
     ] }, TILES, { tagVal: (t) => t.pointId === "s.1.2" ? "38 %" : undefined });
     assert.match(svg, /<g class="astra-schematic-tag" data-point="s.1.2" transform="translate\(60 36\)">/);
-    assert.match(svg, /<tspan class="astra-schematic-tag-name" x="0" dy="-1.25em">Damper<\/tspan>/);
+    assert.match(svg, /<tspan class="astra-schematic-tag-name" x="0" dy="-1.75em">Damper<\/tspan>/);
     assert.match(svg, /<tspan class="astra-schematic-tag-val" x="0" dy="1.25em">38 %<\/tspan>/);
     assert.match(svg, /data-point="s.1.3" transform="translate\(60 82\)">/);
-    assert.match(svg, /dy="1em">Airflow<\/tspan><tspan class="astra-schematic-tag-val" x="0" dy="1.25em"><\/tspan>/);
+    assert.match(svg, /dy="1.35em">Airflow<\/tspan><tspan class="astra-schematic-tag-val" x="0" dy="1.25em"><\/tspan>/);
   });
 
   test("rejects a tile it doesn't have, or one that doesn't fit", () => {

@@ -314,14 +314,15 @@ function fillRoles(svg: string, placed: PlacedTile, look: TileLook): string {
 
 /**
  * Return the group for value tag `tag`, showing `val`. Its
- * caption and value are spaced in `em`, so they keep together
- * at the page's text size however large the schematic is.
+ * caption and value are spaced in `em`, from each other and
+ * from its tile, so they keep together at the page's text size
+ * however large the schematic is.
  */
 function drawTag(tag: PlacedTag, val?: string): string {
   const x = (tag.col + 0.5) * TILE_CELL;
   const [y, first] = tag.align === "top"
-    ? [tag.row * TILE_CELL + 2, "1em"]
-    : [(tag.row + 1) * TILE_CELL - 4, "-1.25em"];
+    ? [tag.row * TILE_CELL + 2, "1.35em"]
+    : [(tag.row + 1) * TILE_CELL - 4, "-1.75em"];
   return `<g class="astra-schematic-tag" data-point="${esc(tag.pointId)}" transform="translate(${x} ${y})">`
     + `<text><tspan class="astra-schematic-tag-name" x="0" dy="${first}">${esc(tag.label)}</tspan>`
     + `<tspan class="astra-schematic-tag-val" x="0" dy="1.25em">${esc(val ?? "")}</tspan></text>`
