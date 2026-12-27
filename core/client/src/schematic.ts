@@ -56,6 +56,7 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
   const shown = new Set([
     ...laid.tiles.flatMap((t) => Object.values(t.slots)),
     ...laid.tags.map((t) => t.pointId),
+    ...laid.links.flatMap((l) => l.pointId ?? []),
   ]);
   const points = new Map<string, Point>();
   const latest = new Map<string, PointVal>();
@@ -71,7 +72,10 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
     for (const id of ids) for (const el of marks.get(id) ?? []) el.toggleAttribute("data-stale", on);
   };
 
-  for (const sourceId of asset.sourceIds) {
+  // Its own sources, and those of what feeds it, to show
+  // whether each runs.
+  const feeders = laid.links.flatMap((l) => proj.asset(l.assetId)?.sourceIds ?? []);
+  for (const sourceId of new Set([...asset.sourceIds, ...feeders])) {
     const ids = proj.points(sourceId).filter((p) => shown.has(p.id)).map((p) => {
       points.set(p.id, p);
       return p.id;
@@ -219,18 +223,19 @@ function placeLinks(svg: SVGSVGElement, k: number): void {
   const coils = Map.groupBy(drops, (drop) => Number(drop.previousElementSibling!.getAttribute("x1")));
   for (const [x, group] of [...coils].sort(([a], [b]) => a - b)) {
     const widths = group.map((d) => Number(d.querySelector("rect")!.getAttribute("width")));
-    const total = widths.reduce((sum, w) => sum + w, 0) + (group.length - 1) * gap;
-    let at = Math.max(x - total / 2, end + gap);
+    const apart = LINK_APART / k;
+    const total = widths.reduce((sum, w) => sum + w, 0) + (group.length - 1) * apart;
+    let at = Math.max(x - total / 2, end + apart);
     group.forEach((drop, i) => {
       const label = drop.querySelector<SVGGElement>(".astra-schematic-link-label")!;
       const y = label.transform.baseVal.consolidate()?.matrix.f ?? 0;
       const across = Number(drop.previousElementSibling!.getAttribute("y2"));
       const to = at + widths[i] / 2;
       label.setAttribute("transform", `translate(${to} ${y})`);
-      drop.querySelector("path")!.setAttribute("d", `M${x} ${across} H${to} V${across + 6}`);
-      at += widths[i] + gap;
+      drop.querySelector("path")!.setAttribute("d", `M${x} ${across} H${to} V${across + 8}`);
+      at += widths[i] + apart;
     });
-    end = at - gap;
+    end = at - apart;
   }
 
   // Lower the water links below any tag one would cover, in
@@ -287,7 +292,7 @@ function showVal(el: Element, p: Point, v: PointVal, flash: boolean): void {
   // A tile, or a layer that moves with its value.
   const pct = pctOf(p, v);
   if (pct !== undefined) (el as SVGElement).style.setProperty("--pct", String(pct));
-  if (el.hasAttribute("data-tile")) {
+  if (el.hasAttribute("data-tile") || el.classList.contains("astra-schematic-link")) {
     const state = stateOf(p, v);
     el.setAttribute("data-state", state);
     if (el.getAttribute("data-tile") === "alarm") el.toggleAttribute("data-alarm", state === "on");
@@ -381,7 +386,7 @@ const MAX_SCALE = 2;
  */
 const MIN_SCALE = 0.8;
 
-/** Pixels kept beyond text at either end, so none of it is cut. */
+/** Pixels kept beyond text at either end, so none is cut. */
 const TEXT_PAD = 4;
 
 /** Size of a link's icon, in pixels. */
@@ -389,6 +394,9 @@ const LINK_ICON = 14;
 
 /** Pixels between a link's icon and its name. */
 const LINK_GAP = 4;
+
+/** Pixels between the boxes of two links' names. */
+const LINK_APART = 12;
 
 /** The layout every schematic is laid out by. */
 const LAYOUT = new BlockTileLayout();

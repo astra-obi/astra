@@ -285,7 +285,7 @@ const OUTSIDE_ONLY = [
 
 /** Rows of an AHU with a return duct. */
 const RET = 1;
-const SUPPLY = 3;
+const SUPPLY = 4;
 
 /** Return the tiles of `s` in row `r` as [col, name]. */
 function cells(s: Schematic, r: number): [number, string][] {
@@ -311,13 +311,13 @@ describe("BlockTileLayout for an AHU", () => {
     ]);
     const mix = s.tiles.find((t) => t.tile === "mixing-box")!;
     assert.deepEqual([mix.col, mix.row], [5, RET]);
-    assert.deepEqual([s.title, s.cols, s.rows], ["Supply and return air", 24, 5]);
+    assert.deepEqual([s.title, s.cols, s.rows], ["Supply and return air", 24, 6]);
   });
 
   test("tags its supply parts above the supply duct, and its sensors below", () => {
     const s = layout(BUILT_UP, "mech.ahu")!;
-    assert.deepEqual(tagsIn(s, 2, BUILT_UP), [[3, "oad"], [9, "filter"], [12, "preheat"], [15, "chw"], [18, "sf-speed"]]);
-    assert.deepEqual(tagsIn(s, 4, BUILT_UP), [[6, "mat"], [19, "dat"], [22, "dsp"]]);
+    assert.deepEqual(tagsIn(s, 3, BUILT_UP), [[3, "oad"], [9, "filter"], [12, "preheat"], [15, "chw"], [18, "sf-speed"]]);
+    assert.deepEqual(tagsIn(s, 5, BUILT_UP), [[6, "mat"], [19, "dat"], [22, "dsp"]]);
   });
 
   test("runs its return duct right to left above, with its tags above it", () => {
@@ -345,7 +345,7 @@ describe("BlockTileLayout for an AHU", () => {
 
   test("draws a packaged unit's DX cooling and heating as coils", () => {
     const s = layout(PACKAGED, "mech.ahu")!;
-    assert.deepEqual(tagsIn(s, 2, PACKAGED), [[3, "oad"], [9, "filter"], [12, "cool"], [15, "heat"], [18, "sf-speed"]]);
+    assert.deepEqual(tagsIn(s, 3, PACKAGED), [[3, "oad"], [9, "filter"], [12, "cool"], [15, "heat"], [18, "sf-speed"]]);
   });
 
   test("shows no space, even with a zone temperature, as it feeds none", () => {
@@ -369,7 +369,7 @@ describe("BlockTileLayout for an AHU", () => {
     const s = layout(points, "mech.ahu")!;
     assert.deepEqual(s.tiles.find((t) => t.tile === "mixing-box")!.slots,
       { main: id(points, "sf"), damper: id(points, "rad"), air: id(points, "rat") });
-    assert.deepEqual(tagsIn(s, 2, points).find(([, n]) => n === "rad"), [6.5, "rad"]);
+    assert.deepEqual(tagsIn(s, 3, points).find(([, n]) => n === "rad"), [6.5, "rad"]);
     assert.equal(layout(BUILT_UP, "mech.ahu")!.tiles.find((t) => t.tile === "mixing-box")!.slots.damper, undefined);
   });
 
@@ -570,6 +570,12 @@ describe("BlockTileLayout links what feeds an asset", () => {
     assert.deepEqual(links(s).map(([name, , , at]) => [name, at]), [
       ["CHWP-1", 11], ["CWP-1", 13], ["HWP-1", 15], ["HWP-2", 17],
     ]);
+  });
+
+  test("a water link takes the tone of its water", () => {
+    const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.6", "a.8"])!;
+    assert.deepEqual(s.links.map((l) => [l.label, l.tone]), [["CHWP-1", "chilled"], ["CWP-1", "condenser"],
+      ["HWP-1", "hot"]]);
   });
 
   test("a board links nothing", () => {

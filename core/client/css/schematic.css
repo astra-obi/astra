@@ -281,6 +281,20 @@
   stroke-width: calc(1px * var(--sk));
 }
 
+/*
+ * While what feeds it runs, such as a pump, its line takes the
+ * colour of its water, and its icon fills with it.
+ */
+.astra-schematic-link[data-state="on"] .astra-schematic-link-line {
+  stroke: var(--tone);
+  stroke-width: calc(1.5px * var(--sk));
+}
+
+.astra-schematic-link[data-state="on"] .astra-schematic-link-icon {
+  color: var(--tone);
+  fill: var(--tone);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .astra-schematic [data-role] {
     animation: none;

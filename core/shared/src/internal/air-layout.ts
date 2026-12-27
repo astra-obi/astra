@@ -192,7 +192,9 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   const ret = pick(RETURN_TEMP);
   const discharge = pick(DISCHARGE_TEMP);
   const hasReturn = [returnFan, returnDamper, exhaustDamper, ret].some((p) => p !== undefined);
-  const row = hasReturn ? { top: 0, ret: 1, band: 2, lane: 3, below: 4 } : { top: 0, ret: 0, band: 0, lane: 1, below: 2 };
+  // With a return duct, the supply duct's tags sit in the lower
+  // of two rows between the ducts, so they have room to breathe.
+  const row = hasReturn ? { top: 0, ret: 1, band: 3, lane: 4, below: 5 } : { top: 0, ret: 0, band: 0, lane: 1, below: 2 };
 
   // Badge column `col` of row `r` if it has an alarm on `types`.
   const alarm = (col: number, types: readonly string[], r = row.lane) => {
@@ -347,7 +349,7 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   return {
     title: hasReturn ? "Supply and return air" : "Supply air",
     cols: lane.length,
-    rows: hasReturn ? 5 : 3,
+    rows: row.below + 1,
     tiles,
     tags: [
       ...hasReturn ? place(top, row.top, "bottom") : [],

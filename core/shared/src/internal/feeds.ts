@@ -3,7 +3,8 @@
 
 import type { Asset } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import type { PlacedLink } from "./schematic.ts";
+import { pickPoint } from "./pick-point.ts";
+import type { PlacedLink, SchematicTone } from "./schematic.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // feederLinks
@@ -19,7 +20,9 @@ import type { PlacedLink } from "./schematic.ts";
  *
  * The links under one coil are `LINK_GAP` cells apart, centred
  * under it, but never nearer than that to the links under the
- * coil before it.
+ * coil before it. Each water link takes the tone of its water,
+ * and the point that says whether its asset runs, such as a
+ * pump's status, if it has one.
  */
 export function feederLinks(proj: Proj, asset: Asset, at: FeederCells): PlacedLink[] {
   const feeders = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
@@ -39,7 +42,12 @@ export function feederLinks(proj: Proj, asset: Asset, at: FeederCells): PlacedLi
   for (const { cell, feeders } of coils) {
     const start = Math.max(cell.col - (feeders.length - 1) * LINK_GAP / 2, next);
     feeders.forEach((a, i) => {
-      links.push({ assetId: a.id, label: a.name, feeds: "water", ...cell, labelCol: start + i * LINK_GAP });
+      const loop = loopOf(proj, a)!;
+      const run = pickPoint(a.sourceIds.flatMap((id) => proj.points(id)), RUN);
+      links.push({
+        assetId: a.id, label: a.name, feeds: "water", ...cell, labelCol: start + i * LINK_GAP,
+        tone: LOOP_TONES[loop], ...run === undefined ? {} : { pointId: run.id },
+      });
     });
     next = start + feeders.length * LINK_GAP;
   }
@@ -119,6 +127,24 @@ const WATER_TYPES: Readonly<Record<string, Loop>> = {
   "mech.cooling_tower": "condenser",
   "mech.dry_cooler": "condenser",
 };
+
+/** Tone of the water of each loop. */
+const LOOP_TONES: Readonly<Record<Loop, SchematicTone>> = {
+  air: "supply",
+  hot: "hot",
+  chilled: "chilled",
+  condenser: "condenser",
+};
+
+/**
+ * Point types that say whether an asset runs, in order: its run
+ * status, its run command, whether it is enabled, then a pump's
+ * speed, which is above zero while it runs.
+ */
+const RUN = [
+  "pump_run_sensor", "run_sensor", "pump_run_cmd", "run_cmd", "enable_sensor", "enable_cmd",
+  "pump_speed_sensor", "pump_speed_cmd",
+];
 
 /** Patterns of a pump's `fluid_loop`, and the loop each is. */
 const FLUIDS: readonly [RegExp, Loop][] = [

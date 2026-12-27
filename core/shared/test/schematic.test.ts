@@ -107,10 +107,17 @@ describe("drawSchematic", () => {
     const svg = drawSchematic({ ...schematic(), links: [
       { assetId: "a.3", label: "HWP-1", feeds: "water", col: 2, row: 1, labelCol: 1 },
     ] }, TILES);
-    assert.match(svg, /<line class="astra-schematic-link-stem" x1="100" y1="76" x2="100" y2="84"\/>/);
-    assert.match(svg, /<path class="astra-schematic-link-line" d="M100 84 H60 V90"\/>/);
-    assert.match(svg, /<g class="astra-schematic-link-label" transform="translate\(60 93\)">/);
+    assert.match(svg, /<line class="astra-schematic-link-stem" x1="100" y1="76" x2="100" y2="92"\/>/);
+    assert.match(svg, /<path class="astra-schematic-link-line" d="M100 92 H60 V100"\/>/);
+    assert.match(svg, /<g class="astra-schematic-link-label" transform="translate\(60 104\)">/);
     assert.doesNotMatch(svg, /<a /);
+  });
+
+  test("marks a link with its tone and the point that says whether it runs", () => {
+    const svg = drawSchematic({ ...schematic(), links: [
+      { assetId: "a.3", label: "HWP-1", feeds: "water", col: 2, row: 1, labelCol: 2, tone: "hot", pointId: "s.3.2" },
+    ] }, TILES);
+    assert.match(svg, /<g class="astra-schematic-link" data-feeds="water" data-asset="a.3" data-tone="hot" data-point="s.3.2">/);
   });
 
   test("rejects a tile it doesn't have, or one that doesn't fit", () => {

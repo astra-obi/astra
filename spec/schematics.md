@@ -106,9 +106,10 @@ outside air → OA damper → mixing box → filter → preheat → heat wheel
   serves, on a line down from it: hot water the heating coil, or else the
   preheat coil, and chilled or condenser water the cooling coil. A pump's
   water is what its `fluid_loop` says, or else what feeds the pump, such
-  as hot water from a boiler. What has nowhere to join, such as a pump
-  feeding a VAV with no coil, is only in the asset page's list of its
-  connections.
+  as hot water from a boiler. While a pump runs, its line takes the
+  colour of its water and its icon fills, so it shows which of a pair
+  is running. What has nowhere to join, such as a pump feeding a VAV
+  with no coil, is only in the asset page's list of its connections.
 
 An AHU, RTU, DOAS, and MAU are laid out this way. Heat wheels,
 humidifiers, and exhaust fans aren't drawn yet, and the return fan is

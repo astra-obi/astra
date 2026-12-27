@@ -138,6 +138,18 @@ export interface PlacedLink {
    * beside its coil's, so links under one coil don't crowd.
    */
   labelCol: number;
+
+  /**
+   * Tone of what it carries, such as "hot" for hot water, which
+   * its line and icon take while it runs.
+   */
+  tone?: SchematicTone;
+
+  /**
+   * Id of the point that says whether the asset runs, such as a
+   * pump's status, so a page can show which of several runs.
+   */
+  pointId?: string;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -376,11 +388,13 @@ function drawTag(tag: PlacedTag, val?: string): string {
  *
  * An air link's name ends just before its inlet. A water link
  * hangs below its coil: a line down from the coil, across to
- * its name, and down to it. Its icon is a placeholder, named by
- * `data-icon`, and its icon and name are placed at the page's
- * text size by whoever shows it, as text sizes are only known
- * there. The link is left out of the tab order, as a page lists
- * what feeds an asset apart.
+ * its name, and down to it. A link with a point is marked with
+ * it, and with its tone, so it can show while the asset runs.
+ *
+ * Its icon is a placeholder, named by `data-icon`, and its icon
+ * and name are placed at the page's text size by whoever shows
+ * it, as text sizes are only known there. The link is left out
+ * of the tab order, as a page lists what feeds an asset apart.
  */
 function drawLink(link: PlacedLink, href?: string): string {
   const name = `<rect class="astra-schematic-link-bg" rx="4"/>`
@@ -391,19 +405,20 @@ function drawLink(link: PlacedLink, href?: string): string {
     const body = `<g class="astra-schematic-link-label" transform="translate(${x} ${y})">${name}</g>`;
     return href === undefined ? body : `<a href="${esc(href)}" tabindex="-1">${body}</a>`;
   };
-  const group = (inner: string) =>
-    `<g class="astra-schematic-link" data-feeds="${link.feeds}" data-asset="${esc(link.assetId)}">${inner}</g>`;
+  const group = (inner: string) => `<g class="astra-schematic-link" data-feeds="${link.feeds}"`
+    + ` data-asset="${esc(link.assetId)}"${link.tone === undefined ? "" : ` data-tone="${link.tone}"`}`
+    + `${link.pointId === undefined ? "" : ` data-point="${esc(link.pointId)}"`}>${inner}</g>`;
   if (link.feeds === "air") {
     return group(anchor(link.col * TILE_CELL - 4, (link.row + 0.5) * TILE_CELL));
   }
   const x = (link.col + 0.5) * TILE_CELL;
   const to = (link.labelCol + 0.5) * TILE_CELL;
   const top = link.row * TILE_CELL + 36;
-  const across = (link.row + 1) * TILE_CELL + 4;
+  const across = (link.row + 1) * TILE_CELL + 12;
   return group(`<line class="astra-schematic-link-stem" x1="${x}" y1="${top}" x2="${x}" y2="${across}"/>`
     + `<g class="astra-schematic-link-drop">`
-    + `<path class="astra-schematic-link-line" d="M${x} ${across} H${to} V${across + 6}"/>`
-    + anchor(to, across + 9)
+    + `<path class="astra-schematic-link-line" d="M${x} ${across} H${to} V${across + 8}"/>`
+    + anchor(to, across + 12)
     + `</g>`);
 }
 
