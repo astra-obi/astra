@@ -141,13 +141,21 @@ function writeElem(elem: XmlElem, paint: Paint, cx: ReadContext): string {
  * Return the cleaned markup for text element `elem`. Text must
  * be a single line, and is drawn in the page's font. Design
  * tools often wrap the words in one <tspan>, which is unwrapped.
+ *
+ * A line may also be several <tspan>s, so parts of it can show
+ * different values, or be styled apart, and still flow as one
+ * line: "21.9 °C (22.0 °C SP)". Then every word must be in a
+ * <tspan>, and only the first may say where the line goes.
  */
 function writeText(elem: XmlElem, attrs: Record<string, string>, paint: Paint, role: string,
   cx: ReadContext): string {
   let words = elem.text;
   const spans = elem.children.filter((c) => c.tag === "tspan");
-  if (spans.length !== elem.children.length || spans.length > 1) {
-    cx.problems.push("a <text> holds more than one line: give each line its own <text>");
+  if (spans.length !== elem.children.length) {
+    cx.problems.push("a <text> can only hold words and <tspan>s");
+  }
+  if (spans.length > 1) {
+    return writeLine(elem, spans, attrs, paint, role, cx);
   }
   if (spans.length === 1) {
     words = spans[0].text;
@@ -160,6 +168,38 @@ function writeText(elem: XmlElem, attrs: Record<string, string>, paint: Paint, r
     cx.problems.push("a <text> has no words: give it a placeholder, as wide as what it will show");
   }
   return `<text${attrText(attrs)}${paintText("text", paint, cx)}${role}>${escapeXml(words.trim())}</text>`;
+}
+
+/**
+ * Return the cleaned markup for text element `elem`, a line made
+ * of `spans`. Each span may be a role layer, such as `val`.
+ */
+function writeLine(elem: XmlElem, spans: XmlElem[], attrs: Record<string, string>, paint: Paint, role: string,
+  cx: ReadContext): string {
+  if (elem.text.trim() !== "") {
+    cx.problems.push("a <text> with <tspan>s has words outside them: put every word in a <tspan>");
+  }
+  if (spans.slice(1).some((s) => s.attrs.x !== undefined || s.attrs.y !== undefined)) {
+    cx.problems.push("a <text> holds more than one line: give each line its own <text>");
+  }
+  const { x, y } = spans[0].attrs;
+  attrs.x ??= x?.trim() ?? "";
+  attrs.y ??= y?.trim() ?? "";
+  for (const name of ["x", "y"]) if (attrs[name] === "") delete attrs[name];
+  const placed = spans.map((span) => {
+    const { x: _x, y: _y, ...rest } = span.attrs;
+    return { ...span, attrs: rest };
+  });
+  const inner = placed.map((span) => {
+    const read = readAttrs(span, paint, cx);
+    const words = span.text.replace(/\s+/g, " ");
+    if (words.trim() === "") {
+      cx.problems.push("a <tspan> has no words: give it a placeholder, as wide as what it will show");
+    }
+    return `<tspan${attrText(read.attrs)}${paintText("tspan", read.paint, cx)}${roleAttrs(span, cx)}>`
+      + `${escapeXml(words)}</tspan>`;
+  });
+  return `<text${attrText(attrs)}${paintText("text", paint, cx)}${role}>${inner.join("")}</text>`;
 }
 
 /**
@@ -231,7 +271,8 @@ function readAttrs(elem: XmlElem, inherited: Paint, cx: ReadContext): {
   const attrs: Record<string, string> = {};
   const paint: Paint = { ...inherited };
   const all = { ...elem.attrs, ...styleDecls(elem.attrs.style ?? "") };
-  const geometry = SHAPES[elem.tag] ?? (elem.tag === "text" ? TEXT_ATTRS : []);
+  const geometry = SHAPES[elem.tag]
+    ?? (elem.tag === "text" ? TEXT_ATTRS : elem.tag === "tspan" ? TSPAN_ATTRS : []);
   for (const [name, raw] of Object.entries(all)) {
     const value = raw.trim();
     if (name === "style" || ignored(name, elem.tag)) {
@@ -242,8 +283,8 @@ function readAttrs(elem: XmlElem, inherited: Paint, cx: ReadContext): {
     } else if (name === "href" || name === "xlink:href") {
       cx.problems.push(`<${elem.tag}> has a link: a tile cannot reach outside itself`);
     } else if (geometry.includes(name)) {
-      if (name === "font-size" && !["12", "14"].includes(value.replace(/px$/, ""))) {
-        cx.problems.push(`text must be 12 or 14 units: font-size ${JSON.stringify(value)}`);
+      if (name === "font-size" && !FONT_SIZES.includes(value.replace(/px$/, ""))) {
+        cx.problems.push(`text must be ${FONT_SIZES.join(" or ")} units: font-size ${JSON.stringify(value)}`);
       }
       attrs[name] = value.replace(/px$/, "");
     } else if (name === "fill" || name === "stroke") {
@@ -326,8 +367,22 @@ const SHAPES: Record<string, string[]> = {
 /** Placement attributes that SVG gives a default value. */
 const OPTIONAL_GEOMETRY = new Set(["x", "y", "rx", "ry"]);
 
-/** Attributes text may set: position, size, and weight. */
-const TEXT_ATTRS = ["x", "y", "text-anchor", "dominant-baseline", "font-size", "font-weight"];
+/**
+ * Attributes text may set: position, size, and weight. A `dy`
+ * in `em` moves a line by the text's own size, so lines stacked
+ * this way keep together whatever size the drawing is.
+ */
+const TEXT_ATTRS = ["x", "y", "dy", "text-anchor", "dominant-baseline", "font-size", "font-weight"];
+
+/** Attributes a <tspan> in a line may set: gap, size, weight. */
+const TSPAN_ATTRS = ["dx", "font-size", "font-weight"];
+
+/**
+ * Text sizes the style guide allows, the same as the page's
+ * `--astra-text-xs` and `--astra-text-sm`, since schematics are
+ * drawn one unit to a pixel.
+ */
+const FONT_SIZES = ["12", "13"];
 
 /** Elements that draw nothing, dropped with their contents. */
 const DROPPED = new Set(["title", "desc", "metadata"]);

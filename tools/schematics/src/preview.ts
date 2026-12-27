@@ -15,7 +15,7 @@
 
 import { readFileSync } from "node:fs";
 import {
-  drawSchematic, type PlacedTile, type Schematic, type SchematicTone, type TileLook,
+  airWarmth, drawSchematic, type PlacedTile, type Schematic, type SchematicTone, type TileLook,
 } from "@astra-obi/shared/internal/schematic";
 import { BlockTileLayout } from "@astra-obi/shared/internal/tile-layout";
 import { Proj } from "@astra-obi/shared/proj";
@@ -84,14 +84,14 @@ interface SamplePoint {
 /** Points of the sample VAV, as one source's, ids "s.1.1" on. */
 const SAMPLE_POINTS: SamplePoint[] = [
   { name: "Space temp", type: "zone_air_temp_sensor", on: "21.9 °C", off: "21.9 °C" },
-  { name: "Space setpoint", type: "zone_air_temp_setpoint", on: "Set 22.0 °C", off: "Set 22.0 °C" },
+  { name: "Space setpoint", type: "zone_air_temp_setpoint", on: "22.0 °C", off: "22.0 °C" },
   { name: "Inlet air", type: "inlet_air_temp_sensor", on: "13.1 °C", off: "13.1 °C" },
   { name: "Airflow", type: "discharge_air_flow_sensor", on: "320 L/s", off: "0 L/s" },
   { name: "Damper", type: "damper_sensor", on: "38 %", off: "0 %", pct: 0.38 },
   { name: "Fan", type: "fan_run_sensor", on: "On", off: "Off" },
   { name: "Fan alarm", type: "fan_run_sensor", on: "Normal", off: "Normal", props: { modifier: "alarm" } },
   { name: "Reheat", type: "hot_water_valve_sensor", on: "22 %", off: "0 %", pct: 0.22 },
-  { name: "Supply air", type: "discharge_air_temp_sensor", on: "18.4 °C", off: "13.4 °C" },
+  { name: "Discharge air", type: "discharge_air_temp_sensor", on: "32.3 °C", off: "13.4 °C" },
 ];
 
 /** A project with just the sample VAV and the room it serves. */
@@ -143,13 +143,14 @@ function vav(tiles: TileSet, state: VavState): string {
       state: fault && p.tile !== "alarm" ? "fault" : state.on ? "on" : "off",
       pct: state.on ? point(main).pct : undefined,
       alarm: fault,
+      air: p.slots.air === undefined ? undefined : airWarmth(parseFloat(val(p.slots.air))),
       vals: Object.fromEntries(Object.entries(p.slots).map(([slot, id]) => [slot, val(id)])),
     };
   };
   const svg = drawSchematic(SAMPLE_VAV, tiles, {
     label: "VAV 1-01",
     look,
-    tagText: (t) => ({ name: point(t.pointId).name, val: val(t.pointId) }),
+    tagVal: (t) => val(t.pointId),
   });
   return `<p class="note">${escapeXml(state.name)}</p><div class="vav">${svg}</div>`;
 }
@@ -225,7 +226,10 @@ function tileSvg(tile: Tile, spec: TileSpec, state: "on" | "off", turn = 0): str
 // Style
 //////////////////////////////////////////////////////////////////////////
 
-/** Pixels per SVG unit on the preview page. */
+/**
+ * Pixels per SVG unit on the preview page. Text stays the page's
+ * size, as it does in the app.
+ */
 const SCALE = 1.5;
 
 /** Style of the page around the schematics. */
@@ -240,7 +244,8 @@ const PAGE_CSS = `
   .dark { color-scheme: dark; }
   h2 { font-size: 15px; font-weight: 600; margin: 32px 0 8px; }
   .note { font-size: 12px; color: var(--astra-color-fg-muted); margin: 16px 0 4px; }
-  .vav { max-width: ${SAMPLE_VAV.cols * TILE_CELL * SCALE}px; }
+  .vav { width: ${SAMPLE_VAV.cols * TILE_CELL * SCALE}px; max-width: 100%; }
+  .vav .astra-schematic, .row .astra-schematic { --k: ${SCALE}; }
   .row { display: flex; gap: 16px; align-items: flex-start; padding: 8px 0; overflow-x: auto; }
   .row svg { flex: none; }
   .name { flex: none; width: 140px; font-weight: 500; font-size: 13px; }

@@ -27,10 +27,14 @@ and start the offset at 8 to match the adjoining duct.
 Keep the rotor circular and the discharge housing stationary.
 Probes point down to their readings.
 
-The space summary sits above the duct at the right. Custom
-`space.svg` tiles that used the old 3 × 3 duct connection must
-now use a 6 × 1 overlay with `viewBox="0 0 240 40"` and no
-ports. Keep the `label`, `val` and `val-sp` text layers.
+The space summary comes after the outlet, where the air goes:
+three captions with their values, stacked and centred on the
+duct. "Served space" over the space's name, "Space temp." over
+its temperature, and "Setpoint" over its setpoint. It is a 4 × 1
+overlay with `viewBox="0 0 160 40"` and no ports, with `label`,
+`val` and `val-sp` layers. Its lines are stacked with `dy` in
+`em`, so they keep together at any size, and run above and below
+its own row.
 
 ## Drawing a tile
 
@@ -39,8 +43,16 @@ ports. Keep the `label`, `val` and `val-sp` text layers.
      A 1 x 1 tile has a `viewBox` of "0 0 40 40".
    - Ducts are 24 units wide and centred in their cell, from 8 to 32.
    - Strokes are 1, 1.5, or 2 wide. Astra rounds their caps and joins.
-   - Text is 12 or 14 units. Use placeholder text about as wide as the
-     real value will be. Astra draws it in the page's font.
+     A large schematic thickens them only a little, so they stay fine.
+   - Text is 12 or 13 units, the page's own text sizes. A schematic
+     scales to fill its space, but its text always stays the page's
+     size, so leave room around text for it to be relatively larger
+     when the drawing is small. Use placeholder text about as wide as
+     the real value will be. Astra draws it in the page's font.
+   - A line that shows more than one value, or mixes styles, is one
+     `<text>` made of `<tspan>`s, each of which can be a layer. Put
+     every word in a `<tspan>`, and give only the first an `x` and `y`,
+     so the line flows as one and can be anchored at either end.
    - Use only the swatch colours below.
 2. Name each layer that moves or shows data after its role (below).
 3. Save it as `tiles/{name}.svg`, using the name from its spec.
@@ -71,7 +83,9 @@ mode.
 | `state`   | `#5b4bd6` | anything that shows state: grey when off, coloured when on |
 
 Draw everything that shows state in `state`, and never pick its
-colour yourself. The layout gives each tile a tone, such as "supply"
+colour yourself. A `flow` layer takes the colour of its air's
+temperature, blue for cold through red for hot, whenever that is
+known. The layout gives each tile a tone, such as "supply"
 for a duct, "run" for a fan, or "heat" for a reheat coil, and the
 `state` swatch takes that tone's colour while the tile is on. So one
 fan tile is teal while it runs, and a coil is orange while it heats or
@@ -97,6 +111,7 @@ role, add a slot name after a dash, like `val-sp` for a setpoint.
 | `turn`  | Rotates from 0 to 90° with the value, like a damper blade |
 | `fill`  | Fills from the bottom with the value, like a coil's tint  |
 | `alarm` | Only visible while its alarm is on, like a badge          |
+| `if`    | Only drawn if its slot has a point, like a caption        |
 
 Layers that spin or turn rotate around the centre of their own bounding
 box. If a rotor's parts aren't centred, add an invisible circle around

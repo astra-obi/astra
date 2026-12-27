@@ -119,7 +119,8 @@
    * swatches tiles are drawn in. The rest are tones: a tile
    * takes its tone's colour while on, and the off colour while
    * off. Some tones start as another's colour, so changing the
-   * one changes both.
+   * one changes both. Airflow is coloured by its temperature,
+   * blending from air-cold through air-mild to air-hot.
    */
   --astra-schematic-line: light-dark(#20334b, #e0ebf8);
   --astra-schematic-body: light-dark(#d6e0eb, #2b4059);
@@ -138,6 +139,9 @@
   --astra-schematic-run: light-dark(#008675, #40d6ba);
   --astra-schematic-heat: var(--astra-schematic-hot);
   --astra-schematic-cool: var(--astra-schematic-chilled);
+  --astra-schematic-air-cold: light-dark(#087bc1, #51baff);
+  --astra-schematic-air-mild: light-dark(#8a96a8, #8794a8);
+  --astra-schematic-air-hot: light-dark(#d93a3a, #ff6b6b);
   --astra-schematic-alarm: var(--astra-color-warn);
   --astra-schematic-fault: var(--astra-color-fault);
 }

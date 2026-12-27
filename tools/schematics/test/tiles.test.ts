@@ -56,9 +56,31 @@ describe("readTileSvg", () => {
   });
 
   test("keeps the words of text, unwrapping a tspan and dropping the font", () => {
-    const tile = readTileSvg(svg(`${BLADE}<text font-family="Inter" font-size="14" fill="#2b2f37">`
+    const tile = readTileSvg(svg(`${BLADE}<text font-family="Inter" font-size="13" fill="#2b2f37">`
       + `<tspan x="4" y="20">Room &amp; 1</tspan></text>`), SPEC);
-    assert.match(tile.svg, /<text font-size="14" x="4" y="20" class="fill-line">Room &amp; 1<\/text>/);
+    assert.match(tile.svg, /<text font-size="13" x="4" y="20" class="fill-line">Room &amp; 1<\/text>/);
+  });
+
+  test("keeps a line made of tspans, each of which can be a role layer", () => {
+    const tile = readTileSvg(svg(`${BLADE}<text text-anchor="end" font-size="12" fill="#6b7280">`
+      + `<tspan x="36" y="20" id="label">Room</tspan>`
+      + `<tspan id="val" dx="8" font-size="13" fill="#2b2f37">21.9 °C</tspan><tspan> (</tspan>`
+      + `<tspan id="val-sp">22 °C</tspan><tspan> SP)</tspan></text>`), SPEC);
+    assert.equal(tile.svg.slice(tile.svg.indexOf("<text")),
+      `<text text-anchor="end" font-size="12" x="36" y="20" class="fill-label">`
+      + `<tspan class="fill-label" data-role="label">Room</tspan>`
+      + `<tspan dx="8" font-size="13" class="fill-line" data-role="val">21.9 °C</tspan>`
+      + `<tspan class="fill-label"> (</tspan>`
+      + `<tspan class="fill-label" data-role="val" data-slot="sp">22 °C</tspan>`
+      + `<tspan class="fill-label"> SP)</tspan></text>`);
+    assert.deepEqual(tile.roles, ["label", "turn", "val"]);
+  });
+
+  test("rejects a line of tspans that breaks onto a second line", () => {
+    const found = problems(svg(`${BLADE}<text font-size="12" fill="#6b7280">`
+      + `<tspan x="4" y="10">One</tspan><tspan x="4" y="24">Two</tspan></text>`));
+    assert.equal(found.length, 1);
+    assert.match(found[0], /more than one line/);
   });
 
   test("rejects a tile that is the wrong size", () => {
@@ -89,10 +111,10 @@ describe("readTileSvg", () => {
   });
 
   test("rejects text and stroke sizes the style guide doesn't allow", () => {
-    const found = problems(svg(`${BLADE}<text font-size="13" fill="#2b2f37">x</text>
+    const found = problems(svg(`${BLADE}<text font-size="14" fill="#2b2f37">x</text>
       <line x1="0" y1="0" x2="4" y2="4" stroke="#2b2f37" stroke-width="3"/>`));
     assert.equal(found.length, 2);
-    assert.match(found[0], /text must be 12 or 14 units/);
+    assert.match(found[0], /text must be 12 or 13 units/);
     assert.match(found[1], /stroke-width must be 1, 1.5, 2/);
   });
 

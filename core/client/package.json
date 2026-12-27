@@ -13,6 +13,7 @@
     "./fetch-json": "./src/fetch-json.ts",
     "./icon": "./src/icon.ts",
     "./page": "./src/page.ts",
+    "./schematic": "./src/schematic.ts",
     "./series": "./src/series.ts",
     "./tree": "./src/tree.ts",
     "./user-info": "./src/user-info.ts",

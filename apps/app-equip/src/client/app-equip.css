@@ -477,6 +477,49 @@
     margin-top: var(--astra-space-5);
   }
 
+  .asset-points {
+    margin-top: var(--astra-space-5);
+    padding-top: var(--astra-space-4);
+    border-top: 1px solid var(--astra-color-border);
+  }
+
+  .asset-points summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .asset-points summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .asset-points summary:hover {
+    color: var(--astra-color-fg);
+  }
+
+  .asset-points summary .astra-icon {
+    width: 16px;
+    height: 16px;
+    transition: transform 0.15s;
+  }
+
+  .asset-points[open] summary .astra-icon {
+    transform: rotate(90deg);
+  }
+
+  .asset-points-count {
+    color: var(--astra-color-fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .asset-points .live-vals {
+    margin-top: var(--astra-space-4);
+  }
+
   .live-vals-none {
     margin: 0;
     color: var(--astra-color-fg-muted);

@@ -8,6 +8,28 @@
  * --astra-schematic-* tokens.
  */
 
+/*
+ * schematic.ts sizes the drawing to fit its figure, centred. It
+ * is never drawn under one unit to a pixel, where its text would
+ * crowd; then the figure scrolls.
+ */
+.astra-schematic-figure {
+  margin: 0;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.astra-schematic-figure .astra-schematic {
+  margin: 0 auto;
+}
+
+.astra-schematic-msg {
+  margin: 0;
+  color: var(--astra-color-fg-muted);
+  font-size: var(--astra-text-xs);
+  text-align: center;
+}
+
 .astra-schematic {
   display: block;
   overflow: visible;
@@ -15,8 +37,44 @@
   stroke-linejoin: round;
 }
 
+/*
+ * Text stays the page's size however large the schematic is
+ * drawn: --k is how many pixels a unit is drawn at, which
+ * schematic.ts keeps up to date, so each size is divided by it.
+ * Tiles may only use these two sizes.
+ */
+.astra-schematic {
+  --k: 1;
+}
+
 .astra-schematic text {
   font-family: var(--astra-font);
+}
+
+/*
+ * Outlines thicken with the drawing only up to
+ * --astra-schematic-stroke-max times, so a large schematic
+ * doesn't look heavy. Each width, which the style guide limits
+ * to these three, is drawn at that many pixels times
+ * min(--k, max), whatever --k is.
+ */
+.astra-schematic {
+  --astra-schematic-stroke-max: 1.25;
+  --sk: calc(min(var(--k), var(--astra-schematic-stroke-max)) / var(--k));
+}
+
+.astra-schematic [stroke-width="1"] { stroke-width: calc(1px * var(--sk)); }
+.astra-schematic [stroke-width="1.5"] { stroke-width: calc(1.5px * var(--sk)); }
+.astra-schematic [stroke-width="2"] { stroke-width: calc(2px * var(--sk)); }
+
+.astra-schematic [font-size="12"],
+.astra-schematic-tag-name {
+  font-size: calc(12px / var(--k));
+}
+
+.astra-schematic [font-size="13"],
+.astra-schematic-tag-val {
+  font-size: calc(13px / var(--k));
 }
 
 /* Swatches: the colours tiles are drawn in. */
@@ -67,6 +125,22 @@
 .astra-schematic [data-state="fault"] { --state: var(--astra-schematic-fault); }
 .astra-schematic [data-role="alarm"] { --state: var(--astra-schematic-alarm); }
 
+/*
+ * Airflow takes the colour of its air's temperature, once it is
+ * known: --t runs from 0 for cold to 1 for hot, blending from
+ * air-cold through air-mild to air-hot.
+ */
+.astra-schematic [data-temp] {
+  --air: color-mix(in oklab,
+    color-mix(in oklab, var(--astra-schematic-air-cold),
+      var(--astra-schematic-air-mild) clamp(0%, calc(var(--t) * 200%), 100%)),
+    var(--astra-schematic-air-hot) clamp(0%, calc(var(--t) * 200% - 100%), 100%));
+}
+
+.astra-schematic [data-temp] [data-role="flow"] {
+  stroke: var(--air);
+}
+
 /* A tile whose points can't be read dims, and holds still. */
 
 .astra-schematic [data-stale] { opacity: 0.4; }
@@ -75,6 +149,11 @@
 /* Roles. */
 
 .astra-schematic [data-role="alarm"] {
+  display: none;
+}
+
+/* An `if` layer whose slot has no point isn't drawn. */
+.astra-schematic [data-role="if"]:not([data-point]) {
   display: none;
 }
 
@@ -140,15 +219,26 @@
 }
 
 .astra-schematic-tag-name {
-  font-size: 12px;
   font-weight: 500;
   fill: var(--astra-schematic-label);
 }
 
 .astra-schematic-tag-val {
-  font-size: 14px;
   font-weight: 600;
   fill: var(--astra-schematic-line);
+}
+
+.astra-schematic-tag-val.is-fault {
+  fill: var(--astra-schematic-fault);
+}
+
+/* A value that changes flashes in the accent colour. */
+.astra-schematic-tag-val.is-changed {
+  animation: astra-schematic-changed 1.5s ease-out;
+}
+
+@keyframes astra-schematic-changed {
+  from { fill: var(--astra-color-accent); }
 }
 
 @media (prefers-reduced-motion: reduce) {

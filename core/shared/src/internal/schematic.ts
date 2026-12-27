@@ -67,14 +67,19 @@ export interface PlacedTile {
   /**
    * Id of the point that fills each of its slots. A layer with
    * no slot in its name, such as `val`, takes the "main" slot.
-   * A layer named `val-sp` takes the "sp" slot.
+   * A layer named `val-sp` takes the "sp" slot. The "air" slot
+   * is the temperature of the air flowing through it, which
+   * colours its `flow` layer.
    */
   slots: Record<string, string>;
 }
 
 /** A value tag: a point's name and value, beside its tile. */
 export interface PlacedTag {
-  /** Column of the cell it is centred in. */
+  /**
+   * Column of the cell it is centred in. It may be half way
+   * between two, such as 4.5, to centre it on a length of duct.
+   */
   col: number;
 
   /** Row of the cell it is centred in. */
@@ -82,6 +87,17 @@ export interface PlacedTag {
 
   /** Id of the point whose value it shows. */
   pointId: string;
+
+  /** Caption above its value: "Damper". */
+  label: string;
+
+  /**
+   * Edge of its cell it keeps to: "bottom" for a tag above the
+   * tile it belongs to, "top" for one below. Text is always
+   * drawn at the page's size, however large the schematic, so
+   * a tag grows away from its tile, never toward it.
+   */
+  align: "top" | "bottom";
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -109,6 +125,31 @@ export const SCHEMATIC_TONES = [
 export type SchematicTone = typeof SCHEMATIC_TONES[number];
 
 //////////////////////////////////////////////////////////////////////////
+// Air temperature
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return how warm air at `celsius` degrees is, from 0 for cold
+ * to 1 for hot, which colours the airflow it is in: blue at
+ * `AIR_TEMPS.cold` and below, neutral at `AIR_TEMPS.mild`, and
+ * red at `AIR_TEMPS.hot` and above, blending between them. It
+ * is the air's own temperature, not how far it is from any
+ * setpoint, so air of one temperature always looks the same.
+ */
+export function airWarmth(celsius: number): number {
+  const { cold, mild, hot } = AIR_TEMPS;
+  const t = celsius < mild ? (celsius - cold) / (mild - cold) / 2 : 0.5 + (celsius - mild) / (hot - mild) / 2;
+  return Math.round(Math.min(1, Math.max(0, t)) * 100) / 100;
+}
+
+/**
+ * Air temperatures, in °C, that the airflow's colour scale
+ * stops at: cold supply air, air as warm as a room, and hot
+ * air from a heating coil.
+ */
+export const AIR_TEMPS = { cold: 12, mild: 21, hot: 32 } as const;
+
+//////////////////////////////////////////////////////////////////////////
 // Drawing
 //////////////////////////////////////////////////////////////////////////
 
@@ -129,17 +170,15 @@ export interface TileLook {
   /** Whether an alarm on one of its points is on. */
   alarm?: boolean;
 
+  /**
+   * How warm the air flowing through it is, from 0 for cold to 1
+   * for hot, as `airWarmth` returns, which colours its `flow`
+   * layer. Without one, its flow takes its tone's colour.
+   */
+  air?: number;
+
   /** Text for its `val` layers, by slot: "main" or "sp". */
   vals?: Record<string, string>;
-}
-
-/** Text for a value tag. */
-export interface TagText {
-  /** Name of the point, above its value: "Damper". */
-  name: string;
-
-  /** The value and its unit: "38 %". */
-  val: string;
 }
 
 /** Options for `drawSchematic`. */
@@ -150,8 +189,8 @@ export interface DrawOpts {
   /** Return how a placed tile looks, if not off and empty. */
   look?: (placed: PlacedTile) => TileLook | undefined;
 
-  /** Return the text of a tag, if not empty. */
-  tagText?: (tag: PlacedTag) => TagText | undefined;
+  /** Return the value a tag shows, such as "38 %", if any. */
+  tagVal?: (tag: PlacedTag) => string | undefined;
 }
 
 /**
@@ -174,7 +213,7 @@ export function drawSchematic(schematic: Schematic, tiles: TileSet, opts: DrawOp
   const label = opts.label === undefined ? "" : ` aria-label="${esc(opts.label)}"`;
   const parts = [
     ...schematic.tiles.map((p) => drawTile(schematic, tiles, p, opts.look?.(p))),
-    ...schematic.tags.map((t) => drawTag(t, opts.tagText?.(t))),
+    ...schematic.tags.map((t) => drawTag(t, opts.tagVal?.(t))),
   ];
   return `<svg class="astra-schematic" viewBox="0 0 ${w} ${h}" role="img"${label}>${parts.join("")}</svg>`;
 }
@@ -207,10 +246,21 @@ function drawTile(schematic: Schematic, tiles: TileSet, placed: PlacedTile, look
     placed.reverse ? "data-reverse" : "",
     look.alarm ? "data-alarm" : "",
     placed.slots.main === undefined ? "" : `data-point="${esc(placed.slots.main)}"`,
-    look.pct === undefined ? "" : `style="--pct: ${look.pct}"`,
+    placed.slots.air === undefined ? "" : `data-air="${esc(placed.slots.air)}"`,
+    look.air === undefined ? "" : "data-temp",
+    style(look),
     `transform="${transform}"`,
   ];
   return `<g ${attrs.filter((a) => a !== "").join(" ")}>${fillRoles(tile.svg, placed, look)}</g>`;
+}
+
+/** Return the style attribute for a tile looking like `look`. */
+function style(look: TileLook): string {
+  const props = [
+    look.pct === undefined ? "" : `--pct: ${look.pct}`,
+    look.air === undefined ? "" : `--t: ${look.air}`,
+  ].filter((p) => p !== "");
+  return props.length === 0 ? "" : `style="${props.join("; ")}"`;
 }
 
 /**
@@ -220,9 +270,9 @@ function drawTile(schematic: Schematic, tiles: TileSet, placed: PlacedTile, look
  */
 function fillRoles(svg: string, placed: PlacedTile, look: TileLook): string {
   // The tile build writes `data-role`, then `data-slot`, as the
-  // last attributes of a layer's tag. A text layer's placeholder
-  // runs to its closing tag.
-  const layer = /<(\w+)([^>]*?) data-role="(\w+)"(?: data-slot="(\w+)")?(\/?)>(?:([^<]*)<\/text>)?/g;
+  // last attributes of a layer's tag. A text layer, <text> or
+  // <tspan>, holds just its placeholder up to its closing tag.
+  const layer = /<(\w+)([^>]*?) data-role="(\w+)"(?: data-slot="(\w+)")?(\/?)>(?:([^<]*)<\/\1>)?/g;
   return svg.replace(layer, (_, tag: string, rest: string, role: string, slot: string | undefined,
     close: string, placeholder: string | undefined) => {
     const point = role === "label" ? undefined : placed.slots[slot ?? "main"];
@@ -230,16 +280,23 @@ function fillRoles(svg: string, placed: PlacedTile, look: TileLook): string {
       + `${point === undefined ? "" : ` data-point="${esc(point)}"`}${close}>`;
     if (placeholder === undefined) return open;
     const text = role === "label" ? placed.label : role === "val" ? look.vals?.[slot ?? "main"] : undefined;
-    return `${open}${esc(text ?? "")}</text>`;
+    return `${open}${esc(text ?? "")}</${tag}>`;
   });
 }
 
-/** Return the group for value tag `tag`, showing `text`. */
-function drawTag(tag: PlacedTag, text?: TagText): string {
-  const [x, y] = [(tag.col + 0.5) * TILE_CELL, tag.row * TILE_CELL];
+/**
+ * Return the group for value tag `tag`, showing `val`. Its
+ * caption and value are spaced in `em`, so they keep together
+ * at the page's text size however large the schematic is.
+ */
+function drawTag(tag: PlacedTag, val?: string): string {
+  const x = (tag.col + 0.5) * TILE_CELL;
+  const [y, first] = tag.align === "top"
+    ? [tag.row * TILE_CELL + 2, "1em"]
+    : [(tag.row + 1) * TILE_CELL - 4, "-1.25em"];
   return `<g class="astra-schematic-tag" data-point="${esc(tag.pointId)}" transform="translate(${x} ${y})">`
-    + `<text class="astra-schematic-tag-name" y="14">${esc(text?.name ?? "")}</text>`
-    + `<text class="astra-schematic-tag-val" y="30">${esc(text?.val ?? "")}</text>`
+    + `<text><tspan class="astra-schematic-tag-name" x="0" dy="${first}">${esc(tag.label)}</tspan>`
+    + `<tspan class="astra-schematic-tag-val" x="0" dy="1.25em">${esc(val ?? "")}</tspan></text>`
     + `</g>`;
 }
 

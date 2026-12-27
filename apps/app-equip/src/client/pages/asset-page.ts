@@ -4,6 +4,7 @@
 import type { Asset, Point } from "@astra-obi/shared/model";
 import { Chart, type RangePreset } from "@astra-obi/client/chart";
 import { Page } from "@astra-obi/client/page";
+import { schematic } from "@astra-obi/client/schematic";
 import { html } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import { breadcrumb } from "../breadcrumb.ts";
@@ -21,9 +22,9 @@ import { schematicPoints } from "../schematic-points.ts";
  * The page of one piece of equipment: a breadcrumb of its system,
  * then its nameplate: its type's icon, its type above its name,
  * where it is and what feeds it, and its make, model, and serial
- * number; then a space for its schematic, with the live values
- * it will show below it for now; then charts of those points'
- * trends, over a range picked for them all.
+ * number; then its schematic, with every point's live value
+ * under a disclosure below; then charts of the schematic's
+ * points' trends, over a range picked for them all.
  */
 export default class AssetPage extends Page {
 
@@ -110,19 +111,44 @@ export default class AssetPage extends Page {
   }
 
   /**
-   * Return the space where the asset's schematic will go: until
-   * schematics are built, an empty stage saying one is coming,
-   * with the live values of `points`, which it will show, below.
+   * Return the asset's schematic, then a disclosure with the
+   * live value of each of its points. A type with no schematic
+   * yet gets an empty stage saying one is coming, with the live
+   * values of `points`, the ones its schematic will show.
    */
   #schematic(asset: Asset, points: readonly Point[]): HTMLElement {
+    const drawn = schematic(this.cx, asset);
+    const stage = drawn ?? html`
+      <div class="asset-schematic-stage">
+        <div class="asset-schematic-icon">${icon(equipIcon(asset.type))}</div>
+        <p class="astra-overline">Schematics coming soon</p>
+      </div>`;
     return html`
       <section class="asset-schematic">
-        <div class="asset-schematic-stage">
-          <div class="asset-schematic-icon">${icon(equipIcon(asset.type))}</div>
-          <p class="astra-overline">Schematics coming soon</p>
-        </div>
-        ${liveVals(this.cx, asset, points)}
+        ${stage}
+        ${drawn === null && liveVals(this.cx, asset, points)}
+        ${this.#allPoints(asset)}
       </section>`;
+  }
+
+  /**
+   * Return a disclosure, closed at first, listing every point of
+   * the asset with its live value. Its values are only watched
+   * once it is opened.
+   */
+  #allPoints(asset: Asset): HTMLElement {
+    const proj = this.cx.proj();
+    const points = asset.sourceIds.flatMap((id) => proj.points(id));
+    const elem = html`
+      <details class="asset-points">
+        <summary>${icon("chevron-right")}All points <span class="asset-points-count">${points.length}</span></summary>
+      </details>`;
+    elem.addEventListener("toggle", () => {
+      if (elem.matches("[open]") && elem.children.length === 1) {
+        elem.append(liveVals(this.cx, asset, points));
+      }
+    });
+    return elem;
   }
 
   /**

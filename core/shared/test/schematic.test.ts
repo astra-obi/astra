@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { drawSchematic, type PlacedTile, type Schematic } from "../src/internal/schematic.ts";
+import { airWarmth, drawSchematic, type PlacedTile, type Schematic } from "../src/internal/schematic.ts";
 import type { TileSet } from "../src/internal/tile.ts";
 
 /** Tiles with just enough markup to see where layers end up. */
@@ -43,9 +43,10 @@ describe("drawSchematic", () => {
 
   test("marks a tile with how it looks", () => {
     const svg = drawSchematic(schematic(
-      { tile: "duct", col: 0, row: 0, turn: 180, reverse: true, slots: { main: "s.1.1" } },
-    ), TILES, { look: () => ({ state: "on", pct: 0.5, alarm: true }) });
-    assert.match(svg, /data-state="on" data-turn="180" data-reverse data-alarm data-point="s.1.1" style="--pct: 0.5"/);
+      { tile: "duct", col: 0, row: 0, turn: 180, reverse: true, slots: { main: "s.1.1", air: "s.1.5" } },
+    ), TILES, { look: () => ({ state: "on", pct: 0.5, alarm: true, air: 0.8 }) });
+    assert.match(svg, /data-state="on" data-turn="180" data-reverse data-alarm data-point="s.1.1"/);
+    assert.match(svg, /data-air="s.1.5" data-temp style="--pct: 0.5; --t: 0.8"/);
   });
 
   test("fills text layers from their slots, never showing placeholders", () => {
@@ -61,11 +62,35 @@ describe("drawSchematic", () => {
     assert.match(full, /data-point="s.1.7">20.5 °C<\/text>/);
   });
 
-  test("draws a tag for each point, centred in its cell", () => {
-    const svg = drawSchematic({ ...schematic(), tags: [{ col: 1, row: 2, pointId: "s.1.2" }] }, TILES,
-      { tagText: () => ({ name: "Damper", val: "38 %" }) });
-    assert.match(svg, /<g class="astra-schematic-tag" data-point="s.1.2" transform="translate\(60 80\)">/);
-    assert.match(svg, />Damper<\/text><text class="astra-schematic-tag-val" y="30">38 %<\/text>/);
+  test("marks an if layer with its point only when its slot has one, so the CSS can hide it", () => {
+    const tiles: TileSet = { ...TILES, pair: { name: "pair", cols: 1, rows: 1, roles: ["if", "val"],
+      svg: `<g data-role="if" data-slot="sp"><text>Setpoint</text><text data-role="val" data-slot="sp">22</text></g>` } };
+    const draw = (slots: Record<string, string>) =>
+      drawSchematic(schematic({ tile: "pair", col: 0, row: 0, turn: 0, slots }), tiles);
+    assert.match(draw({ sp: "s.1.8" }), /<g data-role="if" data-slot="sp" data-point="s.1.8">/);
+    assert.match(draw({}), /<g data-role="if" data-slot="sp">/);
+  });
+
+  test("fills text layers that are tspans in a line", () => {
+    const tiles: TileSet = { ...TILES, line: { name: "line", cols: 1, rows: 1, roles: ["val"],
+      svg: `<text class="fill-label"><tspan data-role="val">21.9 °C</tspan><tspan> (</tspan>`
+        + `<tspan data-role="val" data-slot="sp">22 °C</tspan><tspan> SP)</tspan></text>` } };
+    const svg = drawSchematic(schematic({ tile: "line", col: 0, row: 0, turn: 0, slots: { main: "s.1.7" } }),
+      tiles, { look: () => ({ vals: { main: "20.5 °C" } }) });
+    assert.match(svg, /<text class="fill-label"><tspan data-role="val" data-point="s.1.7">20.5 °C<\/tspan>/);
+    assert.match(svg, /<tspan> \(<\/tspan><tspan data-role="val" data-slot="sp"><\/tspan><tspan> SP\)<\/tspan>/);
+  });
+
+  test("draws a tag for each point, keeping to the edge of its cell nearest its tile", () => {
+    const svg = drawSchematic({ ...schematic(), tags: [
+      { col: 1, row: 0, pointId: "s.1.2", label: "Damper", align: "bottom" },
+      { col: 1, row: 2, pointId: "s.1.3", label: "Airflow", align: "top" },
+    ] }, TILES, { tagVal: (t) => t.pointId === "s.1.2" ? "38 %" : undefined });
+    assert.match(svg, /<g class="astra-schematic-tag" data-point="s.1.2" transform="translate\(60 36\)">/);
+    assert.match(svg, /<tspan class="astra-schematic-tag-name" x="0" dy="-1.25em">Damper<\/tspan>/);
+    assert.match(svg, /<tspan class="astra-schematic-tag-val" x="0" dy="1.25em">38 %<\/tspan>/);
+    assert.match(svg, /data-point="s.1.3" transform="translate\(60 82\)">/);
+    assert.match(svg, /dy="1em">Airflow<\/tspan><tspan class="astra-schematic-tag-val" x="0" dy="1.25em"><\/tspan>/);
   });
 
   test("rejects a tile it doesn't have, or one that doesn't fit", () => {
@@ -75,5 +100,11 @@ describe("drawSchematic", () => {
       /doesn't fit/);
     assert.throws(() => drawSchematic(schematic({ tile: "elbow", col: 0, row: 2, turn: 90, slots: {} }), TILES),
       /doesn't fit/);
+  });
+});
+
+describe("airWarmth", () => {
+  test("runs from cold to hot by the air's own temperature", () => {
+    assert.deepEqual([8, 12, 16.5, 21, 26.5, 32, 45].map(airWarmth), [0, 0, 0.25, 0.5, 0.75, 1, 1]);
   });
 });

@@ -1,0 +1,255 @@
+// Copyright (c) Novant, LLC
+// SPDX-License-Identifier: MIT
+
+import { airWarmth, drawSchematic, type Schematic } from "@astra-obi/shared/internal/schematic";
+import { TILE_CELL, type TileSet } from "@astra-obi/shared/internal/tile";
+import { BlockTileLayout } from "@astra-obi/shared/internal/tile-layout";
+import type { Asset, Point, PointVal } from "@astra-obi/shared/model";
+import type { AppContext } from "./app-context.ts";
+import { html } from "./dom.ts";
+import { fetchJson } from "./fetch-json.ts";
+
+//////////////////////////////////////////////////////////////////////////
+// schematic
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return a schematic of `asset`: a diagram of the equipment,
+ * laid out from its points, with their values kept live through
+ * `cx`. Return null if there is no schematic for its type yet.
+ *
+ *     const elem = schematic(this.cx, asset);
+ *     if (elem !== null) this.elem.append(elem);
+ *
+ * Parts move and take colour while they run: a fan spins, air
+ * flows along a duct, a damper's blade turns with its position.
+ * A value that changes flashes briefly, and a fault shows in
+ * the fault colour. While a source's values can't be read, the
+ * parts it drives dim and hold still.
+ *
+ * The drawing is centred in its container, as large as fits up
+ * to twice its own size, while its text stays the page's size.
+ * In a container too narrow for its text, it scrolls. Its
+ * colours come from the `--astra-schematic-*` tokens, which a
+ * theme can override.
+ */
+export function schematic(cx: AppContext, asset: Asset): HTMLElement | null {
+  const proj = cx.proj();
+  const laid = LAYOUT.layout(proj, asset);
+  if (laid === undefined) return null;
+
+  const elem = html`<figure class="astra-schematic-figure"></figure>`;
+  let refit = () => {};
+
+  // Watch the values now, so they are read with the page's other
+  // values, and show them once the tiles are drawn.
+  const shown = new Set([
+    ...laid.tiles.flatMap((t) => Object.values(t.slots)),
+    ...laid.tags.map((t) => t.pointId),
+  ]);
+  const points = new Map<string, Point>();
+  const latest = new Map<string, PointVal>();
+  const marks = new Map<string, Element[]>();
+  const airs = new Map<string, Element[]>();
+  const show = (v: PointVal, flash: boolean) => {
+    const p = points.get(v.id);
+    if (p === undefined) return;
+    for (const el of marks.get(v.id) ?? []) showVal(el, p, v, flash);
+    for (const el of airs.get(v.id) ?? []) showAir(el, p, v);
+  };
+  const stale = (ids: readonly string[], on: boolean) => {
+    for (const id of ids) for (const el of marks.get(id) ?? []) el.toggleAttribute("data-stale", on);
+  };
+
+  for (const sourceId of asset.sourceIds) {
+    const ids = proj.points(sourceId).filter((p) => shown.has(p.id)).map((p) => {
+      points.set(p.id, p);
+      return p.id;
+    });
+    if (ids.length === 0) continue;
+    cx.watchVals(sourceId,
+      (vals) => {
+        for (const v of vals) {
+          if (!points.has(v.id)) continue;
+          show(v, latest.has(v.id));
+          latest.set(v.id, v);
+        }
+        stale(ids, false);
+        refit();
+      },
+      { onFail: () => stale(ids, true) },
+    );
+  }
+
+  loadTiles().then(
+    (tiles) => {
+      elem.innerHTML = drawSchematic(laid, tiles, { label: asset.name });
+      const svg = elem.querySelector("svg")!;
+      refit = () => fit(elem, svg, laid);
+      new ResizeObserver(refit).observe(elem);
+      void document.fonts.ready.then(refit);
+      for (const [attr, map] of [["data-point", marks], ["data-air", airs]] as const) {
+        for (const el of elem.querySelectorAll(`[${attr}]`)) {
+          const id = el.getAttribute(attr)!;
+          map.set(id, [...map.get(id) ?? [], el]);
+        }
+      }
+      for (const v of latest.values()) show(v, false);
+    },
+    () => {
+      elem.replaceChildren(html`<p class="astra-schematic-msg">Schematic unavailable</p>`);
+    },
+  );
+  return elem;
+}
+
+/**
+ * Size `svg`, which draws `laid`, to fit `figure`: as large as
+ * fits, up to `MAX_SCALE` pixels a unit but never less than
+ * one, and centred. Tell the CSS the scale, as `--k`, so its
+ * text stays the page's size.
+ *
+ * The space's text stays the same size however large the rest is
+ * drawn, so the space's column is cut to fit its text, and the
+ * drawing ends where its text does.
+ */
+function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
+  const space = laid.tiles.find((t) => t.tile === "space");
+  const before = (space?.col ?? laid.cols) * TILE_CELL;
+  const height = laid.rows * TILE_CELL;
+  const was = Number(svg.style.getPropertyValue("--k")) || 1;
+
+  // The space's text in pixels, and the gap before it in units.
+  const box = space === undefined ? undefined
+    : svg.querySelector<SVGGraphicsElement>("[data-tile=space]")?.getBBox();
+  const gap = box?.x ?? 0;
+  const text = (box?.width ?? 0) * was + TEXT_PAD;
+
+  const k = Math.min(MAX_SCALE, Math.max(1, (figure.clientWidth - text) / (before + gap)));
+  const width = before + gap + text / k;
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.style.width = `${width * k}px`;
+  svg.style.height = `${height * k}px`;
+  svg.style.setProperty("--k", String(k));
+}
+
+/**
+ * Show value `v` of point `p` on `el`, a mark of the schematic:
+ * a tag, a tile, or one of a tile's layers. Flash a tag if its
+ * value changed and `flash`.
+ */
+function showVal(el: Element, p: Point, v: PointVal, flash: boolean): void {
+  if (el.classList.contains("astra-schematic-tag")) {
+    const text = el.querySelector(".astra-schematic-tag-val")!;
+    const before = text.textContent;
+    text.textContent = valText(p, v);
+    text.classList.toggle("is-fault", v.status === "fault");
+    if (flash && text.textContent !== before) {
+      text.classList.remove("is-changed");
+      void (text as SVGGraphicsElement).getBBox();   // restart the animation
+      text.classList.add("is-changed");
+    }
+    return;
+  }
+
+  const role = el.getAttribute("data-role");
+  if (role === "val") {
+    el.textContent = valText(p, v);
+    return;
+  }
+
+  // A tile, or a layer that moves with its value.
+  const pct = pctOf(p, v);
+  if (pct !== undefined) (el as SVGElement).style.setProperty("--pct", String(pct));
+  if (el.hasAttribute("data-tile")) {
+    const state = stateOf(v);
+    el.setAttribute("data-state", state);
+    if (el.getAttribute("data-tile") === "alarm") el.toggleAttribute("data-alarm", state === "on");
+  }
+}
+
+/**
+ * Colour the airflow of tile `el` by value `v` of temperature
+ * point `p`, as `airWarmth` says. Leave it its tone's colour if
+ * the value is in fault, missing, or not a temperature.
+ */
+function showAir(el: Element, p: Point, v: PointVal): void {
+  const celsius = typeof v.val === "number" && v.status !== "fault" ? toCelsius(v.val, p.unit) : undefined;
+  el.toggleAttribute("data-temp", celsius !== undefined);
+  if (celsius === undefined) {
+    (el as SVGElement).style.removeProperty("--t");
+  } else {
+    (el as SVGElement).style.setProperty("--t", String(airWarmth(celsius)));
+  }
+}
+
+/**
+ * Return temperature `val`, in `unit`, in °C, or undefined if
+ * the unit is not one of degrees.
+ */
+function toCelsius(val: number, unit: string | undefined): number | undefined {
+  const u = unit?.replace(/^(°|deg\s*)/i, "").toUpperCase();
+  if (u === "C") return val;
+  if (u === "F") return (val - 32) * 5 / 9;
+  return undefined;
+}
+
+/**
+ * Return the state value `v` gives a tile: "fault" if it is in
+ * fault, "on" if it is true or above zero, else "off".
+ */
+function stateOf(v: PointVal): "on" | "off" | "fault" {
+  if (v.status === "fault") return "fault";
+  return typeof v.val === "number" && v.val > 0 ? "on" : "off";
+}
+
+/**
+ * Return value `v` of point `p` as a fraction from 0 to 1, for a
+ * tile that turns or fills with it: a percent, or a true or
+ * false. Return undefined for any other value.
+ */
+function pctOf(p: Point, v: PointVal): number | undefined {
+  if (typeof v.val !== "number" || v.status === "fault") return undefined;
+  if (p.unit === "%") return Math.min(1, Math.max(0, v.val / 100));
+  if (p.kind === "bool") return v.val === 0 ? 0 : 1;
+  return undefined;
+}
+
+/**
+ * Return value `v` of point `p` as text: the number and its
+ * unit, a state's name, "On" or "Off"; "Fault" if it is in
+ * fault, or "-" if it has none.
+ */
+function valText(p: Point, v: PointVal): string {
+  if (v.status === "fault") return "Fault";
+  if (v.val === null || v.val === "na") return "-";
+  const state = p.enumStates?.find((s) => s.val === v.val);
+  if (state !== undefined) return state.name;
+  if (p.kind === "bool") return v.val === 0 ? "Off" : "On";
+  if (p.kind === "enum") return String(v.val);
+  const n = v.val.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  return p.unit ? `${n} ${p.unit}` : n;
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Tiles
+//////////////////////////////////////////////////////////////////////////
+
+/** Return the tiles, read once and kept for later calls. */
+function loadTiles(): Promise<TileSet> {
+  tiles ??= fetchJson<TileSet>("/static/schematics/tiles.json");
+  tiles.catch(() => { tiles = undefined; });
+  return tiles;
+}
+
+/** The tiles, once asked for. */
+let tiles: Promise<TileSet> | undefined;
+
+/** Most pixels a unit is drawn at, so a short one isn't huge. */
+const MAX_SCALE = 2;
+
+/** Pixels kept after the space's text, so none of it is cut. */
+const TEXT_PAD = 4;
+
+/** The layout every schematic is laid out by. */
+const LAYOUT = new BlockTileLayout();

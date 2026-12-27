@@ -7,6 +7,8 @@
 //   static   GET /static/{path}            Static assets: client JS and CSS, shared, brand;
 //                                          an app's files under /static/app/{id}
 //            GET /static/icons/{name}.svg  An icon (see icon-handler.ts)
+//            GET /static/schematics/tiles.json
+//                                          The tiles schematics are drawn with
 //   auth     GET|POST /auth/{name}         Signing in and out (see auth.ts)
 //   home     GET /                         Redirects to the first project's pages
 //   pages    GET /proj/{proj}/...          HTML pages; each app's under /proj/{proj}/app/{id}
@@ -52,7 +54,7 @@ import { iconRouteHandler } from "./icon-handler.ts";
 import type { Log } from "./log.ts";
 import { ProjUnavailableError } from "./proj-cache.ts";
 import type { ProjService } from "./proj-service.ts";
-import { staticRouteHandler } from "./static-handler.ts";
+import { fileRouteHandler, staticRouteHandler } from "./static-handler.ts";
 import type { User } from "./user.ts";
 
 // look up static resource dirs
@@ -61,6 +63,7 @@ const clientCssDir   = join(clientJsDir, "..", "css");
 const clientFontsDir = join(clientJsDir, "..", "fonts");
 const clientIconsDir = join(clientJsDir, "..", "icons");
 const sharedDir      = dirname(fileURLToPath(import.meta.resolve("@astra-obi/shared/proj")));
+const tilesFile      = join(clientJsDir, "..", "..", "schematics", "tiles.json");
 
 /** The root mod httpd serves: Astra's routes. */
 export class RootMod extends HttpMod {
@@ -98,6 +101,7 @@ export class RootMod extends HttpMod {
       { method: "GET", path: "/static/js/*",     access: "user", handler: staticRouteHandler(clientJsDir)  },
       { method: "GET", path: "/static/shared/*", access: "user", handler: staticRouteHandler(sharedDir)    },
       { method: "GET", path: "/static/icons/*",  access: "user", handler: iconRouteHandler(clientIconsDir) },
+      { method: "GET", path: "/static/schematics/tiles.json", access: "user", handler: fileRouteHandler(tilesFile) },
 
       // app resources (client-side only)
       ...astrad.apps
@@ -515,14 +519,16 @@ async function indexHtml(astrad: Astrad, user: User): Promise<string> {
   const v: Versioned = (url) => urls.get(url) ?? url;
 
   // the import map: the client and shared packages by name, then
-  // every module by its canonical URL
+  // every module by its canonical URL. The shared package's names
+  // include its folders, "@astra-obi/shared/internal/tile", as its
+  // exports do.
   const modules = [...urls].filter(([url]) => /\.(ts|js)$/.test(url));
-  const byName = (pkg: string, base: string) => modules
-    .filter(([url]) => url.startsWith(base) && /^[^/]+\.ts$/.test(url.slice(base.length)))
+  const byName = (pkg: string, base: string, path: RegExp) => modules
+    .filter(([url]) => url.startsWith(base) && path.test(url.slice(base.length)))
     .map(([url, versioned]) => [`${pkg}/${url.slice(base.length, -3)}`, versioned]);
   const imports = Object.fromEntries([
-    ...byName("@astra-obi/client", "/static/js/"),
-    ...byName("@astra-obi/shared", "/static/shared/"),
+    ...byName("@astra-obi/client", "/static/js/", /^[^/]+\.ts$/),
+    ...byName("@astra-obi/shared", "/static/shared/", /\.ts$/),
     ...modules,
   ]);
 
@@ -545,7 +551,7 @@ async function indexHtml(astrad: Astrad, user: User): Promise<string> {
 type Versioned = (url: string) => string;
 
 /** Astra's own stylesheets, by canonical URL, in order. */
-const coreCss = ["/static/css/tokens.css", "/static/css/icon.css", "/static/css/chart.css", "/static/css/tree.css", "/static/css/shell.css"];
+const coreCss = ["/static/css/tokens.css", "/static/css/icon.css", "/static/css/chart.css", "/static/css/schematic.css", "/static/css/tree.css", "/static/css/shell.css"];
 
 /**
  * Return an HTML page titled `title`, with `brand`'s favicon,

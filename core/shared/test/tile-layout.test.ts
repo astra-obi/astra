@@ -68,7 +68,7 @@ const TRANE = [
 /** The Trane VAV with a fan, as a fan-powered box has. */
 const FAN_POWERED = [...TRANE, pt("fan", "fan_run_sensor")];
 
-const LANE = 2;
+const LANE = 1;
 const isOverlay = (t: string) => ["probe", "alarm", "space"].includes(t);
 
 describe("BlockTileLayout for a VAV", () => {
@@ -80,7 +80,7 @@ describe("BlockTileLayout for a VAV", () => {
       "duct", "coil", "duct",
       "duct", "duct-end",
     ]);
-    assert.deepEqual([s.cols, s.rows], [10, 4]);
+    assert.deepEqual([s.cols, s.rows], [14, 3]);
     const outlet = s.tiles.find((t) => t.tile === "duct-end" && t.col === 9);
     assert.deepEqual([outlet?.turn, outlet?.reverse], [180, true]);
   });
@@ -91,7 +91,7 @@ describe("BlockTileLayout for a VAV", () => {
     const coil = s.tiles.find((t) => t.tile === "coil")!;
     assert.deepEqual([damper.tone, damper.slots.main], ["supply", id(TRANE, "damper")]);
     assert.deepEqual([coil.tone, coil.slots.main], ["heat", id(TRANE, "valve")]);
-    assert.deepEqual(s.tags.filter((t) => t.row === 1).map((t) => [t.col, t.pointId]), [
+    assert.deepEqual(s.tags.filter((t) => t.row === 0).map((t) => [t.col, t.pointId]), [
       [damper.col, id(TRANE, "damper")],
       [coil.col, id(TRANE, "valve")],
     ]);
@@ -103,16 +103,32 @@ describe("BlockTileLayout for a VAV", () => {
       [1, id(TRANE, "sat")],
       [8, id(TRANE, "dat")],
     ]);
-    assert.deepEqual(s.tags.filter((t) => t.row === 3).map((t) => [t.col, t.pointId]), [
+    assert.deepEqual(s.tags.filter((t) => t.row === 2).map((t) => [t.col, t.pointId]), [
       [1, id(TRANE, "sat")],
-      [3, id(TRANE, "flow")],
+      [4.5, id(TRANE, "flow")],
       [8, id(TRANE, "dat")],
     ]);
   });
 
-  test("shows the space it serves, with the setpoint in control now", () => {
+  test("tags the airflow half way along the duct after the damper", () => {
+    const s = layout(TRANE)!;
+    const col = (name: string) => s.tiles.find((t) => t.tile === name)!.col;
+    const flow = s.tags.find((t) => t.pointId === id(TRANE, "flow"))!;
+    assert.equal(flow.col, (col("damper") + col("coil")) / 2);
+
+    // With only the outlet after it, the duct grows so the tag
+    // stays two cells from the discharge temperature's.
+    const points = [pt("damper", "damper_sensor"), pt("flow", "discharge_air_flow_sensor"),
+      pt("dat", "discharge_air_temp_sensor")];
+    const short = layout(points)!;
+    const tag = (name: string) => short.tags.find((t) => t.pointId === id(points, name))!.col;
+    assert.equal(tag("dat") - tag("flow"), 2);
+    assert.equal(tag("flow") - short.tiles.find((t) => t.tile === "damper")!.col, 2);
+  });
+
+  test("shows the space it serves past the outlet, with the setpoint in control now", () => {
     const space = layout(TRANE)!.tiles.find((t) => t.tile === "space")!;
-    assert.deepEqual([space.col, space.row, space.label], [4, 0, "Room 101"]);
+    assert.deepEqual([space.col, space.row, space.label], [10, LANE, "Room 101"]);
     assert.deepEqual(space.slots, { main: id(TRANE, "temp-active"), sp: id(TRANE, "sp-active") });
   });
 
@@ -123,6 +139,16 @@ describe("BlockTileLayout for a VAV", () => {
     assert.equal(alarm.slots.main, id(TRANE, "high-flow-alarm"));
   });
 
+  test("air takes the inlet temperature until the coil, and the discharge from it on", () => {
+    const s = layout(TRANE)!;
+    const lane = s.tiles.filter((t) => t.row === LANE && !isOverlay(t.tile)).sort((a, b) => a.col - b.col);
+    const coil = lane.findIndex((t) => t.tile === "coil");
+    assert.ok(lane.slice(0, coil).every((t) => t.slots.air === id(TRANE, "sat")));
+    assert.ok(lane.slice(coil).every((t) => t.slots.air === id(TRANE, "dat")));
+    const noCoil = layout(TRANE.filter((p) => !p.name.startsWith("valve")))!;
+    assert.ok(noCoil.tiles.filter((t) => t.tile === "duct").every((t) => t.slots.air === id(TRANE, "dat")));
+  });
+
   test("ducts flow with the fan if it has one, or else the airflow", () => {
     const duct = (s: Schematic) => s.tiles.find((t) => t.tile === "duct")!.slots.main;
     assert.equal(duct(layout(TRANE)!), id(TRANE, "flow"));
@@ -130,19 +156,23 @@ describe("BlockTileLayout for a VAV", () => {
     assert.equal(row(layout(FAN_POWERED)!, LANE, (t) => !isOverlay(t)).indexOf("fan"), 6);
   });
 
-  test("a VAV with just a space temperature is long enough for its space", () => {
+  test("a VAV with just a space temperature is a duct into its space", () => {
     const points = [pt("temp", "zone_air_temp_sensor")];
     const s = layout(points)!;
-    assert.equal(s.cols, 6);
+    assert.deepEqual(row(s, LANE), ["duct-end", "duct", "duct", "duct-end", "space"]);
     assert.deepEqual(s.tags, []);
     assert.deepEqual(s.tiles.find((t) => t.tile === "space")?.slots, { main: id(points, "temp") });
   });
 
-  test("a VAV with no space points leaves out the space's row", () => {
+  test("a VAV with no space points ends at its outlet", () => {
     const s = layout([pt("damper", "damper_sensor")])!;
-    assert.equal(s.rows, 3);
     assert.equal(s.tiles.find((t) => t.tile === "space"), undefined);
-    assert.ok(s.tiles.filter((t) => !isOverlay(t.tile)).every((t) => t.row === 1));
+    assert.equal(s.cols, 7);
+  });
+
+  test("tags above the duct keep to its top, and tags below to its bottom", () => {
+    const s = layout(TRANE)!;
+    assert.ok(s.tags.every((t) => t.align === (t.row === 0 ? "bottom" : "top")));
   });
 
   test("tags in a row are always at least two cells apart", () => {

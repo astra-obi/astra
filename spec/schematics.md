@@ -2,8 +2,8 @@
 
 How Astra draws equipment: a schematic, a diagram of an asset with its
 live values in place, its parts moving and coloured by state. Status:
-being built. The tiles, their checks, drawing a schematic, and the
-layout of a VAV are done; showing it live in the app is next.
+being built. A VAV or CAV shows a live schematic on its asset page;
+other types show a placeholder until their layouts are built.
 
 A schematic is not drawn by hand for each asset. Astra assembles it from
 tiles, small SVG drawings of parts, such as a damper, a fan, a coil, or a
@@ -42,8 +42,12 @@ tee, and header pieces. What a connector carries sets its tone, not its
 artwork: air (supply, return, outside, exhaust), water (chilled, hot,
 condenser), or power.
 
-A finished schematic scales to fit its stage, and a short one, such as a
-VAV's, sits in its centre.
+A schematic scales to fill the width of its stage, up to twice its own
+size, but its text never scales: it is always the page's size, 12px
+captions and 13px values. Outlines thicken only up to 1.25 times, so a
+large schematic isn't heavy. The
+drawing never goes below one unit to a pixel, where its text would
+crowd; a narrower stage scrolls.
 
 ## Layouts
 
@@ -190,6 +194,7 @@ the layout binds its slots when it places it.
 | `turn`  | a blade | turns 0 to 90° by percent: a damper, a breaker's handle        |
 | `fill`  | a shape | fills by percent: a valve, a dim level, a load                 |
 | `alarm` | a badge | shown while an alarm point of its slot's types is on           |
+| `if`    | a group | drawn only if its slot has a point: a setpoint and its caption |
 
 A role, then a dash and a slot, names one of several: `val-sp`, a space's
 setpoint beside its temperature, `val`. A value shown inside a tile, such
@@ -208,7 +213,7 @@ page's font, so tiles never embed one.
 |---------|----------------------------------------------------------|
 | Size    | its spec's cells; a duct 24 wide, centred on its cell    |
 | Strokes | 1, 1.5, or 2 wide, drawn with round caps and joins       |
-| Text    | 12 or 14 units                                           |
+| Text    | 12 or 13 units, the page's `text-xs` and `text-sm`       |
 | Colours | only the swatches: line, body, conduit, label, bg, state |
 
 The cleaner maps each swatch to a CSS token, so light and dark, and a
@@ -320,6 +325,9 @@ interface PlacedTag {
 
   /** The point whose value it shows. */
   pointId: string;
+
+  /** Its caption, from the layout's tables: "Damper". */
+  label: string;
 }
 ```
 
@@ -405,6 +413,24 @@ user who wants hot water drawn in red changes one token.
 Ducts and pipes have no point of their own, so the layout gives them
 the point that says whether anything is moving through them: the fan's
 status, or else the airflow. A duct then flows while the fan runs.
+
+### Air temperature
+
+Airflow, the moving `flow` dashes, takes the colour of its air's own
+temperature, so the air's temperature shows at a glance: blue at 12 °C
+and below, neutral at 21 °C, and red at 32 °C and above, blending
+between them (`airWarmth`, `AIR_TEMPS`). It is the air's temperature,
+not how far it is from a setpoint, so air of one temperature always
+looks the same; showing spaces out of bounds is the Comfort app's job.
+The colours are tokens: `--astra-schematic-air-cold`, `-air-mild`, and
+`-air-hot`.
+
+The layout gives each tile in a duct an "air" slot: the temperature of
+the air in it. Air takes its inlet temperature until a part that changes
+it, such as a reheat coil, and its discharge temperature from that part
+on. With no such part, it is the same air all the way through. Until a
+temperature is read, or while it is in fault, the flow keeps its tone's
+colour.
 
 State is never shown by colour alone: a tag says "On" or "Off", and a
 fault has its icon.

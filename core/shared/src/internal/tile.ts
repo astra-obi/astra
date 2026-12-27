@@ -115,6 +115,7 @@ export const TILE_ROLES = {
   turn:  "rotates from 0 to 90° with the value, like a damper blade",
   fill:  "fills from the bottom with the value, like a coil's tint",
   alarm: "only visible while its alarm is on, like a badge",
+  if:    "only drawn if its slot has a point, like a setpoint's caption",
 } as const;
 
 /**
@@ -155,7 +156,7 @@ export const TILE_SPECS: readonly TileSpec[] = [
     desc: "Coil, tinted as its valve opens" },
   { name: "fan", kind: "part", cols: 1, rows: 1, ports: [duct("left"), duct("right")], roles: ["spin"],
     desc: "Fan with a rotor that spins while on" },
-  { name: "space", kind: "overlay", cols: 6, rows: 1, ports: [], roles: ["label", "val"],
+  { name: "space", kind: "overlay", cols: 4, rows: 1, ports: [], roles: ["label", "val"],
     desc: "Space name, temperature and setpoint" },
   { name: "probe", kind: "overlay", cols: 1, rows: 1, ports: [], roles: [],
     desc: "Sensor on a duct, above its value" },
