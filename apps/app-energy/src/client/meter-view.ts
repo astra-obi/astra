@@ -105,7 +105,7 @@ export function meterTable(
     }
     rows.push(html`
       <tr>
-        <th scope="row" style="padding-left: ${depth * 1.25}rem">
+        <th scope="row" style="--depth: ${depth}">
           <a href="${cx.pageUrl(n.asset.id)}">${n.asset.name}</a>
         </th>
         <td>${depth === 0 ? null : share(r.used, parentUsed)}</td>
@@ -120,7 +120,7 @@ export function meterTable(
     if (rest !== null) {
       rows.push(html`
         <tr class="energy-rest">
-          <th scope="row" style="padding-left: ${(depth + 1) * 1.25}rem">Not submetered</th>
+          <th scope="row" style="--depth: ${depth + 1}">Not submetered</th>
           <td>${share(rest, r.used)}</td>
           <td class="energy-num">${formatAmount(rest, total?.unit)}</td>
           <td></td>

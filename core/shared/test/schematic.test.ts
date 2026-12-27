@@ -19,7 +19,7 @@ const TILES: TileSet = {
 
 /** Return a schematic of `tiles` on a grid 6 by 3. */
 function schematic(...tiles: PlacedTile[]): Schematic {
-  return { cols: 6, rows: 3, tiles, tags: [] };
+  return { title: "Test", cols: 6, rows: 3, tiles, tags: [] };
 }
 
 describe("drawSchematic", () => {

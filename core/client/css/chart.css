@@ -116,7 +116,7 @@
 }
 
 .astra-chart-dot {
-  stroke: var(--astra-color-bg);
+  stroke: var(--astra-color-surface);
   stroke-width: 2;
 }
 
@@ -127,7 +127,7 @@
   padding: var(--astra-space-3);
   white-space: nowrap;
   pointer-events: none;
-  background: var(--astra-color-bg);
+  background: var(--astra-color-surface);
   border: 1px solid var(--astra-color-border);
   border-radius: var(--astra-radius-md);
   box-shadow: var(--astra-shadow);

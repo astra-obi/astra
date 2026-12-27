@@ -237,7 +237,7 @@ const PAGE_CSS = `
   body { margin: 0; display: flex; font-family: var(--astra-font); }
   .scheme {
     flex: 1; padding: 24px; min-width: 0;
-    background: var(--astra-color-bg); color: var(--astra-color-fg);
+    background: var(--astra-color-surface); color: var(--astra-color-fg);
     --grid: var(--astra-chart-grid); --port: light-dark(#e11d48, #fb7185);
   }
   .light { color-scheme: light; }

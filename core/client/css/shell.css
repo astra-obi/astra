@@ -78,7 +78,7 @@ body {
   padding: 0;
   border: 1px solid var(--astra-color-border);
   border-radius: 50%;
-  background: var(--astra-color-bg);
+  background: var(--astra-color-surface);
   color: var(--astra-color-fg-muted);
   box-shadow: 0 1px 3px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 40%));
   cursor: pointer;
@@ -305,7 +305,7 @@ body {
   gap: var(--astra-space-3);
   padding: 18px 26px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--astra-color-bg) 82%, transparent);
+  background: color-mix(in srgb, var(--astra-color-surface) 82%, transparent);
   backdrop-filter: blur(2px);
 }
 
@@ -426,7 +426,7 @@ body {
   padding: 0 var(--astra-space-3) 0 var(--astra-space-4);
   border: 1px solid var(--astra-color-border);
   border-radius: var(--astra-radius-md);
-  background: var(--astra-color-bg);
+  background: var(--astra-color-surface);
   color: inherit;
   font: inherit;
   font-size: var(--astra-text-control);
@@ -544,7 +544,7 @@ body {
   padding: var(--astra-space-3);
   border: 1px solid var(--astra-color-border);
   border-radius: var(--astra-radius-md);
-  background: var(--astra-color-bg);
+  background: var(--astra-color-surface);
   color: var(--astra-color-fg);
   box-shadow: var(--astra-shadow);
 }
@@ -658,7 +658,7 @@ body {
   padding: 0 var(--astra-space-4);
   border: 1px solid var(--astra-color-border);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--astra-color-bg) 82%, transparent);
+  background: color-mix(in srgb, var(--astra-color-surface) 82%, transparent);
   backdrop-filter: blur(6px);
   color: var(--astra-color-fg-muted);
   font: inherit;
@@ -715,6 +715,7 @@ body {
   min-height: 0;
   padding: var(--astra-space-5);
   border-right: 1px solid var(--astra-color-border);
+  background: var(--astra-color-surface);
   overflow-y: auto;
 }
 

@@ -72,9 +72,14 @@
   /* The text size of a control, such as a button, so all match. */
   --astra-text-control: var(--astra-text-sm);
 
-  --astra-color-bg: light-dark(#ffffff, #020617);
+  /*
+   * The page, a little darker than the cards on it: sections,
+   * charts, menus and fields are the surface colour, so they
+   * stand off the page. The chrome is the rail and header.
+   */
+  --astra-color-bg: light-dark(#f3f5f8, #020617);
   --astra-color-chrome: light-dark(#f8fafc, #0f172a);
-  --astra-color-surface: light-dark(#f1f5f9, #0f172a);
+  --astra-color-surface: light-dark(#ffffff, #0f172a);
   --astra-color-fg: light-dark(#111318, #e6e8eb);
   --astra-color-fg-muted: light-dark(#5b616b, #9aa1ab);
   --astra-color-border: light-dark(#e2e8f0, #1e293b);
@@ -108,7 +113,7 @@
 
   /* every other column between time ticks: a faint stripe, so
      times read across the plot without vertical grid lines */
-  --astra-chart-stripe: light-dark(#f8fafc, #0f172a);
+  --astra-chart-stripe: light-dark(#f8fafc, #141e33);
 
   /* a band shaded between two series: see through, so the grid
      shows under it; over white, it comes out #f3f7fd */
@@ -126,7 +131,7 @@
   --astra-schematic-body: light-dark(#d6e0eb, #2b4059);
   --astra-schematic-conduit: light-dark(#e5edf6, #20344c);
   --astra-schematic-label: light-dark(#52677f, #94a9bf);
-  --astra-schematic-bg: var(--astra-color-bg);
+  --astra-schematic-bg: var(--astra-color-surface);
   --astra-schematic-off: light-dark(#94a9bf, #5b6470);
   --astra-schematic-supply: light-dark(#087bc1, #51baff);
   --astra-schematic-outside: var(--astra-schematic-supply);

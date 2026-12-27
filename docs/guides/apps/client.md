@@ -257,7 +257,7 @@ its light and dark values, so a rule needs no `prefers-color-scheme`:
 | Variable                                | What                                      |
 | --------------------------------------- | ----------------------------------------- |
 | `--astra-color-fg`, `-fg-muted`         | Text, and quieter text                    |
-| `--astra-color-bg`, `-surface`          | The page, and a panel or card on it       |
+| `--astra-color-bg`, `-surface`          | The page, and a card, menu or field on it |
 | `--astra-color-border`                  | Borders and dividers                      |
 | `--astra-color-hover`, `-selected`      | A row under the pointer, and one selected |
 | `--astra-color-accent`                  | Links and highlights                      |

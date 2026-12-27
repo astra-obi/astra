@@ -52,6 +52,7 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
   // a part waits until the next part is placed, so its tag can
   // go half way between them.
   const mains = new Map<string, Point | undefined>();
+  const named = ["Airflow"];
   let warmed: number | undefined;
   let after: { from: number; point: Point; label: string } | undefined;
   for (const part of PARTS) {
@@ -59,6 +60,7 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
     const sensor = pick(part.below);
     mains.set(part.tile, main);
     if (main === undefined && sensor === undefined) continue;
+    if (part.title !== undefined) named.push(part.title);
     const col = lane.length + 1;
     if (after !== undefined) below.push({ ...after, col: (after.from + col) / 2 });
     after = undefined;
@@ -135,7 +137,12 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
     ...above.map((t) => ({ col: t.col, row: row.above, pointId: t.point.id, label: t.label, align: "bottom" as const })),
     ...below.map((t) => ({ col: t.col, row: row.below, pointId: t.point.id, label: t.label, align: "top" as const })),
   ];
-  return { cols, rows: 3, tiles, tags };
+  return { title: sayList(named), cols, rows: 3, tiles, tags };
+}
+
+/** Return `words` as a list: "Airflow, fan and reheat". */
+function sayList(words: readonly string[]): string {
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
 /** Return the point ids of `points` that it has, by slot. */
@@ -207,6 +214,12 @@ interface Part {
   label: string;
 
   /**
+   * Its name in the schematic's title, after "Airflow", if it
+   * adds one: "reheat".
+   */
+  title?: string;
+
+  /**
    * Point types for its state and the tag above it, the first
    * the asset has.
    */
@@ -236,9 +249,9 @@ interface Part {
 const PARTS: readonly Part[] = [
   { tile: "damper", tone: "supply", label: "Damper", main: ["damper_sensor", "damper_cmd"],
     below: ["discharge_air_flow_sensor"], belowLabel: "Airflow", belowAfter: true },
-  { tile: "fan", tone: "run", label: "Fan", main: ["fan_run_sensor", "fan_run_cmd"] },
-  { tile: "coil", tone: "heat", label: "Reheat", main: ["hot_water_valve_sensor", "hot_water_valve_cmd", "reheat_cmd"],
-    warms: true },
+  { tile: "fan", tone: "run", label: "Fan", title: "fan", main: ["fan_run_sensor", "fan_run_cmd"] },
+  { tile: "coil", tone: "heat", label: "Reheat", title: "reheat",
+    main: ["hot_water_valve_sensor", "hot_water_valve_cmd", "reheat_cmd"], warms: true },
 ];
 
 /** Point types of the air coming in. */

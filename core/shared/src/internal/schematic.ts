@@ -10,10 +10,13 @@ import { TILE_CELL, type TileSet } from "./tile.ts";
 /**
  * A diagram of one asset, laid out on the tile grid. It says
  * which tiles go where, and which point each one shows, but not
- * how the tiles look. The server lays it out from the model, and
- * the browser draws it with whatever tiles it has.
+ * how the tiles look. A `TileLayout` lays it out from the
+ * model, and it is drawn with whatever tiles there are.
  */
 export interface Schematic {
+  /** What it shows, as a heading: "Airflow and reheat". */
+  title: string;
+
   /** Width of the grid, in cells. */
   cols: number;
 

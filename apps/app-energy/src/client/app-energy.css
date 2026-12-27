@@ -85,6 +85,7 @@
   .energy-notice {
     margin: 0;
     padding: var(--astra-space-4) var(--astra-space-5);
+    border: 1px solid var(--astra-color-border);
     border-radius: var(--astra-radius-md);
     background: var(--astra-color-surface);
     color: var(--astra-color-fg-muted);
@@ -105,6 +106,7 @@
     padding: var(--astra-space-5);
     border: 1px solid var(--astra-color-border);
     border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
   }
 
   .energy-tile p {
@@ -148,6 +150,15 @@
     margin-bottom: 0;
   }
 
+  /* each chart a card on the page */
+  .energy-charts > .astra-chart,
+  .energy-trends > .astra-chart {
+    padding: var(--astra-space-5);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+  }
+
   /* a toolbar, ruled off from the tiles; it sticks to the top
      as the page scrolls, over the chart */
   .energy-trends-bar {
@@ -163,16 +174,20 @@
   }
 
   /* the meters (meter-view.ts): a row each, submeters indented
-     under the meter feeding them */
+     under the meter feeding them, on a card. Its cells are not
+     collapsed, so the card's corners round */
 
   .energy-table {
     width: 100%;
-    border-collapse: collapse;
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    border-spacing: 0;
+    background: var(--astra-color-surface);
     font-size: var(--astra-text-base);
   }
 
   .energy-table thead th {
-    padding: 0 var(--astra-space-4) var(--astra-space-3);
+    padding: var(--astra-space-4) var(--astra-space-4) var(--astra-space-3);
     border-bottom: 1px solid var(--astra-color-border);
     color: var(--astra-color-fg-muted);
     font-size: var(--astra-text-2xs);
@@ -193,12 +208,22 @@
 
   .energy-table th:first-child,
   .energy-table td:first-child {
-    padding-left: 0;
+    padding-left: var(--astra-space-5);
   }
 
   .energy-table th:last-child,
   .energy-table td:last-child {
-    padding-right: 0;
+    padding-right: var(--astra-space-5);
+  }
+
+  /* a meter's name, indented by its depth under the main meter */
+  .energy-table tbody th[scope="row"] {
+    padding-left: calc(var(--astra-space-5) + var(--depth, 0) * 1.25rem);
+  }
+
+  /* the card's edge rules off the last row */
+  .energy-table tbody tr:last-child > * {
+    border-bottom: 0;
   }
 
   .energy-table .energy-num {
@@ -237,7 +262,7 @@
     height: 6px;
     overflow: hidden;
     border-radius: 3px;
-    background: var(--astra-color-surface);
+    background: var(--astra-color-bg);
   }
 
   .energy-share-bar span {
@@ -342,7 +367,7 @@
   }
 
   .range-picker button:hover {
-    background: var(--astra-color-bg);
+    background: var(--astra-color-surface);
   }
 
   .range-picker button[aria-pressed="true"] {

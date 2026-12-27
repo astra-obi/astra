@@ -29,12 +29,12 @@
      range, then three steps of warm or cold, each dark text
      on the tint passing contrast, in light mode and dark */
   [data-heat="0"] { --heat-bg: var(--astra-color-surface); }
-  [data-heat="1"] { --heat-bg: color-mix(in srgb, var(--comfort-warm) 20%, var(--astra-color-bg)); }
-  [data-heat="2"] { --heat-bg: color-mix(in srgb, var(--comfort-warm) 40%, var(--astra-color-bg)); }
-  [data-heat="3"] { --heat-bg: color-mix(in srgb, var(--comfort-warm) 65%, var(--astra-color-bg)); }
-  [data-heat="-1"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 20%, var(--astra-color-bg)); }
-  [data-heat="-2"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 40%, var(--astra-color-bg)); }
-  [data-heat="-3"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 65%, var(--astra-color-bg)); }
+  [data-heat="1"] { --heat-bg: color-mix(in srgb, var(--comfort-warm) 20%, var(--astra-color-surface)); }
+  [data-heat="2"] { --heat-bg: color-mix(in srgb, var(--comfort-warm) 40%, var(--astra-color-surface)); }
+  [data-heat="3"] { --heat-bg: color-mix(in srgb, var(--comfort-warm) 65%, var(--astra-color-surface)); }
+  [data-heat="-1"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 20%, var(--astra-color-surface)); }
+  [data-heat="-2"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 40%, var(--astra-color-surface)); }
+  [data-heat="-3"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 65%, var(--astra-color-surface)); }
 
   /* rooms (rooms-view.ts): a header, summary boxes, the rooms
      that need attention, then a tile per room by floor */
@@ -591,7 +591,7 @@
     padding: 0;
     border: 1px solid var(--astra-color-border);
     border-radius: var(--astra-radius-md);
-    background: var(--astra-color-bg);
+    background: var(--astra-color-surface);
     color: var(--astra-color-fg);
     box-shadow: var(--astra-shadow);
   }
@@ -758,6 +758,7 @@
     gap: var(--astra-space-5) var(--astra-space-7);
     margin-bottom: var(--astra-space-6);
     padding: var(--astra-space-5) var(--astra-space-6);
+    border: 1px solid var(--astra-color-border);
     border-radius: var(--astra-radius-md);
     background: var(--astra-color-surface);
   }
@@ -844,6 +845,14 @@
     margin-top: var(--astra-space-6);
   }
 
+  /* each chart a card on the page */
+  .room-trends > .astra-chart {
+    padding: var(--astra-space-5);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+  }
+
   /* a toolbar, ruled off from the header; it sticks to the top
      as the page scrolls, over the charts */
   .room-trends-bar {
@@ -927,7 +936,7 @@
   }
 
   .range-picker button:hover {
-    background: var(--astra-color-bg);
+    background: var(--astra-color-surface);
   }
 
   .range-picker button[aria-pressed="true"] {

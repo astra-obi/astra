@@ -17,6 +17,14 @@
     gap: var(--astra-space-6);
   }
 
+  /* each chart a card on the page */
+  .trends > .astra-chart {
+    padding: var(--astra-space-5);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+  }
+
   /* a toolbar; it sticks to the top as the page scrolls, over
      the charts */
   .trends-bar {
@@ -57,7 +65,7 @@
   }
 
   .trends-clear:hover {
-    background: var(--astra-color-bg);
+    background: var(--astra-color-surface);
   }
 
   .trends-clear:focus-visible {
@@ -121,7 +129,7 @@
   }
 
   .range-picker button:hover {
-    background: var(--astra-color-bg);
+    background: var(--astra-color-surface);
   }
 
   .range-picker button[aria-pressed="true"] {

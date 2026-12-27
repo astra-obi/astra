@@ -27,6 +27,9 @@ import { fetchJson } from "./fetch-json.ts";
  * the fault colour. While a source's values can't be read, the
  * parts it drives dim and hold still.
  *
+ * Its `aria-label` says what it shows, such as "Airflow and
+ * reheat", which a page may also use as its heading.
+ *
  * The drawing is centred in its container, as large as fits up
  * to twice its own size, while its text stays the page's size.
  * In a container too narrow for its text, it scrolls. Its
@@ -38,7 +41,7 @@ export function schematic(cx: AppContext, asset: Asset): HTMLElement | null {
   const laid = LAYOUT.layout(proj, asset);
   if (laid === undefined) return null;
 
-  const elem = html`<figure class="astra-schematic-figure"></figure>`;
+  const elem = html`<figure class="astra-schematic-figure" aria-label="${laid.title}"></figure>`;
   let refit = () => {};
 
   // Watch the values now, so they are read with the page's other
@@ -111,7 +114,9 @@ export function schematic(cx: AppContext, asset: Asset): HTMLElement | null {
  *
  * The space's text stays the same size however large the rest is
  * drawn, so the space's column is cut to fit its text, and the
- * drawing ends where its text does.
+ * drawing ends where its text does. Tags' text does too, so
+ * the rows above and below the duct are cut to what is drawn
+ * in them.
  */
 function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   const space = laid.tiles.find((t) => t.tile === "space");
@@ -127,10 +132,17 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
 
   const k = Math.min(MAX_SCALE, Math.max(1, (figure.clientWidth - text) / (before + gap)));
   const width = before + gap + text / k;
-  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-  svg.style.width = `${width * k}px`;
-  svg.style.height = `${height * k}px`;
   svg.style.setProperty("--k", String(k));
+
+  // What is drawn, top to bottom, with its text at the new size;
+  // all of the grid if nothing is, as while hidden.
+  const drawn = svg.getBBox();
+  const pad = TEXT_PAD / k;
+  const top = drawn.height === 0 ? 0 : Math.max(0, drawn.y - pad);
+  const bottom = drawn.height === 0 ? height : Math.min(height, drawn.y + drawn.height + pad);
+  svg.setAttribute("viewBox", `0 ${top} ${width} ${bottom - top}`);
+  svg.style.width = `${width * k}px`;
+  svg.style.height = `${(bottom - top) * k}px`;
 }
 
 /**

@@ -45,9 +45,14 @@ condenser), or power.
 A schematic scales to fill the width of its stage, up to twice its own
 size, but its text never scales: it is always the page's size, 12px
 captions and 13px values. Outlines thicken only up to 1.25 times, so a
-large schematic isn't heavy. The
-drawing never goes below one unit to a pixel, where its text would
-crowd; a narrower stage scrolls.
+large schematic isn't heavy. Since the text stays small, the tag bands
+are cut to the text in them, so a large schematic has no empty band
+above or below it. The drawing never goes below one unit to a pixel,
+where its text would crowd; a narrower stage scrolls.
+
+A schematic has a title, which says what it shows, such as "Airflow and
+reheat". The layout writes it from the parts it drew, and a page can use
+it as the heading over the drawing.
 
 ## Layouts
 
@@ -279,6 +284,9 @@ interface TileLayout {
 
 /** A schematic laid out: plain data. */
 interface Schematic {
+  /** What it shows: "Airflow and reheat". */
+  title: string;
+
   /** Size of the grid, in cells. */
   cols: number;
   rows: number;

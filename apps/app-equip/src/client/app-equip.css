@@ -66,7 +66,7 @@
     padding: var(--astra-space-5);
     border: 1px solid var(--astra-color-border);
     border-radius: var(--astra-radius-md);
-    background: var(--astra-color-bg);
+    background: var(--astra-color-surface);
     color: var(--astra-color-fg);
     font: inherit;
     text-align: left;
@@ -103,7 +103,7 @@
     right: -3px;
     width: 8px;
     height: 8px;
-    border: 2px solid var(--astra-color-bg);
+    border: 2px solid var(--astra-color-surface);
     border-radius: 50%;
     background: var(--kind-color);
   }
@@ -135,7 +135,7 @@
     padding: 0;
     border: 1px solid var(--astra-color-border);
     border-radius: var(--astra-radius-md);
-    background: var(--astra-color-bg);
+    background: var(--astra-color-surface);
     color: var(--astra-color-fg);
     box-shadow: var(--astra-shadow);
   }
@@ -201,6 +201,7 @@
     padding: 0;
     border: 1px solid var(--astra-color-border);
     border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
     list-style: none;
   }
 
@@ -222,7 +223,7 @@
     width: 32px;
     height: 32px;
     border-radius: var(--astra-radius-md);
-    background: var(--astra-color-surface);
+    background: var(--astra-color-bg);
     color: var(--astra-color-fg-muted);
   }
 
@@ -273,7 +274,7 @@
     gap: var(--astra-space-2);
     padding: var(--astra-space-1) var(--astra-space-3);
     border-radius: var(--astra-radius-md);
-    background: var(--astra-color-surface);
+    background: var(--astra-color-bg);
     font-size: var(--astra-text-sm);
     font-variant-numeric: tabular-nums;
   }
@@ -354,20 +355,29 @@
     color: var(--astra-color-fg);
   }
 
-  /* nameplate: the page's head, on a muted panel: the name and
-     the line under it, and the fields to the right, which wrap
-     under it on a narrow screen */
+  /* an asset (asset-page.ts): its breadcrumb and nameplate on
+     the page, then a column of cards */
+
+  .asset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--astra-space-5);
+  }
+
+  .asset > .breadcrumb {
+    margin-bottom: 0;
+  }
+
+  /* nameplate: the page's head: its icon, its type over its
+     name, and the fields to the right, which wrap under it on
+     a narrow screen */
 
   .nameplate {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--astra-space-5) var(--astra-space-7);
-    margin-bottom: var(--astra-space-6);
-    padding: var(--astra-space-5) var(--astra-space-6);
-    border-radius: var(--astra-radius-md);
-    background: var(--astra-color-surface);
+    margin-bottom: var(--astra-space-2);
   }
 
   /* its type's icon, in an accent-tinted tile */
@@ -395,6 +405,8 @@
 
   .nameplate-type {
     margin: 0 0 var(--astra-space-1);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
   }
 
   .nameplate h1 {
@@ -403,49 +415,70 @@
     line-height: 1.2;
   }
 
-  .nameplate-sub {
-    margin: var(--astra-space-2) 0 0;
-    font-size: var(--astra-text-base);
-    color: var(--astra-color-fg-muted);
-  }
-
-  .nameplate-sub span + span::before {
-    content: "·";
-    padding: 0 var(--astra-space-3);
-  }
-
-  .nameplate-sub a {
-    color: var(--astra-color-accent);
-    text-decoration: none;
-  }
-
-  .nameplate-sub a:hover {
-    text-decoration: underline;
-  }
-
-  /* the fields: labeled values side by side */
+  /* the fields: a caption over each value, side by side, quieter
+     than the name */
 
   .nameplate-fields {
     display: flex;
-    gap: var(--astra-space-7);
+    flex-wrap: wrap;
+    gap: var(--astra-space-4) var(--astra-space-7);
     margin: 0;
   }
 
+  .nameplate-fields dt {
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-xs);
+  }
+
   .nameplate-fields dd {
-    margin: var(--astra-space-2) 0 0;
+    margin: var(--astra-space-1) 0 0;
     font-size: var(--astra-text-base);
     font-variant-numeric: tabular-nums;
   }
 
-  /* schematic: an empty stage where it will go, saying so, with
-     the live values it will show tucked below for now */
+  /* a card: a head of its title, perhaps a line under it, and a
+     control at its right, then what it holds */
 
-  .asset-schematic {
-    box-sizing: border-box;
+  .asset-card {
     padding: var(--astra-space-5) var(--astra-space-6);
+    border: 1px solid var(--astra-color-border);
     border-radius: var(--astra-radius-md);
     background: var(--astra-color-surface);
   }
+
+  .asset-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--astra-space-3) var(--astra-space-5);
+    margin-bottom: var(--astra-space-4);
+  }
+
+  .asset-card-head h2 {
+    margin: 0;
+    font-size: var(--astra-text-lg);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .asset-card-sub {
+    margin: var(--astra-space-1) 0 0;
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+  }
+
+  .asset-card-sub a {
+    color: var(--astra-color-accent);
+    text-decoration: none;
+  }
+
+  .asset-card-sub a:hover {
+    text-decoration: underline;
+  }
+
+  /* schematic: the drawing, or an empty stage where it will go,
+     saying so, with the live values it will show tucked below */
 
   .asset-schematic-stage {
     display: flex;
@@ -585,27 +618,12 @@
     opacity: 0.5;
   }
 
-  /* trends */
+  /* trends: a card for each chart */
 
   .asset-trends {
     display: flex;
     flex-direction: column;
-    gap: var(--astra-space-6);
-    margin-top: var(--astra-space-6);
-  }
-
-  /* a toolbar, ruled off from the header; it sticks to the top
-     as the page scrolls, over the charts */
-  .asset-trends-bar {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    display: flex;
-    align-items: center;
     gap: var(--astra-space-5);
-    padding: var(--astra-space-3) 0;
-    border-bottom: 1px solid var(--astra-color-border);
-    background: var(--astra-color-bg);
   }
 
   /* range picker */
@@ -635,7 +653,7 @@
   }
 
   .range-picker button:hover {
-    background: var(--astra-color-bg);
+    background: var(--astra-color-surface);
   }
 
   .range-picker button[aria-pressed="true"] {

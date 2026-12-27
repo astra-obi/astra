@@ -156,6 +156,12 @@ describe("BlockTileLayout for a VAV", () => {
     assert.equal(row(layout(FAN_POWERED)!, LANE, (t) => !isOverlay(t)).indexOf("fan"), 6);
   });
 
+  test("its title names the parts it has after the airflow", () => {
+    assert.equal(layout([pt("damper", "damper_sensor")])!.title, "Airflow");
+    assert.equal(layout(TRANE)!.title, "Airflow and reheat");
+    assert.equal(layout(FAN_POWERED)!.title, "Airflow, fan and reheat");
+  });
+
   test("a VAV with just a space temperature is a duct into its space", () => {
     const points = [pt("temp", "zone_air_temp_sensor")];
     const s = layout(points)!;

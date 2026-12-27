@@ -13,6 +13,7 @@ import { systemPath } from "../equip-tree.ts";
 import { liveVals } from "../live-vals.ts";
 import { isPickerRange, rangePicker } from "../range-picker.ts";
 import { schematicPoints } from "../schematic-points.ts";
+import { trendGroups, type TrendGroup } from "../trend-groups.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // AssetPage
@@ -21,10 +22,11 @@ import { schematicPoints } from "../schematic-points.ts";
 /**
  * The page of one piece of equipment: a breadcrumb of its system,
  * then its nameplate: its type's icon, its type above its name,
- * where it is and what feeds it, and its make, model, and serial
- * number; then its schematic, with every point's live value
- * under a disclosure below; then charts of the schematic's
- * points' trends, over a range picked for them all.
+ * and where it is, its make, model, and serial number. Then
+ * cards: its schematic, under what feeds it, with every point's
+ * live value under a disclosure; then a chart of the trends of
+ * the schematic's points for each unit, over a range picked for
+ * them all.
  */
 export default class AssetPage extends Page {
 
@@ -45,14 +47,13 @@ export default class AssetPage extends Page {
     const proj = this.cx.proj();
     const points = schematicPoints(asset.type, asset.sourceIds.flatMap((id) => proj.points(id)));
     return html`
-      <div>
+      <div class="asset">
         ${this.#breadcrumb(asset)}
         <header class="nameplate">
           <div class="nameplate-icon">${icon(equipIcon(asset.type))}</div>
           <div class="nameplate-title">
-            <p class="nameplate-type astra-overline">${this.#typeName(asset)}</p>
+            <p class="nameplate-type">${this.#typeName(asset)}</p>
             <h1>${asset.name}</h1>
-            ${this.#subtitle(asset)}
           </div>
           ${this.#fields(asset)}
         </header>
@@ -71,47 +72,51 @@ export default class AssetPage extends Page {
     ]);
   }
 
-  /** Return the name of its type: "Variable Air Volume Unit". */
-  #typeName(asset: Asset): string {
-    return this.cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type;
-  }
-
   /**
-   * Return where it is and what feeds it: "in Room 101 · Fed by
-   * AHU-1, Boiler-1"; null if neither is known.
+   * Return the name of its type, in sentence case: "Variable air
+   * volume unit". A word in capitals, such as "VAV", stays so.
    */
-  #subtitle(asset: Asset): HTMLElement | null {
-    const cx = this.cx;
-    const proj = cx.proj();
-    const space = asset.parentSpaceId === undefined ? undefined : proj.space(asset.parentSpaceId);
-    const feeds = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
-    const links = feeds.flatMap((a, i) => [i > 0 && ", ", html`<a href="${cx.pageUrl(a.id)}">${a.name}</a>`]);
-    if (space === undefined && feeds.length === 0) {
-      return null;
-    }
-    return html`
-      <p class="nameplate-sub">
-        ${space && html`<span>in ${space.name}</span>`}
-        ${feeds.length > 0 && html`<span>Fed by ${links}</span>`}
-      </p>`;
+  #typeName(asset: Asset): string {
+    const name = this.cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type;
+    return name.replace(/ ([A-Z][a-z]+)\b/g, (_, word: string) => ` ${word.toLowerCase()}`);
   }
 
   /**
-   * Return its nameplate's fields: the manufacturer, model, and
-   * serial number it has; null if none.
+   * Return its nameplate's fields: the space it is in, then the
+   * manufacturer, model, and serial number it has; null if none.
    */
   #fields(asset: Asset): HTMLElement | null {
+    const proj = this.cx.proj();
     const defs = this.cx.typeDefs().assetProps;
-    const rows = FIELDS.filter((id) => (asset.props[id] ?? "") !== "").map((id) => html`
+    const space = asset.parentSpaceId === undefined ? undefined : proj.space(asset.parentSpaceId);
+    const fields = [
+      ...space === undefined ? [] : [["Located in", space.name]],
+      ...FIELDS.filter((id) => (asset.props[id] ?? "") !== "")
+        .map((id) => [defs.find((d) => d.id === id)?.name ?? id, asset.props[id]]),
+    ];
+    const rows = fields.map(([name, val]) => html`
       <div>
-        <dt class="astra-overline">${defs.find((d) => d.id === id)?.name ?? id}</dt>
-        <dd>${asset.props[id]}</dd>
+        <dt>${name}</dt>
+        <dd>${val}</dd>
       </div>`);
     return rows.length === 0 ? null : html`<dl class="nameplate-fields">${rows}</dl>`;
   }
 
   /**
-   * Return the asset's schematic, then a disclosure with the
+   * Return what feeds it, each a link to its page: "Fed by
+   * AHU-1, Boiler-1"; null if nothing does.
+   */
+  #fedBy(asset: Asset): HTMLElement | null {
+    const cx = this.cx;
+    const proj = cx.proj();
+    const feeds = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
+    const links = feeds.flatMap((a, i) => [i > 0 && ", ", html`<a href="${cx.pageUrl(a.id)}">${a.name}</a>`]);
+    return feeds.length === 0 ? null : html`<p class="asset-card-sub">Fed by ${links}</p>`;
+  }
+
+  /**
+   * Return a card of the asset's schematic, headed by what it
+   * shows and what feeds the asset, then a disclosure with the
    * live value of each of its points. A type with no schematic
    * yet gets an empty stage saying one is coming, with the live
    * values of `points`, the ones its schematic will show.
@@ -124,7 +129,13 @@ export default class AssetPage extends Page {
         <p class="astra-overline">Schematics coming soon</p>
       </div>`;
     return html`
-      <section class="asset-schematic">
+      <section class="asset-card asset-schematic">
+        <header class="asset-card-head">
+          <div>
+            <h2>${drawn?.getAttribute("aria-label") ?? "Equipment"}</h2>
+            ${this.#fedBy(asset)}
+          </div>
+        </header>
         ${stage}
         ${drawn === null && liveVals(this.cx, asset, points)}
         ${this.#allPoints(asset)}
@@ -141,7 +152,7 @@ export default class AssetPage extends Page {
     const points = asset.sourceIds.flatMap((id) => proj.points(id));
     const elem = html`
       <details class="asset-points">
-        <summary>${icon("chevron-right")}All points <span class="asset-points-count">${points.length}</span></summary>
+        <summary>${icon("chevron-right")}Points <span class="asset-points-count">${points.length}</span></summary>
       </details>`;
     elem.addEventListener("toggle", () => {
       if (elem.matches("[open]") && elem.children.length === 1) {
@@ -152,37 +163,39 @@ export default class AssetPage extends Page {
   }
 
   /**
-   * Return charts of the trends of the number points in
-   * `points`, with the points of each unit together, so each
-   * chart has a single axis: the units in the order they come.
-   * A unit with more points than fit one chart gets more. A bar
-   * above them, which sticks to the top as the page scrolls,
-   * picks the range for them all. Null if there are no number
+   * Return a card for each chart of the trends of the number
+   * points in `points`, a chart for each unit, headed by what
+   * it shows: "Temperature". The first card's head has the
+   * range picker for them all. Null if there are no number
    * points.
    */
   #trends(asset: Asset, points: readonly Point[]): HTMLElement | null {
-    const proj = this.cx.proj();
-    const byUnit = Map.groupBy(points.filter((p) => p.kind === "num"), (p) => p.unit ?? "");
-    const groups = [...byUnit.values()]
-      .flatMap((ps) => Array.from({ length: Math.ceil(ps.length / MAX_SERIES) },
-        (_, i) => ps.slice(i * MAX_SERIES, (i + 1) * MAX_SERIES)))
-      .slice(0, MAX_CHARTS);
+    const groups = trendGroups(points, MAX_SERIES, MAX_CHARTS);
     if (groups.length === 0) {
       return null;
     }
-    this.#charts = groups.map((points: Point[]) => new Chart({
-      sources: [this.cx.trends(points.map((p) => p.id))],
-      range: this.#range,
-      tz: proj.meta.tz,
-      label: `${asset.name} ${points[0].unit ?? ""}`.trim(),
-    }));
+    this.#charts = groups.map((g) => this.#chart(asset, g));
     return html`
       <section class="asset-trends" aria-label="Trends">
-        <div class="asset-trends-bar" role="toolbar" aria-label="Trend range">
-          ${rangePicker(this.#range, (r) => this.#pickRange(r))}
-        </div>
-        ${this.#charts.map((c) => c.elem)}
+        ${groups.map((g, i) => html`
+          <section class="asset-card">
+            <header class="asset-card-head">
+              <h2>${g.title}</h2>
+              ${i === 0 && rangePicker(this.#range, (r) => this.#pickRange(r))}
+            </header>
+            ${this.#charts[i].elem}
+          </section>`)}
       </section>`;
+  }
+
+  /** Return a chart of the trends of `group`'s points. */
+  #chart(asset: Asset, group: TrendGroup): Chart {
+    return new Chart({
+      sources: [this.cx.trends(group.points.map((p) => p.id))],
+      range: this.#range,
+      tz: this.cx.proj().meta.tz,
+      label: `${asset.name} ${group.title.toLowerCase()}`,
+    });
   }
 
   /**
