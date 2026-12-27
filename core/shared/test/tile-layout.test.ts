@@ -43,17 +43,17 @@ interface Other {
  * Return the schematic of asset "a.1", a VAV unless `type` says
  * otherwise, with `points`, which serves a space named "Room
  * 101". Its points get ids "s.1.1" on. It is fed by `fedBy`, of
- * the project's `others`.
+ * the project's `others`, and named `name`.
  */
 function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav", others: Other[] = [],
-  fedBy = others.map((o) => o.id)): Schematic | undefined {
+  fedBy = others.map((o) => o.id), name = "VAV-1"): Schematic | undefined {
   const proj = new Proj({
     meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [{ id: "sp.1", name: "Room 101", type: "room", parentZoneIds: [], containsAssetIds: [],
       fedByAssetIds: ["a.1"], props: {} }],
     assets: [
-      { id: "a.1", name: "VAV-1", type, parentZoneIds: [], fedByAssetIds: fedBy, sourceIds: ["s.1"], props: {} },
+      { id: "a.1", name, type, parentZoneIds: [], fedByAssetIds: fedBy, sourceIds: ["s.1"], props: {} },
       ...others.map((o) => ({ id: o.id, name: o.name, type: o.type, parentZoneIds: [], fedByAssetIds: o.fedBy ?? [],
         sourceIds: o.points === undefined ? [] : [`s.${o.id.slice(2)}`], props: o.props ?? {} })),
     ],
@@ -305,7 +305,7 @@ function cells(s: Schematic, r: number): [number, string][] {
 /** Return the tags of `s` in row `r` as [col, point name]. */
 function tagsIn(s: Schematic, r: number, points: Omit<SourceMapPoint, "id">[]): [number, string][] {
   return s.tags.filter((t) => t.row === r).sort((a, b) => a.col - b.col)
-    .map((t) => [t.col, points[Number(t.pointId.split(".")[2]) - 1].name]);
+    .map((t) => [t.col, points[Number(t.pointId!.split(".")[2]) - 1].name]);
 }
 
 describe("BlockTileLayout for an AHU", () => {
@@ -472,19 +472,19 @@ function line(s: Schematic): [number, string][] {
 
 describe("BlockTileLayout for a board", () => {
   test("a type with no layout of its own gets a board", () => {
-    assert.equal(layout(CHILLER, "mech.chiller")?.title, "Status and readings");
+    assert.equal(layout(CHILLER, "mech.crac")?.title, "Status and readings");
     assert.equal(layout(IAQ, "mech.iaq")?.title, "Readings");
   });
 
   test("draws the device, then a wire past a tile for each reading", () => {
-    const s = layout(PUMP, "mech.pump")!;
+    const s = layout(PUMP, "generic")!;
     assert.deepEqual(line(s), [[0, "device"], [1, "wire"], [2, "wire"], [3, "gauge"], [4, "wire"], [5, "wire"],
       [6, "reading"]]);
     assert.deepEqual([s.cols, s.rows], [7, 3]);
   });
 
   test("the device shows its run status, tagged below it", () => {
-    const s = layout(PUMP, "mech.pump")!;
+    const s = layout(PUMP, "generic")!;
     assert.equal(s.tiles[0].slots.main, id(PUMP, "Pump Status"));
     assert.deepEqual(s.tags[0], { col: 0, row: 2, pointId: id(PUMP, "Pump Status"), label: "Pump Status",
       align: "top" });
@@ -498,7 +498,7 @@ describe("BlockTileLayout for a board", () => {
   });
 
   test("an on or off point is a lamp, and an alarm badges the device", () => {
-    const s = layout(CHILLER, "mech.chiller")!;
+    const s = layout(CHILLER, "generic")!;
     assert.deepEqual(line(s).filter(([, t]) => t !== "wire").map(([, t]) => t),
       ["device", "lamp", "reading", "reading", "reading", "gauge"]);
     const alarm = s.tiles.find((t) => t.tile === "alarm")!;
@@ -530,7 +530,7 @@ describe("BlockTileLayout for a board", () => {
   test("every board it lays out draws with Astra's tiles", () => {
     const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
     for (const points of [PUMP, CHILLER, IAQ, []]) {
-      assert.doesNotThrow(() => drawSchematic(layout(points, "mech.chiller")!, tiles));
+      assert.doesNotThrow(() => drawSchematic(layout(points, "generic")!, tiles));
     }
   });
 });
@@ -575,9 +575,9 @@ describe("BlockTileLayout links what feeds an asset", () => {
     assert.equal(s.links[0].assetId, "a.4");
   });
 
-  test("a loop's link goes nowhere if more than one asset makes its water", () => {
-    const s = layout(TRANE, "mech.vav", PLANT, ["a.3", "a.11"])!;
-    assert.deepEqual([s.links.length, s.links[0].assetId], [1, undefined]);
+  test("a loop's link goes to the first by name of what makes its water, if several do", () => {
+    const s = layout(TRANE, "mech.vav", PLANT, ["a.11", "a.3"])!;
+    assert.deepEqual([s.links.length, s.links[0].assetId], [1, "a.4"]);
   });
 
   test("a loop's link has the point that says whether each pump runs", () => {
@@ -616,5 +616,157 @@ describe("BlockTileLayout links what feeds an asset", () => {
 
   test("a board links nothing", () => {
     assert.deepEqual(layout(IAQ, "mech.iaq", PLANT)!.links, []);
+  });
+});
+
+/** Return a hot water plant laid out from asset "a.1", B-1. */
+function plant(others: Other[], points = BOILER): Schematic {
+  return layout(points, "mech.boiler", others, [], "B-1")!;
+}
+
+/** A boiler's points, as Lumon has them. */
+const BOILER = [
+  onOff("Boiler Status", "run_sensor"),
+  num("HW Supply Temp", "leaving_hot_water_temp_sensor", "°F"),
+  num("HW Return Temp", "entering_hot_water_temp_sensor", "°F"),
+  num("Firing Rate", "load_sensor", "%"),
+  onOff("Boiler Alarm", "alarm_sensor"),
+];
+
+/** A pump's points: its status, speed, and the loop's pressure. */
+const HWP = [
+  onOff("Pump Status", "pump_run_sensor"),
+  num("Pump Speed", "pump_speed_cmd", "%"),
+  num("HW DP", "hot_water_diff_pressure_sensor", "psi"),
+];
+
+/**
+ * A hot water plant with two boilers, "a.1" and B-2, and two
+ * pumps, serving an AHU and two VAVs.
+ */
+const TWO_BOILERS: Other[] = [
+  { id: "a.2", name: "B-2", type: "mech.boiler", points: BOILER },
+  { id: "a.3", name: "HWP-1", type: "mech.pump", fedBy: ["a.1", "a.2"], props: { fluid_loop: "hot_water" },
+    points: HWP },
+  { id: "a.4", name: "HWP-2", type: "mech.pump", fedBy: ["a.1", "a.2"], points: HWP },
+  { id: "a.5", name: "VAV-1-01", type: "mech.vav", fedBy: ["a.3", "a.4"] },
+  { id: "a.6", name: "AHU-1", type: "mech.ahu", fedBy: ["a.3", "a.4"] },
+  { id: "a.7", name: "VAV-1-02", type: "mech.vav", fedBy: ["a.3"] },
+];
+
+/** Return the tiles of `s` named `names`, as [name, col, row]. */
+function placed(s: Schematic, ...names: string[]): [string, number, number][] {
+  return s.tiles.filter((t) => names.includes(t.tile)).map((t) => [t.tile, t.col, t.row]);
+}
+
+describe("BlockTileLayout for a plant", () => {
+  test("a boiler's page shows its loop: its boilers, then its pumps, each a bank between headers", () => {
+    const s = plant(TWO_BOILERS);
+    assert.equal(s.title, "Hot water loop");
+    assert.deepEqual(placed(s, "boiler", "pump"), [["boiler", 1, 1], ["boiler", 1, 3], ["pump", 7, 1], ["pump", 7, 3]]);
+    assert.deepEqual(placed(s, "pipe-tee", "pipe-elbow").filter(([, col]) => col < 10), [
+      ["pipe-elbow", 0, 1], ["pipe-tee", 0, 3], ["pipe-elbow", 0, 5], ["pipe-tee", 4, 1], ["pipe-elbow", 4, 3],
+      ["pipe-tee", 5, 1], ["pipe-elbow", 5, 3], ["pipe-tee", 9, 1], ["pipe-elbow", 9, 3],
+    ]);
+  });
+
+  test("the supply runs on past the banks and down, and the return comes back along the bottom", () => {
+    const s = plant(TWO_BOILERS);
+    const end = Math.max(...s.tiles.filter((t) => t.tile === "pipe-elbow").map((t) => t.col));
+    assert.deepEqual(placed(s, "pipe-elbow").filter(([, col]) => col === end), [["pipe-elbow", end, 1],
+      ["pipe-elbow", end, 5]]);
+    assert.ok(s.tiles.filter((t) => t.row === 5 && t.tile === "pipe").every((t) => t.reverse));
+    assert.equal(s.rows, 7);
+  });
+
+  test("marks the asset it is of, and names the rest above them as links to their pages", () => {
+    const s = plant(TWO_BOILERS);
+    assert.deepEqual(s.tiles.filter((t) => t.mark).map((t) => [t.tile, t.row]), [["boiler", 1]]);
+    assert.deepEqual(s.tags.filter((t) => t.mark || t.assetId).map((t) => [t.label, t.mark ?? t.assetId]), [
+      ["B-1", true], ["B-2", "a.2"], ["HWP-1", "a.3"], ["HWP-2", "a.4"],
+    ]);
+  });
+
+  test("a boiler shows its firing rate, a pump its speed, and each its run status and alarm", () => {
+    const s = plant(TWO_BOILERS);
+    assert.deepEqual(s.tags.filter((t) => t.row === 0 && t.col < 10).map((t) => [t.label, t.pointId]), [
+      ["B-1", id(BOILER, "Firing Rate")], ["HWP-1", "s.3.2"],
+    ]);
+    assert.equal(s.tiles.find((t) => t.tile === "boiler")!.slots.main, id(BOILER, "Boiler Status"));
+    assert.deepEqual(placed(s, "alarm"), [["alarm", 3, 1], ["alarm", 3, 3]]);
+  });
+
+  test("a pump's page shows the same loop, with the pump marked", () => {
+    const others: Other[] = [
+      { id: "a.2", name: "B-1", type: "mech.boiler", points: BOILER },
+      { id: "a.5", name: "AHU-1", type: "mech.ahu", fedBy: ["a.1"] },
+    ];
+    const s = layout(HWP, "mech.pump", others, ["a.2"], "HWP-1")!;
+    assert.equal(s.title, "Hot water loop");
+    assert.deepEqual(placed(s, "boiler", "pump"), [["boiler", 1, 1], ["pump", 7, 1]]);
+    assert.deepEqual(s.tiles.filter((t) => t.mark).map((t) => t.tile), ["pump"]);
+  });
+
+  test("its pipes flow while any of its pumps runs, each pump's branch only while it runs", () => {
+    const s = plant(TWO_BOILERS);
+    const pipes = s.tiles.filter((t) => t.tile.startsWith("pipe"));
+    const flows = (col: number, row: number) => pipes.find((t) => t.col === col && t.row === row)!.runs?.join();
+    assert.ok(pipes.every((t) => t.tone === "hot"));
+    assert.deepEqual([flows(12, 1), flows(6, 1), flows(8, 1), flows(6, 3), flows(8, 3)],
+      ["s.3.1,s.4.1", "s.3.1", "s.3.1", "s.4.1", "s.4.1"]);
+  });
+
+  test("a header's length flows for the branches it feeds", () => {
+    const s = plant(TWO_BOILERS);
+    const flows = (col: number, row: number) => s.tiles.find((t) => t.col === col && t.row === row
+      && t.tile.startsWith("pipe"))!.runs?.join();
+    assert.deepEqual([flows(5, 1), flows(5, 2), flows(5, 3), flows(9, 2), flows(9, 1)],
+      ["s.3.1,s.4.1", "s.4.1", "s.4.1", "s.4.1", "s.3.1,s.4.1"]);
+  });
+
+  test("a boiler's branch flows while the loop does, as a boiler that is off may still pass water", () => {
+    const s = plant(TWO_BOILERS);
+    const flows = (col: number, row: number) => s.tiles.find((t) => t.col === col && t.row === row
+      && t.tile.startsWith("pipe"))!.runs?.join();
+    assert.deepEqual([flows(0, 1), flows(0, 3), flows(4, 3)], ["s.3.1,s.4.1", "s.3.1,s.4.1", "s.3.1,s.4.1"]);
+  });
+
+  test("a sole boiler's temperatures are the supply's and return's, and a pump's pressure is the loop's", () => {
+    const others: Other[] = [
+      { id: "a.3", name: "HWP-1", type: "mech.pump", fedBy: ["a.1"], points: HWP },
+      { id: "a.5", name: "AHU-1", type: "mech.ahu", fedBy: ["a.3"] },
+    ];
+    const s = plant(others);
+    assert.deepEqual(s.tags.filter((t) => t.assetId === undefined && !t.mark).map((t) => [t.label, t.col, t.row]), [
+      ["Supply", 11, 0], ["Differential pressure", 15, 0], ["Return", 11, 4],
+    ]);
+    assert.deepEqual(placed(s, "probe"), [["probe", 11, 1], ["probe", 11, 3], ["probe", 15, 1]]);
+  });
+
+  test("with several boilers, each shows its own supply temperature only if it has no firing rate", () => {
+    const points = BOILER.filter((p) => p.type !== "load_sensor");
+    const s = plant(TWO_BOILERS.map((o) => o.id === "a.2" ? { ...o, points } : o), points);
+    assert.equal(s.tags.find((t) => t.label === "B-1")!.pointId, id(points, "HW Supply Temp"));
+    assert.ok(!s.tags.some((t) => t.label === "Supply"));
+  });
+
+  test("what the loop serves is one tile, past the end, said briefly", () => {
+    const s = plant(TWO_BOILERS);
+    const loads = s.tiles.find((t) => t.tile === "loads")!;
+    assert.deepEqual([loads.label, loads.row, loads.col + 4], ["AHU-1 and 2 more", 3, s.cols]);
+    assert.equal(plant(TWO_BOILERS.slice(0, 2)).tiles.some((t) => t.tile === "loads"), false);
+  });
+
+  test("a name with no reading is a tag with no point", () => {
+    const s = plant([{ id: "a.3", name: "HWP-1", type: "mech.pump", fedBy: ["a.1"] }]);
+    assert.deepEqual(s.tags.find((t) => t.label === "HWP-1"), { col: 7, row: 0, label: "HWP-1", align: "bottom",
+      assetId: "a.3" });
+  });
+
+  test("every plant it lays out draws with Astra's tiles", () => {
+    const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
+    assert.doesNotThrow(() => drawSchematic(plant(TWO_BOILERS), tiles));
+    assert.doesNotThrow(() => drawSchematic(plant([]), tiles));
+    assert.doesNotThrow(() => drawSchematic(layout(HWP, "mech.pump")!, tiles));
   });
 });

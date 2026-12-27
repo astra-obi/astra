@@ -56,8 +56,8 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
   // Watch the values now, so they are read with the page's other
   // values, and show them once the tiles are drawn.
   const shown = new Set([
-    ...laid.tiles.flatMap((t) => Object.values(t.slots)),
-    ...laid.tags.map((t) => t.pointId),
+    ...laid.tiles.flatMap((t) => [...Object.values(t.slots), ...t.runs ?? []]),
+    ...laid.tags.flatMap((t) => t.pointId ?? []),
     ...laid.links.flatMap((l) => l.pointIds),
   ]);
   const points = new Map<string, Point>();
@@ -76,10 +76,11 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
     for (const id of ids) for (const el of marks.get(id) ?? []) el.toggleAttribute("data-stale", on);
   };
 
-  // Its own sources, and those of what feeds its water, to show
-  // whether the water flows.
-  const feeders = laid.links.flatMap((l) => l.pointIds.map((id) => id.slice(0, id.lastIndexOf("."))));
-  for (const sourceId of new Set([...asset.sourceIds, ...feeders])) {
+  // Each source with a point it shows: its own, and those of
+  // other assets, such as what feeds its water, or the rest of
+  // its plant.
+  const sources = [...shown].map((id) => id.slice(0, id.lastIndexOf(".")));
+  for (const sourceId of new Set([...asset.sourceIds, ...sources])) {
     const ids = proj.points(sourceId).filter((p) => shown.has(p.id)).map((p) => {
       points.set(p.id, p);
       return p.id;
@@ -143,23 +144,24 @@ export interface SchematicOpts {
  * centred. Tell the CSS the scale, as `--k`, so its text stays
  * the page's size.
  *
- * The space's text stays the same size however large the rest is
- * drawn, so the space's column is cut to fit its text, and the
- * drawing ends where its text does. Tags' text does too, so
- * the rows above and below the duct are cut to what is drawn
- * in them, and the drawing widens for a tag whose text hangs
- * past either end.
+ * The text at its end, such as the space's, stays the same size
+ * however large the rest is drawn, so its column is cut to fit
+ * the text, and the drawing ends where its text does. Tags'
+ * text does too, so the rows above and below the duct are cut
+ * to what is drawn in them, and the drawing widens for a tag
+ * whose text hangs past either end.
  */
 function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
-  const space = laid.tiles.find((t) => t.tile === "space");
-  const before = (space?.col ?? laid.cols) * TILE_CELL;
+  const tail = laid.tiles.find((t) => END_TILES.includes(t.tile));
+  const before = (tail?.col ?? laid.cols) * TILE_CELL;
   const height = laid.rows * TILE_CELL;
   const was = Number(svg.style.getPropertyValue("--k")) || 1;
 
-  // The space's text in pixels, and the gap before it in units.
+  // The text at its end in pixels, and the gap before it in
+  // units.
   placeLabelIcons(svg, was);
-  const box = space === undefined ? undefined
-    : svg.querySelector<SVGGraphicsElement>("[data-tile=space]")?.getBBox();
+  const box = tail === undefined ? undefined
+    : svg.querySelector<SVGGraphicsElement>(`[data-tile="${tail.tile}"]`)?.getBBox();
   const gap = box?.x ?? 0;
   const text = (box?.width ?? 0) * was + TEXT_PAD;
 
@@ -422,6 +424,12 @@ function loadTiles(): Promise<TileSet> {
 
 /** The tiles, once asked for. */
 let tiles: Promise<TileSet> | undefined;
+
+/**
+ * Tiles of text at the end of a drawing, past its last column:
+ * the space a terminal unit serves, or what a loop serves.
+ */
+const END_TILES = ["space", "loads"];
 
 /** Most pixels a unit is drawn at, so a short one isn't huge. */
 const MAX_SCALE = 2;

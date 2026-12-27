@@ -44,6 +44,19 @@ describe("Astra's tiles", () => {
     }
   });
 
+  test("the plant has its boiler, then its pumps, with pipes that flow while they run", async () => {
+    const tiles = await readTiles(PATHS.tilesDir, true);
+    const diagrams = samples(previewHtml(tiles), "mech.boiler");
+    assert.equal(diagrams.length, 6);
+    for (const [, svg] of diagrams) {
+      assert.equal(svg.match(/data-tile="boiler"/g)?.length, 1);
+      assert.equal(svg.match(/data-tile="pump"/g)?.length, 2);
+      assert.match(svg, /data-tile="boiler"[^>]*data-mark/);
+      assert.match(svg, /data-tile="pipe"[^>]*data-tone="hot"[^>]*data-points="s\.2\.5 s\.3\.5"/);
+      assert.match(svg, /data-tile="loads"/);
+    }
+  });
+
   test("the stylesheet has a token and a rule for every tone", async () => {
     const [tokens, css] = await Promise.all(PATHS.css.map((p) => readFile(p, "utf8")));
     for (const tone of SCHEMATIC_TONES) {

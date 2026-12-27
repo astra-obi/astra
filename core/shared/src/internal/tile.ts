@@ -140,6 +140,9 @@ export const TILE_SWATCHES = {
 /** Return a duct port on side `side`, at cell `at`. */
 const duct = (side: TilePort["side"], at = 0): TilePort => ({ side, at, kind: "duct" });
 
+/** Return a pipe port on side `side`, at cell `at`. */
+const pipe = (side: TilePort["side"], at = 0): TilePort => ({ side, at, kind: "pipe" });
+
 /** Return a wire port on side `side`, at cell `at`. */
 const wire = (side: TilePort["side"], at = 0): TilePort => ({ side, at, kind: "wire" });
 
@@ -164,6 +167,20 @@ export const TILE_SPECS: readonly TileSpec[] = [
   { name: "mixing-box", kind: "part", cols: 1, rows: 4,
     ports: [duct("left"), duct("right"), duct("left", 3), duct("right", 3)], roles: ["flow", "turn", "if"],
     desc: "Mixing box, where return air comes down through its damper into the supply" },
+  { name: "pipe", kind: "connector", cols: 1, rows: 1, ports: [pipe("left"), pipe("right")], roles: ["flow"],
+    desc: "Straight pipe" },
+  { name: "pipe-elbow", kind: "connector", cols: 1, rows: 1, ports: [pipe("left"), pipe("bottom")], roles: ["flow"],
+    desc: "Pipe elbow" },
+  { name: "pipe-tee", kind: "connector", cols: 1, rows: 1, ports: [pipe("left"), pipe("right"), pipe("bottom")],
+    roles: ["flow"], desc: "Pipe branch, as off a header" },
+  { name: "boiler", kind: "part", cols: 3, rows: 1, ports: [pipe("left"), pipe("right")], roles: [],
+    desc: "Boiler, its flame lit while it runs" },
+  { name: "chiller", kind: "part", cols: 3, rows: 1, ports: [pipe("left"), pipe("right")], roles: [],
+    desc: "Chiller, its evaporator lit while it runs" },
+  { name: "cooler", kind: "part", cols: 3, rows: 1, ports: [pipe("left"), pipe("right")], roles: ["spin"],
+    desc: "Dry cooler or cooling tower, its fans spinning while it runs" },
+  { name: "pump", kind: "part", cols: 1, rows: 1, ports: [pipe("left"), pipe("right")], roles: ["spin"],
+    desc: "Inline pump, its impeller spinning while it runs" },
   { name: "device", kind: "part", cols: 1, rows: 1, ports: [wire("right")], roles: [],
     desc: "Device, lit while it runs" },
   { name: "wire", kind: "connector", cols: 1, rows: 1, ports: [wire("left"), wire("right")], roles: [],
@@ -176,8 +193,10 @@ export const TILE_SPECS: readonly TileSpec[] = [
     desc: "Reading, such as a temperature" },
   { name: "space", kind: "overlay", cols: 4, rows: 1, ports: [], roles: ["label", "val"],
     desc: "Space name, temperature and setpoint" },
+  { name: "loads", kind: "overlay", cols: 4, rows: 1, ports: [], roles: ["label"],
+    desc: "What a loop serves" },
   { name: "probe", kind: "overlay", cols: 1, rows: 1, ports: [], roles: [],
-    desc: "Sensor on a duct, above its value" },
+    desc: "Sensor on a duct or pipe, above its value" },
   { name: "alarm", kind: "overlay", cols: 1, rows: 1, ports: [], roles: ["alarm"],
     desc: "Alarm badge" },
 ];

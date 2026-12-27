@@ -38,6 +38,11 @@ export function alarmPoints(points: readonly Point[], types: readonly string[]):
   return points.filter((p) => p.props.modifier === "alarm" && types.includes(p.type));
 }
 
+/** Return true if point `p` is an alarm or a fault. */
+export function isAlarm(p: Point): boolean {
+  return p.props.modifier === "alarm" || /(^|_)(alarm|fault)(_|$)/.test(p.type);
+}
+
 /**
  * Return the point a schematic shows of each kind in `points`,
  * in the order the kinds first appear, chosen as `pickPoint`

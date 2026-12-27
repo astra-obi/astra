@@ -234,6 +234,31 @@
   fill: var(--astra-schematic-fault);
 }
 
+/*
+ * In a plant, each asset's name is a link to its page, in the
+ * accent colour. The asset the page is of is marked instead:
+ * its name in the line colour, on a box as a link's is while
+ * hovered.
+ */
+.astra-schematic-tag a .astra-schematic-tag-name {
+  fill: var(--astra-color-accent);
+}
+
+.astra-schematic-tag a:hover .astra-schematic-tag-name {
+  text-decoration: underline;
+}
+
+.astra-schematic-tag.is-mark .astra-schematic-tag-name {
+  font-weight: 600;
+  fill: var(--astra-schematic-line);
+}
+
+.astra-schematic-mark {
+  fill: var(--astra-color-selected);
+  stroke: color-mix(in srgb, var(--astra-color-accent) 40%, transparent);
+  stroke-width: calc(1px * var(--sk));
+}
+
 /* A value that changes flashes in the accent colour. */
 .astra-schematic-tag-val.is-changed {
   animation: astra-schematic-changed 1.5s ease-out;

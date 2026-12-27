@@ -28,6 +28,21 @@ Keep the rotor circular and the discharge housing stationary.
 Probes point down to their readings. On a return duct, whose
 readings are above it, Astra turns them to point up.
 
+Pipes are drawn as ducts are, thinner: 10 units wide, centred
+in their cell, from 15 to 25, with one dashed flow line. A pump
+is an inline pump on its pipe: flanges either side, its casing
+with the impeller that spins, and its motor on top. A boiler,
+chiller, or cooler is a cabinet 3 × 1, its pipe ending either
+side of it, with what makes it one inside: a burner window and
+its flame, two shells and a compressor, or two fans. Astra
+draws the asset a plant's page is of on a box just larger than
+its cells, so leave its edges clear.
+
+The loads tile says what a loop serves, after its supply turns
+down: "Serves" above, quiet, and the `label` layer below, bold,
+such as "AHU-1 and 26 more". Like the space summary, it is a
+4 × 1 overlay with `viewBox="0 0 160 40"` and no ports.
+
 A board's wire is a single 2 wide line in `conduit`, along the
 middle of its cells. The device, lamps, gauges, and readings sit
 on it, centred, with the wire running into each from its sides.
@@ -64,9 +79,9 @@ its own row.
 2. Name each layer that moves or shows data after its role (below).
 3. Save it as `tiles/{name}.svg`, using the name from its spec.
 4. Run `npm run schematics` and open `var/schematics-preview.html`. It
-   shows a sample VAV, AHU, and board drawn as the app draws them,
-   off, running, and with a fault. Below that is each tile off and on,
-   rotated if it rotates, with its ports marked.
+   shows a sample VAV, AHU, board, and plant drawn as the app draws
+   them, off, running, and with a fault. Below that is each tile off
+   and on, rotated if it rotates, with its ports marked.
 
 Connectors, like duct elbows, are drawn once and rotated to fit, so
 draw them starting from the left. Parts, like fans, are never rotated,

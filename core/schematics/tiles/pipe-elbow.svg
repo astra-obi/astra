@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <path d="M0 15 H17 A8 8 0 0 1 25 23 V40 H15 V27 A2 2 0 0 0 13 25 H0 Z" fill="#cfd6df"/>
+  <path d="M0 15 H17 A8 8 0 0 1 25 23 V40" fill="none" stroke="#2b2f37" stroke-width="1"/>
+  <path d="M0 25 H13 A2 2 0 0 1 15 27 V40" fill="none" stroke="#2b2f37" stroke-width="1"/>
+  <path id="flow" d="M0 20 H15 A5 5 0 0 1 20 25 V40" fill="none" stroke="#5b4bd6" stroke-width="1.5" stroke-dasharray="8 12"/>
+</svg>

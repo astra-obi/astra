@@ -3,12 +3,12 @@
 
 //
 // Builds the preview page for tiles, so a designer can see them
-// before Astra draws them. It shows a sample VAV, AHU, and
-// board, laid out and drawn the way the app does it, in a few
-// states. Then it shows every tile off and on, with connectors
-// in all four turns and their ports marked. An ext's tiles
-// appear next to the ones they replace. Light and dark are
-// shown side by side.
+// before Astra draws them. It shows a sample VAV, AHU, board,
+// and plant, laid out and drawn the way the app does it, in a
+// few states. Then it shows every tile off and on, with
+// connectors in all four turns and their ports marked. An ext's
+// tiles appear next to the ones they replace. Light and dark
+// are shown side by side.
 //
 // The page uses the app's own tokens and schematic.css, so what
 // it shows is what the app will show.
@@ -74,6 +74,13 @@ interface Sample {
   /** Its points, as one source's, ids "s.1.1" on. */
   points: SamplePoint[];
 
+  /**
+   * Other assets of its project, such as the rest of its plant,
+   * each with its own source of the same points, so their
+   * values are the sample's.
+   */
+  others?: SampleAsset[];
+
   /** States it is drawn in. */
   states: SampleState[];
 }
@@ -101,6 +108,21 @@ interface SamplePoint {
 
   /** Its unit, which picks a board's tile for it. */
   unit?: string;
+}
+
+/** Another asset of a sample's project. */
+interface SampleAsset {
+  /** Its name. */
+  name: string;
+
+  /** Its Novant type. */
+  type: string;
+
+  /**
+   * Ids of the assets that feed it: "a.1" for the sample, "a.2"
+   * on for the others, in order.
+   */
+  fedBy: string[];
 }
 
 /** A state to draw a sample in. */
@@ -165,41 +187,69 @@ const SAMPLES: Sample[] = [
     ],
   },
   {
-    title: "Chiller, on a board",
-    type: "mech.chiller",
+    title: "Heat pump, on a board",
+    type: "mech.hp",
     points: [
-      { name: "Chiller Enable", type: "enable_cmd", kind: "bool", on: "On", off: "Off" },
-      { name: "Chiller Status", type: "run_sensor", kind: "bool", on: "On", off: "Off" },
-      { name: "CHW Supply Temp", type: "leaving_chilled_water_temp_sensor", unit: "°F", on: "44.2 °F",
-        off: "58.1 °F" },
-      { name: "CHW Return Temp", type: "entering_chilled_water_temp_sensor", unit: "°F", on: "54.6 °F",
-        off: "58.3 °F" },
-      { name: "Chiller Load", type: "load_sensor", unit: "%", on: "62 %", off: "0 %", pct: 0.62 },
-      { name: "Chiller Power", type: "elec_power_sensor", unit: "kW", on: "88.4 kW", off: "0 kW" },
-      { name: "Chiller Alarm", type: "alarm_sensor", kind: "bool", on: "Off", off: "Off" },
+      { name: "Enable", type: "enable_cmd", kind: "bool", on: "On", off: "Off" },
+      { name: "Status", type: "run_sensor", kind: "bool", on: "On", off: "Off" },
+      { name: "Space Temp", type: "zone_air_temp_sensor", unit: "°F", on: "71.8 °F", off: "68.1 °F" },
+      { name: "Discharge Air", type: "discharge_air_temp_sensor", unit: "°F", on: "94.6 °F", off: "68.3 °F" },
+      { name: "Compressor", type: "compressor_run_sensor", kind: "bool", on: "On", off: "Off" },
+      { name: "Fan Speed", type: "fan_speed_cmd", unit: "%", on: "62 %", off: "0 %", pct: 0.62 },
+      { name: "Alarm", type: "alarm_sensor", kind: "bool", on: "Off", off: "Off" },
     ],
     states: [
       { name: "Off", on: false, faults: [] },
       { name: "Running", on: true, faults: [] },
-      { name: "Alarm", on: true, faults: ["Chiller Alarm"] },
+      { name: "Alarm", on: true, faults: ["Alarm"] },
+    ],
+  },
+  {
+    title: "Hot water plant",
+    type: "mech.boiler",
+    points: [
+      { name: "Boiler Status", type: "run_sensor", kind: "bool", on: "On", off: "Off" },
+      { name: "Firing Rate", type: "load_sensor", unit: "%", on: "48 %", off: "0 %", pct: 0.48 },
+      { name: "HW Supply Temp", type: "leaving_hot_water_temp_sensor", unit: "°F", on: "160.2 °F", off: "98.1 °F" },
+      { name: "HW Return Temp", type: "entering_hot_water_temp_sensor", unit: "°F", on: "141.6 °F", off: "97.4 °F" },
+      { name: "Pump Status", type: "pump_run_sensor", kind: "bool", on: "On", off: "Off" },
+      { name: "Pump Speed", type: "pump_speed_cmd", unit: "%", on: "65 %", off: "0 %", pct: 0.65 },
+      { name: "HW DP", type: "hot_water_diff_pressure_sensor", unit: "psi", on: "8.1 psi", off: "0 psi" },
+      { name: "Alarm", type: "alarm_sensor", kind: "bool", on: "Off", off: "Off" },
+    ],
+    others: [
+      { name: "HWP-1", type: "mech.pump", fedBy: ["a.1"] },
+      { name: "HWP-2", type: "mech.pump", fedBy: ["a.1"] },
+      { name: "AHU-1", type: "mech.ahu", fedBy: ["a.2", "a.3"] },
+      { name: "VAV-1-01", type: "mech.vav", fedBy: ["a.2"] },
+    ],
+    states: [
+      { name: "Off", on: false, faults: [] },
+      { name: "Running", on: true, faults: [] },
+      { name: "Boiler alarm", on: true, faults: ["Alarm"] },
     ],
   },
 ];
 
 /**
- * Return a project with just `sample`, as asset "a.1", and a
- * room it serves.
+ * Return a project with `sample`, as asset "a.1", a room it
+ * serves, and its other assets, "a.2" on.
  */
 function sampleProj(sample: Sample): Proj {
+  const others = sample.others ?? [];
   return new Proj({
     meta: { id: 1, name: "Sample", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [{ id: "sp.1", name: "Room 101", type: "room", parentZoneIds: [], containsAssetIds: [],
       fedByAssetIds: ["a.1"], props: {} }],
-    assets: [{ id: "a.1", name: sample.title, type: sample.type, parentZoneIds: [], fedByAssetIds: [],
-      sourceIds: ["s.1"], props: {} }],
-    sources: [{ id: "s.1", name: sample.title, type: "bacnet", addr: "", enabled: true, bound: true,
-      sourceMapId: "sm.1", parentAssetId: "a.1" }],
+    assets: [
+      { id: "a.1", name: sample.title, type: sample.type, parentZoneIds: [], fedByAssetIds: [],
+        sourceIds: ["s.1"], props: {} },
+      ...others.map((o, i) => ({ id: `a.${i + 2}`, name: o.name, type: o.type, parentZoneIds: [],
+        fedByAssetIds: o.fedBy, sourceIds: [`s.${i + 2}`], props: {} })),
+    ],
+    sources: [sample.title, ...others.map((o) => o.name)].map((name, i) => ({ id: `s.${i + 1}`, name,
+      type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1", parentAssetId: `a.${i + 1}` })),
     sourceMaps: [{ id: "sm.1", name: sample.title, points: sample.points.map((p, i) => ({
       id: i + 1, name: p.name, type: p.type, addr: "", kind: p.kind ?? "num", unit: p.unit, writable: false,
       props: p.props ?? {},
@@ -219,7 +269,7 @@ function drawSample(tiles: TileSet, sample: Sample, state: SampleState): string 
   const point = (id: string) => sample.points[Number(id.split(".")[2]) - 1];
   const val = (id: string) => state.on ? point(id).on : point(id).off;
   const look = (p: PlacedTile): TileLook => {
-    const main = p.slots.main;
+    const main = p.slots.main ?? p.runs?.[0];
     if (main === undefined) return {};
     const fault = state.faults.includes(point(main).name);
     return {
@@ -230,7 +280,9 @@ function drawSample(tiles: TileSet, sample: Sample, state: SampleState): string 
       vals: Object.fromEntries(Object.entries(p.slots).map(([slot, id]) => [slot, val(id)])),
     };
   };
-  const svg = drawSchematic(laid, tiles, { label: sample.title, look, tagVal: (t) => val(t.pointId) });
+  const svg = drawSchematic(laid, tiles, {
+    label: sample.title, look, tagVal: (t) => t.pointId === undefined ? undefined : val(t.pointId),
+  });
   return `<p class="note">${escapeXml(state.name)}</p>`
     + `<div class="sample" data-type="${sample.type}" style="width: ${laid.cols * TILE_CELL * SCALE}px">${svg}</div>`;
 }
@@ -241,7 +293,8 @@ function drawSample(tiles: TileSet, sample: Sample, state: SampleState): string 
 
 /** Tones the tile rows show each tile in while on. */
 const TONES: Record<string, SchematicTone> = {
-  fan: "run", coil: "heat", "mixing-box": "return", device: "run", lamp: "run", gauge: "run",
+  fan: "run", coil: "heat", "mixing-box": "return", device: "run", lamp: "run", gauge: "run", pump: "run",
+  boiler: "hot", chiller: "chilled", cooler: "condenser", pipe: "hot", "pipe-elbow": "hot", "pipe-tee": "hot",
 };
 
 /** Return a row showing `tile` in each state and turn. */

@@ -3,7 +3,7 @@
 
 import type { Asset, Point } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { pickEach } from "./pick-point.ts";
+import { isAlarm, pickEach } from "./pick-point.ts";
 import type { PlacedTag, PlacedTile, Schematic } from "./schematic.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -81,10 +81,6 @@ function isOnOff(p: Point): boolean {
   return p.kind === "bool" || p.kind === "enum";
 }
 
-/** Return true if point `p` is an alarm or a fault. */
-function isAlarm(p: Point): boolean {
-  return p.props.modifier === "alarm" || /(^|_)(alarm|fault)(_|$)/.test(p.type);
-}
 
 //////////////////////////////////////////////////////////////////////////
 // Rules

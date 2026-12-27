@@ -77,6 +77,20 @@ export interface PlacedTile {
   label?: string;
 
   /**
+   * Whether it is the asset the schematic is of, drawn among
+   * others, as a boiler is in its plant. It is drawn on a box
+   * just larger than its cells.
+   */
+  mark?: boolean;
+
+  /**
+   * Ids of points any one of which turns it on, for a tile
+   * driven by several assets, such as a pipe whose water flows
+   * while any of its pumps runs. It has no main point then.
+   */
+  runs?: string[];
+
+  /**
    * Name of the icon before the text of its `label` layer, such
    * as "door" for a room.
    */
@@ -103,11 +117,23 @@ export interface PlacedTag {
   /** Row of the cell it is centred in. */
   row: number;
 
-  /** Id of the point whose value it shows. */
-  pointId: string;
+  /**
+   * Id of the point whose value it shows; none for a tag that
+   * is only a name, such as a pump's with no speed.
+   */
+  pointId?: string;
 
-  /** Caption above its value: "Damper". */
+  /** Caption above its value: "Damper", or an asset's name. */
   label: string;
+
+  /**
+   * Id of the asset it names, such as a pump in a plant, whose
+   * page its caption links to.
+   */
+  assetId?: string;
+
+  /** Whether it names the asset the schematic is of. */
+  mark?: boolean;
 
   /**
    * Edge of its cell it keeps to: "bottom" for a tag above the
@@ -308,7 +334,8 @@ export function drawSchematic(schematic: Schematic, tiles: TileSet, opts: DrawOp
   const label = opts.label === undefined ? "" : ` aria-label="${esc(opts.label)}"`;
   const parts = [
     ...schematic.tiles.map((p) => drawTile(schematic, tiles, p, opts.look?.(p))),
-    ...schematic.tags.map((t) => drawTag(t, opts.tagVal?.(t))),
+    ...schematic.tags.map((t) => drawTag(t, opts.tagVal?.(t),
+      t.assetId === undefined ? undefined : opts.linkHref?.(t.assetId))),
     ...schematic.links.map((l) => drawLink(l, l.assetId === undefined ? undefined : opts.linkHref?.(l.assetId))),
   ];
   return `<svg class="astra-schematic" viewBox="0 0 ${w} ${h}" role="img"${label}>${parts.join("")}</svg>`;
@@ -342,12 +369,16 @@ function drawTile(schematic: Schematic, tiles: TileSet, placed: PlacedTile, look
     placed.reverse ? "data-reverse" : "",
     look.alarm ? "data-alarm" : "",
     placed.slots.main === undefined ? "" : `data-point="${esc(placed.slots.main)}"`,
+    placed.runs === undefined || placed.runs.length === 0 ? "" : `data-points="${esc(placed.runs.join(" "))}"`,
+    placed.mark ? "data-mark" : "",
     placed.slots.air === undefined ? "" : `data-air="${esc(placed.slots.air)}"`,
     look.air === undefined ? "" : "data-temp",
     style(look),
     `transform="${transform}"`,
   ];
-  return `<g ${attrs.filter((a) => a !== "").join(" ")}>${fillRoles(tile.svg, placed, look)}</g>`;
+  const mark = placed.mark ? `<rect class="astra-schematic-mark" x="-3" y="-3" width="${tile.cols * TILE_CELL + 6}"`
+    + ` height="${tile.rows * TILE_CELL + 6}" rx="8"/>` : "";
+  return `<g ${attrs.filter((a) => a !== "").join(" ")}>${mark}${fillRoles(tile.svg, placed, look)}</g>`;
 }
 
 /** Return the style attribute for a tile looking like `look`. */
@@ -386,19 +417,28 @@ function fillRoles(svg: string, placed: PlacedTile, look: TileLook): string {
 }
 
 /**
- * Return the group for value tag `tag`, showing `val`. Its
- * caption and value are spaced in `em`, from each other and
- * from its tile, so they keep together at the page's text size
- * however large the schematic is.
+ * Return the group for value tag `tag`, showing `val`, its
+ * caption a link to `href` if given. Its caption and value are
+ * spaced in `em`, from each other and from its tile, so they
+ * keep together at the page's text size however large the
+ * schematic is. A tag with no point is its caption alone, where
+ * its value would be.
  */
-function drawTag(tag: PlacedTag, val?: string): string {
+function drawTag(tag: PlacedTag, val?: string, href?: string): string {
   const x = (tag.col + 0.5) * TILE_CELL;
-  const [y, first] = tag.align === "top"
-    ? [tag.row * TILE_CELL + 2, "1.35em"]
-    : [(tag.row + 1) * TILE_CELL - 4, "-1.75em"];
-  return `<g class="astra-schematic-tag" data-point="${esc(tag.pointId)}" transform="translate(${x} ${y})">`
-    + `<text><tspan class="astra-schematic-tag-name" x="0" dy="${first}">${esc(tag.label)}</tspan>`
-    + `<tspan class="astra-schematic-tag-val" x="0" dy="1.25em">${esc(val ?? "")}</tspan></text>`
+  const top = tag.align === "top";
+  const y = top ? tag.row * TILE_CELL + 2 : (tag.row + 1) * TILE_CELL - 4;
+  const first = top ? "1.35em" : tag.pointId === undefined ? "-0.5em" : "-1.75em";
+  const name = `<tspan class="astra-schematic-tag-name" x="0" dy="${first}">${esc(tag.label)}</tspan>`;
+  const attrs = [
+    `class="astra-schematic-tag${tag.mark ? " is-mark" : ""}"`,
+    tag.pointId === undefined ? "" : `data-point="${esc(tag.pointId)}"`,
+    `transform="translate(${x} ${y})"`,
+  ].filter((a) => a !== "");
+  return `<g ${attrs.join(" ")}>`
+    + `<text>${href === undefined ? name : `<a href="${esc(href)}" tabindex="-1">${name}</a>`}`
+    + `${tag.pointId === undefined ? ""
+      : `<tspan class="astra-schematic-tag-val" x="0" dy="1.25em">${esc(val ?? "")}</tspan>`}</text>`
     + `</g>`;
 }
 

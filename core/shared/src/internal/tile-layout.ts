@@ -6,6 +6,7 @@ import type { Proj } from "../proj.ts";
 import { handlerLayout, terminalLayout } from "./air-layout.ts";
 import { boardLayout } from "./board-layout.ts";
 import type { Schematic } from "./schematic.ts";
+import { plantLayout } from "./water-layout.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // TileLayout
@@ -52,4 +53,9 @@ const LAYOUTS: Readonly<Record<string, typeof terminalLayout>> = {
   "mech.rtu": handlerLayout,
   "mech.doas": handlerLayout,
   "mech.mau": handlerLayout,
+  "mech.boiler": plantLayout,
+  "mech.chiller": plantLayout,
+  "mech.dry_cooler": plantLayout,
+  "mech.ct": plantLayout,
+  "mech.pump": plantLayout,
 };

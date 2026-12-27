@@ -21,7 +21,8 @@ import type { PlacedLink, SchematicTone } from "./schematic.ts";
  * A loop gets one link, named for its water, however many pumps
  * feed it, as which pump runs is the plant's concern, not the
  * coil's. It goes to what makes the water, such as the boiler
- * the pumps draw from, if just one does. It takes the tone of
+ * the pumps draw from, the first by name if several do, as each
+ * one's page shows the whole plant. It takes the tone of
  * its water, and the points that say whether each of its
  * feeders runs, such as their pumps' status, so a page can show
  * the water flowing while any one does.
@@ -54,10 +55,10 @@ export function feederLinks(proj: Proj, asset: Asset, at: FeederCells): PlacedLi
   for (const { cell, found } of coils) {
     const start = Math.max(cell.col - (found.length - 1) * LINK_GAP / 2, next);
     found.forEach(({ loop, feeders }, i) => {
-      const makers = new Set(feeders.flatMap((a) => makersOf(proj, a)));
+      const maker = feeders.flatMap((a) => makersOf(proj, a)).sort(byName)[0];
       const runs = feeders.flatMap((a) => pickPoint(a.sourceIds.flatMap((id) => proj.points(id)), RUN) ?? []);
       links.push({
-        ...makers.size === 1 ? { assetId: [...makers][0] } : {},
+        ...maker === undefined ? {} : { assetId: maker.id },
         label: LOOP_NAMES[loop], feeds: "water", ...cell, labelCol: start + i * LINK_GAP,
         tone: LOOP_TONES[loop], pointIds: runs.map((p) => p.id),
       });
@@ -68,12 +69,12 @@ export function feederLinks(proj: Proj, asset: Asset, at: FeederCells): PlacedLi
 }
 
 /**
- * Return the ids of what makes the water asset `a` carries: `a`
- * itself if it is a boiler, chiller, or the like, or else what
- * makes the water of what feeds it, as for a pump.
+ * Return what makes the water asset `a` carries: `a` itself if
+ * it is a boiler, chiller, or the like, or else what makes the
+ * water of what feeds it, as for a pump.
  */
-function makersOf(proj: Proj, a: Asset, seen: ReadonlySet<string> = new Set()): string[] {
-  if (WATER_TYPES[a.type] !== undefined) return [a.id];
+export function makersOf(proj: Proj, a: Asset, seen: ReadonlySet<string> = new Set()): Asset[] {
+  if (makesWater(a)) return [a];
   if (seen.has(a.id)) return [];
   return a.fedByAssetIds.flatMap((id) => {
     const feeder = proj.asset(id);
@@ -82,12 +83,25 @@ function makersOf(proj: Proj, a: Asset, seen: ReadonlySet<string> = new Set()): 
 }
 
 /**
+ * Return true if asset `a` makes the water it feeds, as a
+ * boiler, chiller, dry cooler, or cooling tower does.
+ */
+export function makesWater(a: Asset): boolean {
+  return WATER_TYPES[a.type] !== undefined;
+}
+
+/** Return -1, 0, or 1 as asset `a`'s name sorts before `b`'s. */
+export function byName(a: Asset, b: Asset): number {
+  return a.name.localeCompare(b.name, undefined, { numeric: true });
+}
+
+/**
  * Return what asset `a` carries to what it feeds: air, or hot,
  * chilled, or condenser water; undefined if it isn't known. A
  * pump carries what its `fluid_loop` says, or else what the
  * asset that feeds it does, such as hot water from a boiler.
  */
-function loopOf(proj: Proj, a: Asset, seen: ReadonlySet<string> = new Set()): Loop | undefined {
+export function loopOf(proj: Proj, a: Asset, seen: ReadonlySet<string> = new Set()): Loop | undefined {
   if (AIR_TYPES.includes(a.type)) return "air";
   const own = WATER_TYPES[a.type];
   if (own !== undefined) return own;
@@ -132,7 +146,7 @@ interface Cell {
 }
 
 /** What an asset carries to what it feeds. */
-type Loop = "air" | "hot" | "chilled" | "condenser";
+export type Loop = "air" | "hot" | "chilled" | "condenser";
 
 //////////////////////////////////////////////////////////////////////////
 // Rules
@@ -151,19 +165,19 @@ const AIR_TYPES = [
 const WATER_TYPES: Readonly<Record<string, Loop>> = {
   "mech.boiler": "hot",
   "mech.chiller": "chilled",
-  "mech.cooling_tower": "condenser",
+  "mech.ct": "condenser",
   "mech.dry_cooler": "condenser",
 };
 
 /** Name of the water of each loop of water. */
-const LOOP_NAMES: Readonly<Record<Exclude<Loop, "air">, string>> = {
+export const LOOP_NAMES: Readonly<Record<Exclude<Loop, "air">, string>> = {
   hot: "Hot water",
   chilled: "Chilled water",
   condenser: "Condenser water",
 };
 
 /** Tone of the water of each loop. */
-const LOOP_TONES: Readonly<Record<Loop, SchematicTone>> = {
+export const LOOP_TONES: Readonly<Record<Loop, SchematicTone>> = {
   air: "supply",
   hot: "hot",
   chilled: "chilled",

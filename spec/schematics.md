@@ -3,7 +3,8 @@
 How Astra draws equipment: a schematic, a diagram of an asset with its
 live values in place, its parts moving and coloured by state. Status:
 being built. A VAV, CAV, AHU, RTU, DOAS, or MAU shows a live schematic
-on its asset page, and every other type shows a board until its own
+on its asset page, a boiler, chiller, dry cooler, cooling tower, or pump
+shows its plant, and every other type shows a board until its own
 layout is built.
 
 A schematic is not drawn by hand for each asset. Astra assembles it from
@@ -28,7 +29,7 @@ Every schematic is laid out on one grid, of one kind of tile:
 | What      | Rule                                                                         |
 |-----------|------------------------------------------------------------------------------|
 | Cell      | 40 x 40 units                                                                |
-| Tile      | a whole number of cells: a damper 1 x 2, a fan 2 x 2, a chiller 3 x 3        |
+| Tile      | a whole number of cells: a damper 1 x 1, a mixing box 1 x 4, a chiller 3 x 1 |
 | Ports     | where a tile joins the next: on a cell's edge, at a lane's centre line       |
 | Tag bands | rows beside each lane that hold the tags, so no tag covers another or a part |
 
@@ -128,32 +129,54 @@ space.
 ### Water
 
 A water layout draws a plant, not only one asset: the loop the asset is
-in, found from what feeds what. A boiler's, pump's, or chiller's page
-shows its loop, the asset itself marked; the plant's other assets are
-tiles that open a popup, with a link to each.
+in, found from what feeds what. Novant has no plant or loop entity, so
+the page of each boiler, chiller, dry cooler, cooling tower, or pump
+on the loop shows the whole loop, the asset itself marked. A coil's
+link to its water goes to the first by name of what makes the water.
 
 ```
-        ┌─[ B-1 ]─┐    ┌─[ HWP-1 ]─┐
- ───────┤         ├────┤           ├──── supply ───▶  AHU-1, AHU-2, VAV-1-01 …
-        └─[ B-2 ]─┘    └─[ HWP-2 ]─┘        │
-                                         [ DP ]
- ◀────────────────────────────────────── return ───
+     B-1          HWP-1      Supply   Differential pressure
+     0 %          65 %       160 °F         8.1 psi
+ ┌───[▣]───┬─┬────(✣)────┬──────┴──────────────┴─────┐
+ │         │ │   HWP-2   │                           │  Serves
+ ├───[▣]───┘ └────(✣)────┘                           │  AHU-1 and 26 more
+ │   B-2                                             │
+ └──────────────────────┬────────────────────────────┘
+                     Return
+                     141 °F
 ```
 
-- A loop is two lanes, supply and return; a boiler or chiller spans them.
-- Assets side by side in a plant, such as two boilers feeding two pumps,
-  are a bank: like tiles stacked between headers.
-- A chiller joins two loops: chilled water on one side; condenser water,
-  and its cooling tower, on the other.
-- What the loop serves is one tile, the loads: the assets its pumps feed,
-  each a link in its popup, so the drawing does not fill with VAVs.
-- Probes on the pipes show supply and return temperatures, flow, and
-  differential pressure with its setpoint.
-- A large plant shows the asset's own loop in full, and the rest folded:
-  "+3 more".
+- The plant is what makes the water and the pumps it feeds: starting
+  from the asset, or what makes a pump's water, it takes in each pump
+  that draws from what is in, and what makes the water of each pump
+  that is in, until no more join.
+- What makes the water is one bank, and the pumps another, each its
+  assets side by side between two headers, in the order the water
+  goes. The return comes up into the first bank's inlet header.
+- A boiler, chiller, or cooler is a cabinet three cells wide that
+  spans its branch; a pump is an inline pump on its branch. Each is
+  named above it, a link to its page, with a boiler's firing rate or a
+  chiller's load, or a pump's speed. It lights while it runs, and takes
+  its first alarm or fault as a badge. The page's own asset is drawn
+  on a box, as a link is while hovered.
+- The supply has its temperature and differential pressure on it, the
+  return its temperature. A loop's own supply and return temperatures
+  are used, or else those leaving and entering its one boiler or
+  chiller. A loop with several, and only their own temperatures,
+  shows each one's leaving temperature in its tag, if it has no
+  firing rate or load.
+- Its pipes flow, in the colour of their water, while any of its pumps
+  runs, or with no pumps, while any of what makes its water runs. In a
+  bank of pumps, a pump's branch flows only while it runs, and a length
+  of header only for the branches it feeds. A boiler or chiller that is
+  off may still pass water, so its branch flows while the loop does.
+- What the loop serves is one tile past the end of the supply, said
+  briefly: "AHU-1 and 26 more". The page's list of connections names
+  them all.
 
-Novant's fed-by runs the way water is supplied, a pump fed by a boiler,
-an AHU fed by a pump, so a loop is laid out in the order the graph has.
+Not yet drawn: a water-cooled chiller joining its chilled water loop to
+its condenser water loop and cooling tower; flow; bypass valves; a lead
+pump; and folding a large plant.
 
 ### One-line
 
@@ -176,11 +199,11 @@ the device first, then a wire from it past a tile for each of its
 readings.
 
 ```
-          Chiller Enable          CHW Return Temp          Chiller Load
-               Off                    66.1 °F                  0 %
- [▣]───────────(●)───────[−]────────────[−]───────[−]─────────[▯]
-Chiller Status        CHW Supply Temp       CHW Supply Temp SP
-     Off                  65.1 °F                44 °F
+              Enable              Discharge Air              Fan Speed
+                On                   94.6 °F                   62 %
+ [▣]───────────(●)───────[−]────────────[−]───────(●)─────────[▯]
+   Status              Space Temp               Compressor
+     On                 71.8 °F                     On
 ```
 
 - The device takes the asset's run status, so it lights while the asset
@@ -198,7 +221,7 @@ Chiller Status        CHW Supply Temp       CHW Supply Temp SP
 
 A board is the layout of every asset type without another, so each asset
 has a schematic, and of every type whose own layout isn't built yet, such
-as a chiller until the water layout is.
+as a switchboard until the one-line layout is.
 
 Later, a board may know some kinds better, as these:
 
@@ -537,6 +560,7 @@ The layout picks a tile's tone by these rules:
 | A pipe                           | the water it carries: `chilled`, `hot`, `condenser` |
 | A bus                            | `power`                                             |
 | A fan, pump, or compressor       | `run`                                               |
+| A boiler, chiller, or cooler     | the water it makes: `hot`, `chilled`, `condenser`   |
 | A coil                           | `heat` or `cool`, by the type of its valve's point  |
 | A board's device, lamp, or gauge | `run`                                               |
 | A board's wire, or a reading     | none                                                |
@@ -653,17 +677,16 @@ tested in Node, without a browser.
 2. The AHU: the return lane, the mixing box, probes.
 3. The board: cheap, and every type without another layout gets it.
 4. The water layout: banks, headers, a plant from what feeds what, tried
-   on Lumon's and STM's.
+   on Lumon's and STM's. One loop is built; a chiller's two loops wait
+   for a project with one.
 5. One-line, later: few projects have the data yet.
 6. Exts of tiles, once exts are built.
 
 ## Open questions
 
-1. A pump's page: the whole loop with the pump marked, as above, or only
-   the pump and its pipes?
-2. Who draws the tiles: Claude by hand, as SVG, to start, or a designer
+1. Who draws the tiles: Claude by hand, as SVG, to start, or a designer
    from the grid template?
-3. Heat: Astra keeps warm colours for status. Is a coil tinted warm for
+2. Heat: Astra keeps warm colours for status. Is a coil tinted warm for
    heat read as a warning? If so, heat takes another colour, such as rose.
-4. The list: only the schematic's points, or every point of the asset,
+3. The list: only the schematic's points, or every point of the asset,
    for a technician?
