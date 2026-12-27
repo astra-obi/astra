@@ -97,8 +97,9 @@ outside air → OA damper → mixing box → filter → preheat → heat wheel
 - The air in each length of duct takes the temperature measured there:
   outside air up to the mixing box, return air in it, mixed air after it,
   and discharge air from the first coil that changes it.
-- The train ends in the space the asset serves, by name, with the space's
-  temperature and setpoint, if it has points for them.
+- A terminal unit's train ends in the space it serves, by name, with the
+  space's temperature and setpoint, if it has points for them. An air
+  handler's shows no space, as it feeds terminal units, not a space.
 - What feeds the asset labels its inlet: "From AHU-1". A coil fed by a
   pump says so: "CHW from CHWP-1", where the air side meets the water.
 

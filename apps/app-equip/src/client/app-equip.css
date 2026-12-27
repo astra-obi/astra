@@ -368,33 +368,15 @@
     margin-bottom: 0;
   }
 
-  /* nameplate: the page's head: its icon, its type over its
-     name, and the fields to the right, which wrap under it on
-     a narrow screen */
+  /* nameplate: the page's head: its type over its name, and the
+     fields to the right, which wrap under it on a narrow screen */
 
   .nameplate {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--astra-space-5) var(--astra-space-7);
-    margin-bottom: var(--astra-space-2);
-  }
-
-  /* its type's icon, in an accent-tinted tile */
-  .nameplate-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    border-radius: var(--astra-radius-md);
-    background: var(--astra-color-selected);
-    color: var(--astra-color-accent);
-  }
-
-  .nameplate-icon .astra-icon {
-    width: 24px;
-    height: 24px;
+    margin: var(--astra-space-4) 0 var(--astra-space-5);
   }
 
   /* the title grows, so the fields sit at the right */
@@ -403,7 +385,11 @@
     min-width: 0;
   }
 
+  /* its type, after its type's icon */
   .nameplate-type {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-3);
     margin: 0 0 var(--astra-space-1);
     color: var(--astra-color-fg-muted);
     font-size: var(--astra-text-sm);
@@ -415,24 +401,51 @@
     line-height: 1.2;
   }
 
-  /* the fields: a caption over each value, side by side, quieter
-     than the name */
+  /* the fields: an icon and caption over each value, side by
+     side, with a rule between them */
 
   .nameplate-fields {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--astra-space-4) var(--astra-space-7);
+    row-gap: var(--astra-space-4);
     margin: 0;
   }
 
+  .nameplate-fields > div {
+    padding: 0 var(--astra-space-6);
+  }
+
+  .nameplate-fields > div:first-child {
+    padding-left: 0;
+  }
+
+  .nameplate-fields > div:last-child {
+    padding-right: 0;
+  }
+
+  .nameplate-fields > div + div {
+    border-left: 1px solid var(--astra-color-border);
+  }
+
   .nameplate-fields dt {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-3);
     color: var(--astra-color-fg-muted);
-    font-size: var(--astra-text-xs);
+    font-size: var(--astra-text-sm);
+  }
+
+  .nameplate-type .astra-icon,
+  .nameplate-fields dt .astra-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
   }
 
   .nameplate-fields dd {
-    margin: var(--astra-space-1) 0 0;
-    font-size: var(--astra-text-base);
+    margin: var(--astra-space-2) 0 0;
+    font-size: var(--astra-text-lg);
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 
@@ -471,6 +484,11 @@
   .asset-card-sub a {
     color: var(--astra-color-accent);
     text-decoration: none;
+  }
+
+  /* the dot between two links */
+  .asset-card-sep {
+    margin: 0 var(--astra-space-3);
   }
 
   .asset-card-sub a:hover {
@@ -519,7 +537,7 @@
   .asset-points summary {
     display: inline-flex;
     align-items: center;
-    gap: var(--astra-space-2);
+    gap: var(--astra-space-3);
     color: var(--astra-color-fg-muted);
     font-size: var(--astra-text-sm);
     cursor: pointer;

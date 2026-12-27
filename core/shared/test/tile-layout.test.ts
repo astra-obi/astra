@@ -320,12 +320,15 @@ describe("BlockTileLayout for an AHU", () => {
     assert.equal(air(10, RET), id(points, "rat"));
   });
 
-  test("draws a packaged unit's DX cooling and heating as coils, and its space past the outlet", () => {
+  test("draws a packaged unit's DX cooling and heating as coils", () => {
     const s = layout(PACKAGED, "mech.ahu")!;
     assert.deepEqual(tagsIn(s, 2, PACKAGED), [[3, "oad"], [9, "filter"], [12, "cool"], [15, "heat"], [18, "sf-speed"]]);
-    const space = s.tiles.find((t) => t.tile === "space")!;
-    assert.deepEqual([space.col, space.row, space.slots], [24, SUPPLY, { main: id(PACKAGED, "temp"), sp: id(PACKAGED, "sp") }]);
-    assert.equal(s.cols, 28);
+  });
+
+  test("shows no space, even with a zone temperature, as it feeds none", () => {
+    const s = layout(PACKAGED, "mech.ahu")!;
+    assert.equal(s.tiles.find((t) => t.tile === "space"), undefined);
+    assert.equal(s.cols, 24);
   });
 
   test("badges the filter, the fan, and the duct static for their alarms", () => {

@@ -150,8 +150,9 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
  *
  * Its supply duct runs left to right: outside air in, through
  * its outside damper, then a part for each of `HANDLER_PARTS`
- * it has points for, then out past its discharge sensors. The
- * space it serves comes after the outlet, as for a VAV.
+ * it has points for, then out past its discharge sensors. It
+ * shows no space, as an air handler feeds its terminal units,
+ * not a space.
  *
  * An air handler with a return fan, return air temperature, or
  * return or exhaust damper has a return duct too, above the
@@ -321,23 +322,11 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
     tiles.push({ tile: o.tile, col: o.col, row: o.row ?? row.lane, turn: o.turn ?? 0, slots: { main: o.point.id } });
   }
 
-  // The space it serves, just past the outlet.
-  let cols = lane.length;
-  const zoneTemp = pick(ZONE_TEMP);
-  const zoneSp = pick(ZONE_SP);
-  if (zoneTemp !== undefined || zoneSp !== undefined) {
-    tiles.push({
-      tile: "space", col: cols, row: row.lane, turn: 0, label: spaceName(proj, asset),
-      slots: slots({ main: zoneTemp, sp: zoneSp }),
-    });
-    cols += SPACE_COLS;
-  }
-
   const place = (tags: Tag[], r: number, align: PlacedTag["align"]) =>
     tags.map((t) => ({ col: t.col, row: r, pointId: t.point.id, label: t.label, align }));
   return {
     title: hasReturn ? "Supply and return air" : "Supply air",
-    cols,
+    cols: lane.length,
     rows: hasReturn ? 5 : 3,
     tiles,
     tags: [

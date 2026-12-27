@@ -21,7 +21,7 @@ import { trendGroups, type TrendGroup } from "../trend-groups.ts";
 
 /**
  * The page of one piece of equipment: a breadcrumb of its system,
- * then its nameplate: its type's icon, its type above its name,
+ * then its nameplate: its type, with its icon, above its name,
  * and where it is, its make, model, and serial number. Then
  * cards: its schematic, under what feeds it, with every point's
  * live value under a disclosure; then a chart of the trends of
@@ -50,9 +50,8 @@ export default class AssetPage extends Page {
       <div class="asset">
         ${this.#breadcrumb(asset)}
         <header class="nameplate">
-          <div class="nameplate-icon">${icon(equipIcon(asset.type))}</div>
           <div class="nameplate-title">
-            <p class="nameplate-type">${this.#typeName(asset)}</p>
+            <p class="nameplate-type">${icon(equipIcon(asset.type))}${this.#typeName(asset)}</p>
             <h1>${asset.name}</h1>
           </div>
           ${this.#fields(asset)}
@@ -82,21 +81,22 @@ export default class AssetPage extends Page {
   }
 
   /**
-   * Return its nameplate's fields: the space it is in, then the
-   * manufacturer, model, and serial number it has; null if none.
+   * Return its nameplate's fields, each captioned with an icon:
+   * the space it is in, then the manufacturer, model, and serial
+   * number it has; null if none.
    */
   #fields(asset: Asset): HTMLElement | null {
     const proj = this.cx.proj();
     const defs = this.cx.typeDefs().assetProps;
     const space = asset.parentSpaceId === undefined ? undefined : proj.space(asset.parentSpaceId);
     const fields = [
-      ...space === undefined ? [] : [["Located in", space.name]],
-      ...FIELDS.filter((id) => (asset.props[id] ?? "") !== "")
-        .map((id) => [defs.find((d) => d.id === id)?.name ?? id, asset.props[id]]),
+      ...space === undefined ? [] : [["map-pin", "Located in", space.name]],
+      ...Object.entries(FIELDS).filter(([id]) => (asset.props[id] ?? "") !== "")
+        .map(([id, iconName]) => [iconName, defs.find((d) => d.id === id)?.name ?? id, asset.props[id]]),
     ];
-    const rows = fields.map(([name, val]) => html`
+    const rows = fields.map(([iconName, name, val]) => html`
       <div>
-        <dt>${name}</dt>
+        <dt>${icon(iconName)}${name}</dt>
         <dd>${val}</dd>
       </div>`);
     return rows.length === 0 ? null : html`<dl class="nameplate-fields">${rows}</dl>`;
@@ -104,13 +104,13 @@ export default class AssetPage extends Page {
 
   /**
    * Return what feeds it, each a link to its page: "Fed by
-   * AHU-1, Boiler-1"; null if nothing does.
+   * AHU-1 · Boiler-1"; null if nothing does.
    */
   #fedBy(asset: Asset): HTMLElement | null {
     const cx = this.cx;
     const proj = cx.proj();
     const feeds = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
-    const links = feeds.flatMap((a, i) => [i > 0 && ", ", html`<a href="${cx.pageUrl(a.id)}">${a.name}</a>`]);
+    const links = feeds.flatMap((a, i) => [i > 0 && html`<span class="asset-card-sep">·</span>`, html`<a href="${cx.pageUrl(a.id)}">${a.name}</a>`]);
     return feeds.length === 0 ? null : html`<p class="asset-card-sub">Fed by ${links}</p>`;
   }
 
@@ -227,5 +227,12 @@ const MAX_CHARTS = 6;
 /** Most points in one chart. */
 const MAX_SERIES = 4;
 
-/** Ids of the props a nameplate shows, in order. */
-const FIELDS = ["manufacturer", "model", "serial_number"];
+/**
+ * Ids of the props a nameplate shows, in order, each with the
+ * icon of its caption.
+ */
+const FIELDS: Record<string, string> = {
+  manufacturer: "building-factory-2",
+  model: "barcode",
+  serial_number: "hash",
+};
