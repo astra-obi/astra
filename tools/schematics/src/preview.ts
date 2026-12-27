@@ -3,11 +3,12 @@
 
 //
 // Builds the preview page for tiles, so a designer can see them
-// before Astra draws them. It shows a sample VAV and AHU, laid
-// out and drawn the way the app does it, in a few states. Then it shows
-// every tile off and on, with connectors in all four turns and
-// their ports marked. An ext's tiles appear next to the ones
-// they replace. Light and dark are shown side by side.
+// before Astra draws them. It shows a sample VAV, AHU, and
+// board, laid out and drawn the way the app does it, in a few
+// states. Then it shows every tile off and on, with connectors
+// in all four turns and their ports marked. An ext's tiles
+// appear next to the ones they replace. Light and dark are
+// shown side by side.
 //
 // The page uses the app's own tokens and schematic.css, so what
 // it shows is what the app will show.
@@ -62,7 +63,7 @@ export function previewHtml(astra: TileSet, ext?: { dir: string; tiles: TileSet 
 // Samples
 //////////////////////////////////////////////////////////////////////////
 
-/** An asset the preview draws, laid out as the app lays it out. */
+/** An asset the preview draws, as the app lays it out. */
 interface Sample {
   /** Heading above it. */
   title: string;
@@ -94,6 +95,12 @@ interface SamplePoint {
 
   /** Its props, such as `modifier`. */
   props?: Record<string, string>;
+
+  /** Its kind, if not a number. */
+  kind?: "bool";
+
+  /** Its unit, which picks a board's tile for it. */
+  unit?: string;
 }
 
 /** A state to draw a sample in. */
@@ -157,6 +164,26 @@ const SAMPLES: Sample[] = [
       { name: "Dirty filter alarm", on: true, faults: ["Filter alarm"] },
     ],
   },
+  {
+    title: "Chiller, on a board",
+    type: "mech.chiller",
+    points: [
+      { name: "Chiller Enable", type: "enable_cmd", kind: "bool", on: "On", off: "Off" },
+      { name: "Chiller Status", type: "run_sensor", kind: "bool", on: "On", off: "Off" },
+      { name: "CHW Supply Temp", type: "leaving_chilled_water_temp_sensor", unit: "°F", on: "44.2 °F",
+        off: "58.1 °F" },
+      { name: "CHW Return Temp", type: "entering_chilled_water_temp_sensor", unit: "°F", on: "54.6 °F",
+        off: "58.3 °F" },
+      { name: "Chiller Load", type: "load_sensor", unit: "%", on: "62 %", off: "0 %", pct: 0.62 },
+      { name: "Chiller Power", type: "elec_power_sensor", unit: "kW", on: "88.4 kW", off: "0 kW" },
+      { name: "Chiller Alarm", type: "alarm_sensor", kind: "bool", on: "Off", off: "Off" },
+    ],
+    states: [
+      { name: "Off", on: false, faults: [] },
+      { name: "Running", on: true, faults: [] },
+      { name: "Alarm", on: true, faults: ["Chiller Alarm"] },
+    ],
+  },
 ];
 
 /**
@@ -174,7 +201,8 @@ function sampleProj(sample: Sample): Proj {
     sources: [{ id: "s.1", name: sample.title, type: "bacnet", addr: "", enabled: true, bound: true,
       sourceMapId: "sm.1", parentAssetId: "a.1" }],
     sourceMaps: [{ id: "sm.1", name: sample.title, points: sample.points.map((p, i) => ({
-      id: i + 1, name: p.name, type: p.type, addr: "", kind: "num" as const, writable: false, props: p.props ?? {},
+      id: i + 1, name: p.name, type: p.type, addr: "", kind: p.kind ?? "num", unit: p.unit, writable: false,
+      props: p.props ?? {},
     })) }],
   });
 }
@@ -212,7 +240,9 @@ function drawSample(tiles: TileSet, sample: Sample, state: SampleState): string 
 //////////////////////////////////////////////////////////////////////////
 
 /** Tones the tile rows show each tile in while on. */
-const TONES: Record<string, SchematicTone> = { fan: "run", coil: "heat", "mixing-box": "return" };
+const TONES: Record<string, SchematicTone> = {
+  fan: "run", coil: "heat", "mixing-box": "return", device: "run", lamp: "run", gauge: "run",
+};
 
 /** Return a row showing `tile` in each state and turn. */
 function tileRow(tile: Tile, spec: TileSpec): string {

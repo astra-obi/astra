@@ -28,6 +28,10 @@ Keep the rotor circular and the discharge housing stationary.
 Probes point down to their readings. On a return duct, whose
 readings are above it, Astra turns them to point up.
 
+A board's wire is a single 2 wide line in `conduit`, along the
+middle of its cells. The device, lamps, gauges, and readings sit
+on it, centred, with the wire running into each from its sides.
+
 The space summary comes after the outlet, where the air goes:
 three captions with their values, stacked and centred on the
 duct. "Served space" over the space's name, "Space temp." over
@@ -58,8 +62,8 @@ its own row.
 2. Name each layer that moves or shows data after its role (below).
 3. Save it as `tiles/{name}.svg`, using the name from its spec.
 4. Run `npm run schematics` and open `var/schematics-preview.html`. It
-   shows a sample VAV and AHU drawn as the app draws them, off,
-   running, and with a fault. Below that is each tile off and on,
+   shows a sample VAV, AHU, and board drawn as the app draws them,
+   off, running, and with a fault. Below that is each tile off and on,
    rotated if it rotates, with its ports marked.
 
 Connectors, like duct elbows, are drawn once and rotated to fit, so

@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { alarmPoints, pickPoint } from "../src/internal/pick-point.ts";
+import { alarmPoints, pickEach, pickPoint } from "../src/internal/pick-point.ts";
 import type { Point } from "../src/model.ts";
 
 /** Return a number point with type `type` and props `props`. */
@@ -57,5 +57,28 @@ describe("alarmPoints", () => {
       pt("other", "fan_run_sensor", { modifier: "alarm" }),
     ];
     assert.deepEqual(alarmPoints(points, ["discharge_air_flow_sensor"]).map((p) => p.id), ["alarm"]);
+  });
+});
+
+describe("pickEach", () => {
+  test("picks one of each kind, in the order the kinds appear", () => {
+    const points = [
+      pt("temp-local", "zone_air_temp_sensor", { modifier: "local" }),
+      pt("flow", "discharge_air_flow_sensor"),
+      pt("temp", "zone_air_temp_sensor", { modifier: "effective" }),
+      pt("flow-max", "discharge_air_flow_sensor", { limit: "max" }),
+    ];
+    assert.deepEqual(pickEach(points).map((p) => p.id), ["temp", "flow"]);
+  });
+
+  test("keeps a point for each mode or stage apart", () => {
+    const points = [pt("cool", "zone_air_temp_setpoint", { mode: "cooling" }),
+      pt("heat", "zone_air_temp_setpoint", { mode: "heating" })];
+    assert.deepEqual(pickEach(points).map((p) => p.id), ["cool", "heat"]);
+  });
+
+  test("leaves out a command if it has its sensor", () => {
+    const points = [pt("cmd", "damper_cmd"), pt("pos", "damper_sensor"), pt("run", "fan_run_cmd")];
+    assert.deepEqual(pickEach(points).map((p) => p.id), ["pos", "run"]);
   });
 });

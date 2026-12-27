@@ -3,8 +3,8 @@
 How Astra draws equipment: a schematic, a diagram of an asset with its
 live values in place, its parts moving and coloured by state. Status:
 being built. A VAV, CAV, AHU, RTU, DOAS, or MAU shows a live schematic
-on its asset page; other types show a placeholder until their layouts
-are built.
+on its asset page, and every other type shows a board until its own
+layout is built.
 
 A schematic is not drawn by hand for each asset. Astra assembles it from
 tiles, small SVG drawings of parts, such as a damper, a fan, a coil, or a
@@ -39,7 +39,7 @@ them. A tile has no place for value tags: the layout puts each tag in a
 band, beside the tile it belongs to.
 
 Connectors are tiles too: duct, pipe, and bus, each with straight, elbow,
-tee, and header pieces. What a connector carries sets its tone, not its
+tee, and header pieces, and a board's wire. What a connector carries sets its tone, not its
 artwork: air (supply, return, outside, exhaust), water (chilled, hot,
 condenser), or power.
 
@@ -156,12 +156,36 @@ tile takes the power tone; a breaker shows its state by its handle.
 
 ### Board
 
-A board is for what has no flow to follow: a row of tiles on the grid,
-the device's own first, then one for each of its outputs or readings.
+A board is for what has no flow to follow: one row of tiles on the grid,
+the device first, then a wire from it past a tile for each of its
+readings.
 
 ```
-[ Controller ]  [ Zone 1  ● On  80% ]  [ Zone 2  ○ Off ]  [ Occupied ]  [ 420 lx ]
+          Chiller Enable          CHW Return Temp          Chiller Load
+               Off                    66.1 °F                  0 %
+ [▣]───────────(●)───────[−]────────────[−]───────[−]─────────[▯]
+Chiller Status        CHW Supply Temp       CHW Supply Temp SP
+     Off                  65.1 °F                44 °F
 ```
+
+- The device takes the asset's run status, so it lights while the asset
+  runs, and its status is tagged below it. Its first alarm or fault
+  badges it.
+- A point that is on or off is a lamp, lit while on. A percent is a
+  gauge, filled to its value. Any other value is a reading.
+- Readings are three cells apart, and their tags take turns above and
+  below the wire, so tags in a row are six cells apart and a point's
+  own name fits as its caption. A name too long even for that is cut
+  short.
+- It shows one point of each kind the asset has, picked by the rules of
+  [Points](#points), in the asset's order, up to six; the rest are in
+  the list of every point under it.
+
+A board is the layout of every asset type without another, so each asset
+has a schematic, and of every type whose own layout isn't built yet, such
+as a chiller until the water layout is.
+
+Later, a board may know some kinds better, as these:
 
 | Kind                       | Tiles                                                                                      |
 |----------------------------|--------------------------------------------------------------------------------------------|
@@ -169,10 +193,6 @@ the device's own first, then one for each of its outputs or readings.
 | Luminaire                  | the fixture: its level, colour temperature, emergency test                                 |
 | IAQ, sensor, thermostat    | one per reading: CO2, PM2.5, TVOC, temperature, humidity; with a setpoint where it has one |
 | Fire, security, leak, gas  | the device, and its state: normal, alarm, or fault                                         |
-| Any other type             | one per point type the asset has, by the rules of [Points](#points)                        |
-
-A board is the layout of every asset type without another, so each asset
-has a schematic.
 
 ## Points
 
@@ -485,14 +505,16 @@ changes "hot" changes "heat" too, unless it sets both.
 
 The layout picks a tile's tone by these rules:
 
-| Tile                       | Tone                                                  |
-|----------------------------|-------------------------------------------------------|
-| A duct, or a damper in one | the air it carries: every duct of a VAV is `supply`   |
-| A pipe                     | the water it carries: `chilled`, `hot`, `condenser`   |
-| A bus                      | `power`                                               |
-| A fan, pump, or compressor | `run`                                                 |
-| A coil                     | `heat` or `cool`, by the type of its valve's point    |
-| An overlay: a probe, space | none                                                  |
+| Tile                             | Tone                                                |
+|----------------------------------|-----------------------------------------------------|
+| A duct, or a damper in one       | the air it carries: every duct of a VAV is `supply` |
+| A pipe                           | the water it carries: `chilled`, `hot`, `condenser` |
+| A bus                            | `power`                                             |
+| A fan, pump, or compressor       | `run`                                               |
+| A coil                           | `heat` or `cool`, by the type of its valve's point  |
+| A board's device, lamp, or gauge | `run`                                               |
+| A board's wire, or a reading     | none                                                |
+| An overlay: a probe, space       | none                                                |
 
 ### Marks
 

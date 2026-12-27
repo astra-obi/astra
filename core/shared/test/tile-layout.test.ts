@@ -193,9 +193,8 @@ describe("BlockTileLayout for a VAV", () => {
     }
   });
 
-  test("a CAV is laid out as a VAV is, and other types not yet", () => {
+  test("a CAV is laid out as a VAV is", () => {
     assert.deepEqual(layout(TRANE, "mech.cav"), layout(TRANE));
-    assert.equal(layout(TRANE, "mech.chiller"), undefined);
   });
 
   test("every schematic it lays out draws with Astra's tiles", () => {
@@ -388,6 +387,116 @@ describe("BlockTileLayout for an AHU", () => {
     const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
     for (const points of [BUILT_UP, PACKAGED, OUTSIDE_ONLY, []]) {
       assert.doesNotThrow(() => drawSchematic(layout(points, "mech.ahu")!, tiles));
+    }
+  });
+});
+
+/** Return a point that is on or off, named `name`, of type `type`. */
+function onOff(name: string, type: string): Omit<SourceMapPoint, "id"> {
+  return { ...pt(name, type), kind: "bool" };
+}
+
+/** Return a number point named `name`, of type `type`, in `unit`. */
+function num(name: string, type: string, unit: string): Omit<SourceMapPoint, "id"> {
+  return { ...pt(name, type), unit };
+}
+
+/** A chilled water pump's points, as Lumon has them. */
+const PUMP = [
+  onOff("Pump Command", "pump_run_cmd"),
+  onOff("Pump Status", "pump_run_sensor"),
+  num("Pump Speed", "pump_speed_cmd", "%"),
+  num("CHW Differential Pressure", "chilled_water_diff_pressure_sensor", "psi"),
+];
+
+/** A chiller's points, as Lumon has them. */
+const CHILLER = [
+  onOff("Chiller Enable", "enable_cmd"),
+  onOff("Chiller Status", "run_sensor"),
+  num("CHW Supply Temp", "leaving_chilled_water_temp_sensor", "°F"),
+  num("CHW Supply Temp Setpoint", "leaving_chilled_water_temp_setpoint", "°F"),
+  num("CHW Return Temp", "entering_chilled_water_temp_sensor", "°F"),
+  num("Chiller Load", "load_sensor", "%"),
+  onOff("Chiller Alarm", "alarm_sensor"),
+];
+
+/** An IAQ sensor's points, as Lumon has them. */
+const IAQ = [
+  num("Temperature", "air_temp_sensor", "°F"),
+  num("Humidity", "air_humidity_sensor", "%"),
+  num("CO₂", "co2_sensor", "ppm"),
+  num("PM2.5", "pm25_sensor", "μg/m³"),
+  num("PM10", "pm10_sensor", "μg/m³"),
+  num("TVOC", "tvoc_sensor", "ppb"),
+];
+
+/** Return the tiles of `s` along the wire, as [col, name]. */
+function line(s: Schematic): [number, string][] {
+  return s.tiles.filter((t) => t.row === 1 && t.tile !== "alarm").sort((a, b) => a.col - b.col)
+    .map((t) => [t.col, t.tile]);
+}
+
+describe("BlockTileLayout for a board", () => {
+  test("a type with no layout of its own gets a board", () => {
+    assert.equal(layout(CHILLER, "mech.chiller")?.title, "Status and readings");
+    assert.equal(layout(IAQ, "mech.iaq")?.title, "Readings");
+  });
+
+  test("draws the device, then a wire past a tile for each reading", () => {
+    const s = layout(PUMP, "mech.pump")!;
+    assert.deepEqual(line(s), [[0, "device"], [1, "wire"], [2, "wire"], [3, "gauge"], [4, "wire"], [5, "wire"],
+      [6, "reading"]]);
+    assert.deepEqual([s.cols, s.rows], [7, 3]);
+  });
+
+  test("the device shows its run status, tagged below it", () => {
+    const s = layout(PUMP, "mech.pump")!;
+    assert.equal(s.tiles[0].slots.main, id(PUMP, "Pump Status"));
+    assert.deepEqual(s.tags[0], { col: 0, row: 2, pointId: id(PUMP, "Pump Status"), label: "Pump Status",
+      align: "top" });
+  });
+
+  test("readings' tags take turns above and below the wire", () => {
+    const s = layout(IAQ, "mech.iaq")!;
+    assert.deepEqual(s.tags.map((t) => [t.col, t.row, t.align]), [
+      [3, 0, "bottom"], [6, 2, "top"], [9, 0, "bottom"], [12, 2, "top"], [15, 0, "bottom"], [18, 2, "top"],
+    ]);
+  });
+
+  test("an on or off point is a lamp, and an alarm badges the device", () => {
+    const s = layout(CHILLER, "mech.chiller")!;
+    assert.deepEqual(line(s).filter(([, t]) => t !== "wire").map(([, t]) => t),
+      ["device", "lamp", "reading", "reading", "reading", "gauge"]);
+    const alarm = s.tiles.find((t) => t.tile === "alarm")!;
+    assert.deepEqual([alarm.col, alarm.slots.main], [0, id(CHILLER, "Chiller Alarm")]);
+    assert.ok(!s.tags.some((t) => t.label === "Chiller Alarm"));
+  });
+
+  test("a fault badges the device too", () => {
+    const points = [onOff("Fan Status", "fan_run_sensor"), onOff("VFD Fault", "fault_sensor")];
+    const s = layout(points, "mech.fan")!;
+    assert.deepEqual(s.tiles.filter((t) => t.tile === "alarm").map((t) => t.slots.main), [id(points, "VFD Fault")]);
+    assert.equal(s.tags.length, 1);
+  });
+
+  test("shows at most six readings, and cuts a long name short", () => {
+    const many = Array.from({ length: 12 }, (_, i) => num(`Reading ${i} with a very long name indeed`,
+      `type_${i}_sensor`, "V"));
+    const s = layout(many, "generic")!;
+    assert.equal(s.tags.length, 6);
+    assert.equal(s.tags[0].label, "Reading 0 with a very long…");
+  });
+
+  test("one with no points is only the device", () => {
+    const s = layout([], "generic")!;
+    assert.deepEqual([s.title, s.cols, s.tags.length], ["No readings", 1, 0]);
+    assert.deepEqual(line(s), [[0, "device"]]);
+  });
+
+  test("every board it lays out draws with Astra's tiles", () => {
+    const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
+    for (const points of [PUMP, CHILLER, IAQ, []]) {
+      assert.doesNotThrow(() => drawSchematic(layout(points, "mech.chiller")!, tiles));
     }
   });
 });

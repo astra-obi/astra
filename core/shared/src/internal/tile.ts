@@ -91,7 +91,7 @@ export interface TilePort {
    * What flows through it. A port only joins another port of the
    * same kind.
    */
-  kind: "duct" | "pipe" | "bus";
+  kind: "duct" | "pipe" | "bus" | "wire";
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -140,6 +140,9 @@ export const TILE_SWATCHES = {
 /** Return a duct port on side `side`, at cell `at`. */
 const duct = (side: TilePort["side"], at = 0): TilePort => ({ side, at, kind: "duct" });
 
+/** Return a wire port on side `side`, at cell `at`. */
+const wire = (side: TilePort["side"], at = 0): TilePort => ({ side, at, kind: "wire" });
+
 /** Specs for every tile Astra ships. */
 export const TILE_SPECS: readonly TileSpec[] = [
   { name: "duct", kind: "connector", cols: 1, rows: 1, ports: [duct("left"), duct("right")], roles: ["flow"],
@@ -161,6 +164,16 @@ export const TILE_SPECS: readonly TileSpec[] = [
   { name: "mixing-box", kind: "part", cols: 1, rows: 3,
     ports: [duct("left"), duct("right"), duct("left", 2), duct("right", 2)], roles: ["flow", "turn", "if"],
     desc: "Mixing box, where return air comes down through its damper into the supply" },
+  { name: "device", kind: "part", cols: 1, rows: 1, ports: [wire("right")], roles: [],
+    desc: "Device, lit while it runs" },
+  { name: "wire", kind: "connector", cols: 1, rows: 1, ports: [wire("left"), wire("right")], roles: [],
+    desc: "Line from a device to its readings" },
+  { name: "lamp", kind: "part", cols: 1, rows: 1, ports: [wire("left"), wire("right")], roles: [],
+    desc: "Lamp, lit while its point is on" },
+  { name: "gauge", kind: "part", cols: 1, rows: 1, ports: [wire("left"), wire("right")], roles: ["fill"],
+    desc: "Gauge, filled to its percent" },
+  { name: "reading", kind: "part", cols: 1, rows: 1, ports: [wire("left"), wire("right")], roles: [],
+    desc: "Reading, such as a temperature" },
   { name: "space", kind: "overlay", cols: 4, rows: 1, ports: [], roles: ["label", "val"],
     desc: "Space name, temperature and setpoint" },
   { name: "probe", kind: "overlay", cols: 1, rows: 1, ports: [], roles: [],

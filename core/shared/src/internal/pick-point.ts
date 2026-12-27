@@ -39,6 +39,37 @@ export function alarmPoints(points: readonly Point[], types: readonly string[]):
 }
 
 /**
+ * Return the point a schematic shows of each kind in `points`,
+ * in the order the kinds first appear, chosen as `pickPoint`
+ * chooses. Points are one kind if they share a type, mode,
+ * stage, and direction. A command is left out if `points` has
+ * its sensor too, such as "damper_cmd" beside "damper_sensor".
+ */
+export function pickEach(points: readonly Point[]): Point[] {
+  const main = points.filter(isMain);
+  const best = new Map<string, Point>();
+  for (const p of main) {
+    if (hasSensor(p, main)) continue;
+    const key = [p.type, p.props.mode, p.props.stage, p.props.direction].join("|");
+    const had = best.get(key);
+    if (had === undefined || rank(p) < rank(had)) best.set(key, p);
+  }
+  return [...best.values()];
+}
+
+/**
+ * Return true if point `p` is a command, such as "damper_cmd",
+ * and `points` has its sensor too: "damper_sensor", or for a
+ * speed, "fan_speed_feedback_sensor".
+ */
+function hasSensor(p: Point, points: readonly Point[]): boolean {
+  if (!p.type.endsWith("_cmd")) return false;
+  const base = p.type.slice(0, -"_cmd".length);
+  const sensors = [`${base}_sensor`, `${base}_feedback_sensor`];
+  return points.some((x) => sensors.includes(x.type));
+}
+
+/**
  * Return true if point `p` might be what a schematic shows: not
  * an alarm, a limit, an offset, a runtime, a simulation, or a
  * setpoint for when a space is empty or on standby.

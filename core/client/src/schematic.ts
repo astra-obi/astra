@@ -116,7 +116,8 @@ export function schematic(cx: AppContext, asset: Asset): HTMLElement | null {
  * drawn, so the space's column is cut to fit its text, and the
  * drawing ends where its text does. Tags' text does too, so
  * the rows above and below the duct are cut to what is drawn
- * in them.
+ * in them, and the drawing widens for a tag whose text hangs
+ * past either end.
  */
 function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   const space = laid.tiles.find((t) => t.tile === "space");
@@ -130,8 +131,16 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   const gap = box?.x ?? 0;
   const text = (box?.width ?? 0) * was + TEXT_PAD;
 
-  const k = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (figure.clientWidth - text) / (before + gap)));
-  const width = before + gap + text / k;
+  // Tags' text that hangs past the left or right of the grid, in
+  // pixels, as a tag on the first or last column's does.
+  const drawnWas = svg.getBBox();
+  const end = before + gap + (box?.width ?? 0);
+  const hang = (units: number) => units <= 0 ? 0 : units * was + TEXT_PAD;
+  const left = hang(-drawnWas.x);
+  const right = hang(drawnWas.x + drawnWas.width - end);
+
+  const k = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (figure.clientWidth - text - left - right) / (before + gap)));
+  const width = before + gap + (text + left + right) / k;
   svg.style.setProperty("--k", String(k));
 
   // What is drawn, top to bottom, with its text at the new size;
@@ -140,7 +149,7 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   const pad = TEXT_PAD / k;
   const top = drawn.height === 0 ? 0 : drawn.y - pad;
   const bottom = drawn.height === 0 ? height : drawn.y + drawn.height + pad;
-  svg.setAttribute("viewBox", `0 ${top} ${width} ${bottom - top}`);
+  svg.setAttribute("viewBox", `${-left / k} ${top} ${width} ${bottom - top}`);
   svg.style.width = `${width * k}px`;
   svg.style.height = `${(bottom - top) * k}px`;
 }
@@ -239,7 +248,8 @@ function valText(p: Point, v: PointVal): string {
   if (state !== undefined) return state.name;
   if (p.kind === "bool") return v.val === 0 ? "Off" : "On";
   if (p.kind === "enum") return String(v.val);
-  const n = v.val.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  // Rounded first, so a small negative value shows as 0, not -0.
+  const n = (Math.round(v.val * 10) / 10 || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
   return p.unit ? `${n} ${p.unit}` : n;
 }
 

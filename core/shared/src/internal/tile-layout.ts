@@ -4,6 +4,7 @@
 import type { Asset } from "../model.ts";
 import type { Proj } from "../proj.ts";
 import { handlerLayout, terminalLayout } from "./air-layout.ts";
+import { boardLayout } from "./board-layout.ts";
 import type { Schematic } from "./schematic.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -32,12 +33,12 @@ export interface TileLayout {
  * Astra's tile layout, named for the block model it reads. It
  * picks a layout by the asset's type, and lays it out by general
  * rules from the asset's points, so a schematic is usually right
- * but is never an as-built drawing.
+ * but is never an as-built drawing. A type with no layout of its
+ * own gets a board, so every asset has a schematic.
  */
 export class BlockTileLayout implements TileLayout {
   layout(proj: Proj, asset: Asset): Schematic | undefined {
-    const layout = LAYOUTS[asset.type];
-    if (layout === undefined) return undefined;
+    const layout = LAYOUTS[asset.type] ?? boardLayout;
     const points = asset.sourceIds.flatMap((id) => proj.points(id));
     return layout(proj, asset, points);
   }
