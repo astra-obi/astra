@@ -401,18 +401,21 @@
     line-height: 1.2;
   }
 
-  /* the fields: an icon and caption over each value, side by
-     side, with a rule between them */
+  /* the fields: each value after its icon, side by side, with a
+     rule between them; captions are for screen readers only */
 
   .nameplate-fields {
     display: flex;
     flex-wrap: wrap;
-    row-gap: var(--astra-space-4);
+    row-gap: var(--astra-space-3);
     margin: 0;
   }
 
   .nameplate-fields > div {
-    padding: 0 var(--astra-space-6);
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-3);
+    padding: 0 var(--astra-space-5);
   }
 
   .nameplate-fields > div:first-child {
@@ -429,10 +432,16 @@
 
   .nameplate-fields dt {
     display: flex;
-    align-items: center;
-    gap: var(--astra-space-3);
     color: var(--astra-color-fg-muted);
-    font-size: var(--astra-text-sm);
+  }
+
+  .nameplate-caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .nameplate-type .astra-icon,
@@ -443,7 +452,7 @@
   }
 
   .nameplate-fields dd {
-    margin: var(--astra-space-2) 0 0;
+    margin: 0;
     font-size: var(--astra-text-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -475,26 +484,6 @@
     line-height: 1.3;
   }
 
-  .asset-card-sub {
-    margin: var(--astra-space-1) 0 0;
-    color: var(--astra-color-fg-muted);
-    font-size: var(--astra-text-sm);
-  }
-
-  .asset-card-sub a {
-    color: var(--astra-color-accent);
-    text-decoration: none;
-  }
-
-  /* the dot between two links */
-  .asset-card-sep {
-    margin: 0 var(--astra-space-3);
-  }
-
-  .asset-card-sub a:hover {
-    text-decoration: underline;
-  }
-
   /* schematic: the drawing, or an empty stage where it will go,
      saying so, with the live values it will show tucked below */
 
@@ -524,51 +513,114 @@
     height: 40px;
   }
 
-  .asset-schematic .live-vals {
+  .asset-schematic > .live-vals {
     margin-top: var(--astra-space-5);
   }
 
-  .asset-points {
+  /* below the schematic: Connections and Points, toggles side
+     by side, then the list of whichever is open */
+
+  .asset-more {
     margin-top: var(--astra-space-5);
     padding-top: var(--astra-space-4);
     border-top: 1px solid var(--astra-color-border);
   }
 
-  .asset-points summary {
+  .asset-more-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--astra-space-3) var(--astra-space-7);
+  }
+
+  .asset-more-toggle {
     display: inline-flex;
     align-items: center;
     gap: var(--astra-space-3);
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--astra-color-fg-muted);
+    font: inherit;
     font-size: var(--astra-text-sm);
     cursor: pointer;
-    list-style: none;
   }
 
-  .asset-points summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .asset-points summary:hover {
+  .asset-more-toggle:hover,
+  .asset-more-toggle[aria-expanded="true"] {
     color: var(--astra-color-fg);
   }
 
-  .asset-points summary .astra-icon {
+  .asset-more-toggle .astra-icon {
     width: 16px;
     height: 16px;
     transition: transform 0.15s;
   }
 
-  .asset-points[open] summary .astra-icon {
+  .asset-more-toggle[aria-expanded="true"] .astra-icon {
     transform: rotate(90deg);
   }
 
-  .asset-points-count {
+  .asset-more-count {
     color: var(--astra-color-fg-muted);
     font-variant-numeric: tabular-nums;
   }
 
-  .asset-points .live-vals {
+  .asset-more-panel {
     margin-top: var(--astra-space-4);
+  }
+
+  /* connections: what feeds the asset and what it feeds, each a
+     list of links in as many columns as fit */
+
+  .asset-connections {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--astra-space-5) var(--astra-space-7);
+  }
+
+  .asset-connections h3 {
+    margin: 0 0 var(--astra-space-2);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-xs);
+    font-weight: 500;
+  }
+
+  .asset-connections ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--astra-text-sm);
+  }
+
+  .asset-connections li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--astra-space-4);
+    height: var(--astra-row-height-compact);
+    border-bottom: 1px solid var(--astra-color-border);
+  }
+
+  .asset-connections a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--astra-space-3);
+    color: var(--astra-color-accent);
+    text-decoration: none;
+  }
+
+  .asset-connections a:hover {
+    text-decoration: underline;
+  }
+
+  .asset-connections .astra-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .asset-connections-type {
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-xs);
   }
 
   .live-vals-none {

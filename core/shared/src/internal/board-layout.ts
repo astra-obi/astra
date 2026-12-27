@@ -59,6 +59,7 @@ export function boardLayout(_proj: Proj, _asset: Asset, points: readonly Point[]
     rows: 3,
     tiles,
     tags,
+    links: [],
   };
 }
 

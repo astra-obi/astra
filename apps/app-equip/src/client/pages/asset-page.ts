@@ -23,10 +23,11 @@ import { trendGroups, type TrendGroup } from "../trend-groups.ts";
  * The page of one piece of equipment: a breadcrumb of its system,
  * then its nameplate: its type, with its icon, above its name,
  * and where it is, its make, model, and serial number. Then
- * cards: its schematic, under what feeds it, with every point's
- * live value under a disclosure; then a chart of the trends of
- * the schematic's points for each unit, over a range picked for
- * them all.
+ * cards: its schematic, with what feeds it drawn where it joins,
+ * and below it, its connections and every point's live value,
+ * each shown on demand; then a chart of the trends of the
+ * schematic's points for each unit, over a range picked for them
+ * all.
  */
 export default class AssetPage extends Page {
 
@@ -81,9 +82,10 @@ export default class AssetPage extends Page {
   }
 
   /**
-   * Return its nameplate's fields, each captioned with an icon:
-   * the space it is in, then the manufacturer, model, and serial
-   * number it has; null if none.
+   * Return its nameplate's fields, each its value after an icon,
+   * with its caption only for screen readers: the space it is
+   * in, then the manufacturer, model, and serial number it has;
+   * null if none.
    */
   #fields(asset: Asset): HTMLElement | null {
     const proj = this.cx.proj();
@@ -96,70 +98,94 @@ export default class AssetPage extends Page {
     ];
     const rows = fields.map(([iconName, name, val]) => html`
       <div>
-        <dt>${icon(iconName)}${name}</dt>
+        <dt>${icon(iconName)}<span class="nameplate-caption">${name}</span></dt>
         <dd>${val}</dd>
       </div>`);
     return rows.length === 0 ? null : html`<dl class="nameplate-fields">${rows}</dl>`;
   }
 
   /**
-   * Return what feeds it, each a link to its page: "Fed by
-   * AHU-1 · Boiler-1"; null if nothing does.
-   */
-  #fedBy(asset: Asset): HTMLElement | null {
-    const cx = this.cx;
-    const proj = cx.proj();
-    const feeds = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
-    const links = feeds.flatMap((a, i) => [i > 0 && html`<span class="asset-card-sep">·</span>`, html`<a href="${cx.pageUrl(a.id)}">${a.name}</a>`]);
-    return feeds.length === 0 ? null : html`<p class="asset-card-sub">Fed by ${links}</p>`;
-  }
-
-  /**
-   * Return a card of the asset's schematic, headed by what it
-   * shows and what feeds the asset, then a disclosure with the
-   * live value of each of its points. A type with no schematic
-   * yet gets an empty stage saying one is coming, with the live
-   * values of `points`, the ones its schematic will show.
+   * Return a card of the asset's schematic, with what feeds it
+   * linked where it joins, then its connections and the live
+   * value of each of its points, each shown on demand. A type
+   * with no schematic yet gets an empty stage saying one is
+   * coming, with the live values of `points`, the ones its
+   * schematic will show.
    */
   #schematic(asset: Asset, points: readonly Point[]): HTMLElement {
-    const drawn = schematic(this.cx, asset);
+    const cx = this.cx;
+    const drawn = schematic(cx, asset, { href: (a) => cx.pageUrl(a.id) });
     const stage = drawn ?? html`
       <div class="asset-schematic-stage">
         <div class="asset-schematic-icon">${icon(equipIcon(asset.type))}</div>
         <p class="astra-overline">Schematics coming soon</p>
       </div>`;
     return html`
-      <section class="asset-card asset-schematic">
-        <header class="asset-card-head">
-          <div>
-            <h2>${drawn?.getAttribute("aria-label") ?? "Equipment"}</h2>
-            ${this.#fedBy(asset)}
-          </div>
-        </header>
+      <section class="asset-card asset-schematic" aria-label="${drawn?.getAttribute("aria-label") ?? "Equipment"}">
         ${stage}
-        ${drawn === null && liveVals(this.cx, asset, points)}
-        ${this.#allPoints(asset)}
+        ${drawn === null && liveVals(cx, asset, points)}
+        ${this.#more(asset)}
       </section>`;
   }
 
   /**
-   * Return a disclosure, closed at first, listing every point of
-   * the asset with its live value. Its values are only watched
-   * once it is opened.
+   * Return a row of toggles, Connections and Points, each with
+   * its count, which show their list below them, one at a time.
+   * Points' live values are only watched once shown.
    */
-  #allPoints(asset: Asset): HTMLElement {
+  #more(asset: Asset): HTMLElement {
     const proj = this.cx.proj();
     const points = asset.sourceIds.flatMap((id) => proj.points(id));
-    const elem = html`
-      <details class="asset-points">
-        <summary>${icon("chevron-right")}Points <span class="asset-points-count">${points.length}</span></summary>
-      </details>`;
-    elem.addEventListener("toggle", () => {
-      if (elem.matches("[open]") && elem.children.length === 1) {
-        elem.append(liveVals(this.cx, asset, points));
-      }
+    const feeds = proj.assets().filter((a) => a.fedByAssetIds.includes(asset.id)).toArray();
+    const fedBy = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
+    const panels = [
+      { name: "Connections", count: fedBy.length + feeds.length, make: () => this.#connections(fedBy, feeds) },
+      { name: "Points", count: points.length, make: () => liveVals(this.cx, asset, points) },
+    ];
+    const panel = html`<div class="asset-more-panel" hidden></div>`;
+    const made = new Map<string, Node>();
+    const toggles = panels.map((p) => {
+      const button = html`
+        <button type="button" class="asset-more-toggle" aria-expanded="false">
+          ${icon("chevron-right")}${p.name} <span class="asset-more-count">${p.count}</span>
+        </button>` as HTMLButtonElement;
+      button.addEventListener("click", () => {
+        const open = button.getAttribute("aria-expanded") !== "true";
+        for (const b of toggles) b.setAttribute("aria-expanded", "false");
+        button.setAttribute("aria-expanded", String(open));
+        if (!made.has(p.name)) made.set(p.name, p.make());
+        panel.replaceChildren(...open ? [made.get(p.name)!] : []);
+        panel.hidden = !open;
+      });
+      return button;
     });
-    return elem;
+    return html`
+      <div class="asset-more">
+        <div class="asset-more-toggles">${toggles}</div>
+        ${panel}
+      </div>`;
+  }
+
+  /**
+   * Return the lists of what feeds the asset, `fedBy`, and what
+   * it feeds, `feeds`, each a link to its page, by its type's
+   * icon.
+   */
+  #connections(fedBy: readonly Asset[], feeds: readonly Asset[]): HTMLElement {
+    const group = (title: string, assets: readonly Asset[]) => assets.length === 0 ? null : html`
+      <div class="asset-connections-group">
+        <h3>${title}</h3>
+        <ul>
+          ${assets.map((a) => html`
+            <li>
+              <a href="${this.cx.pageUrl(a.id)}">${icon(equipIcon(a.type))}${a.name}</a>
+              <span class="asset-connections-type">${this.#typeName(a)}</span>
+            </li>`)}
+        </ul>
+      </div>`;
+    return fedBy.length + feeds.length === 0
+      ? html`<p class="live-vals-none">Nothing feeds this, and it feeds nothing.</p>`
+      : html`<div class="asset-connections">${group("Fed by", fedBy)}${group("Feeds", feeds)}</div>`;
   }
 
   /**

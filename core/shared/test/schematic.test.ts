@@ -20,7 +20,7 @@ const TILES: TileSet = {
 
 /** Return a schematic of `tiles` on a grid 6 by 3. */
 function schematic(...tiles: PlacedTile[]): Schematic {
-  return { title: "Test", cols: 6, rows: 3, tiles, tags: [] };
+  return { title: "Test", cols: 6, rows: 3, tiles, tags: [], links: [] };
 }
 
 describe("drawSchematic", () => {
@@ -92,6 +92,25 @@ describe("drawSchematic", () => {
     assert.match(svg, /<tspan class="astra-schematic-tag-val" x="0" dy="1.25em">38 %<\/tspan>/);
     assert.match(svg, /data-point="s.1.3" transform="translate\(60 82\)">/);
     assert.match(svg, /dy="1.35em">Airflow<\/tspan><tspan class="astra-schematic-tag-val" x="0" dy="1.25em"><\/tspan>/);
+  });
+
+  test("draws an air link ending just before its inlet, going to its page", () => {
+    const svg = drawSchematic({ ...schematic(), links: [
+      { assetId: "a.2", label: "AHU-1", feeds: "air", col: 0, row: 1, labelCol: 0 },
+    ] }, TILES, { linkHref: (id) => `/equip/${id}` });
+    assert.match(svg, /<g class="astra-schematic-link" data-feeds="air" data-asset="a.2"><a href="\/equip\/a.2" tabindex="-1">/);
+    assert.match(svg, /<g class="astra-schematic-link-label" transform="translate\(-4 60\)">/);
+    assert.match(svg, /data-icon="wind"\/><text class="astra-schematic-link-name">AHU-1<\/text>/);
+  });
+
+  test("hangs a water link below its coil, across to its name, without a link if no page", () => {
+    const svg = drawSchematic({ ...schematic(), links: [
+      { assetId: "a.3", label: "HWP-1", feeds: "water", col: 2, row: 1, labelCol: 1 },
+    ] }, TILES);
+    assert.match(svg, /<line class="astra-schematic-link-stem" x1="100" y1="76" x2="100" y2="84"\/>/);
+    assert.match(svg, /<path class="astra-schematic-link-line" d="M100 84 H60 V90"\/>/);
+    assert.match(svg, /<g class="astra-schematic-link-label" transform="translate\(60 93\)">/);
+    assert.doesNotMatch(svg, /<a /);
   });
 
   test("rejects a tile it doesn't have, or one that doesn't fit", () => {

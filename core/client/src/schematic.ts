@@ -8,6 +8,7 @@ import type { Asset, Point, PointVal } from "@astra-obi/shared/model";
 import type { AppContext } from "./app-context.ts";
 import { html } from "./dom.ts";
 import { fetchJson } from "./fetch-json.ts";
+import { icon } from "./icon.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // schematic
@@ -30,13 +31,19 @@ import { fetchJson } from "./fetch-json.ts";
  * Its `aria-label` says what it shows, such as "Airflow and
  * reheat", which a page may also use as its heading.
  *
+ * What feeds the asset is drawn where it joins: what feeds it
+ * air at its inlet, and what feeds it water under the coil it
+ * serves. Each is a link to `opts.href` of it, if given. Only
+ * the mouse can follow these, so a page should list what feeds
+ * the asset apart too.
+ *
  * The drawing is centred in its container, as large as fits up
  * to twice its own size, while its text stays the page's size.
  * In a container too narrow for its text, it scrolls. Its
  * colours come from the `--astra-schematic-*` tokens, which a
  * theme can override.
  */
-export function schematic(cx: AppContext, asset: Asset): HTMLElement | null {
+export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}): HTMLElement | null {
   const proj = cx.proj();
   const laid = LAYOUT.layout(proj, asset);
   if (laid === undefined) return null;
@@ -86,8 +93,14 @@ export function schematic(cx: AppContext, asset: Asset): HTMLElement | null {
 
   loadTiles().then(
     (tiles) => {
-      elem.innerHTML = drawSchematic(laid, tiles, { label: asset.name });
+      const href = opts.href;
+      const linkHref = href === undefined ? undefined : (id: string) => {
+        const feeder = proj.asset(id);
+        return feeder === undefined ? undefined : href(feeder);
+      };
+      elem.innerHTML = drawSchematic(laid, tiles, { label: asset.name, linkHref });
       const svg = elem.querySelector("svg")!;
+      for (const el of svg.querySelectorAll("[data-icon]")) el.append(...icon(el.getAttribute("data-icon")!).childNodes);
       refit = () => fit(elem, svg, laid);
       new ResizeObserver(refit).observe(elem);
       void document.fonts.ready.then(refit);
@@ -104,6 +117,16 @@ export function schematic(cx: AppContext, asset: Asset): HTMLElement | null {
     },
   );
   return elem;
+}
+
+/** Options for `schematic`. */
+export interface SchematicOpts {
+  /**
+   * Return the URL of an asset's page, which a link to an asset
+   * that feeds this one goes to. Without one, they are drawn as
+   * names only.
+   */
+  href?: (asset: Asset) => string;
 }
 
 /**
@@ -131,17 +154,22 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   const gap = box?.x ?? 0;
   const text = (box?.width ?? 0) * was + TEXT_PAD;
 
-  // Tags' text that hangs past the left or right of the grid, in
-  // pixels, as a tag on the first or last column's does.
+  // Tags' and links' text that hangs past the left or right of
+  // the grid, in pixels, as a tag on the first or last column's
+  // does, or a link before the inlet, with room after it on the
+  // left, as `text` has on the right. Each grows smoothly from
+  // nothing, so a drawing that ends right at the grid's edge
+  // can't flip between two sizes.
+  placeLinks(svg, was);
   const drawnWas = svg.getBBox();
   const end = before + gap + (box?.width ?? 0);
-  const hang = (units: number) => units <= 0 ? 0 : units * was + TEXT_PAD;
-  const left = hang(-drawnWas.x);
-  const right = hang(drawnWas.x + drawnWas.width - end);
+  const left = Math.max(0, -drawnWas.x * was) + TEXT_PAD;
+  const right = Math.max(0, (drawnWas.x + drawnWas.width - end) * was);
 
   const k = Math.min(MAX_SCALE, Math.max(MIN_SCALE, (figure.clientWidth - text - left - right) / (before + gap)));
   const width = before + gap + (text + left + right) / k;
   svg.style.setProperty("--k", String(k));
+  placeLinks(svg, k);
 
   // What is drawn, top to bottom, with its text at the new size;
   // all of the grid if nothing is, as while hidden.
@@ -152,6 +180,83 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   svg.setAttribute("viewBox", `${-left / k} ${top} ${width} ${bottom - top}`);
   svg.style.width = `${width * k}px`;
   svg.style.height = `${(bottom - top) * k}px`;
+}
+
+/**
+ * Place the icon, name, and hover box of each link in `svg`,
+ * drawn at `k` pixels a unit, at the page's text size. An air
+ * link's name ends at its anchor. Water links' names are spaced
+ * by their widths, centred under their coil, each after its
+ * icon. Then if any water link's name would cover a tag, lower
+ * every water link below the tags.
+ */
+function placeLinks(svg: SVGSVGElement, k: number): void {
+  const size = LINK_ICON / k;
+  const gap = LINK_GAP / k;
+  const drops = [...svg.querySelectorAll<SVGGElement>(".astra-schematic-link-drop")];
+  for (const drop of drops) {
+    drop.removeAttribute("transform");
+    const stem = drop.previousElementSibling as SVGLineElement;
+    if (stem.dataset.y2 !== undefined) stem.setAttribute("y2", stem.dataset.y2);
+  }
+  for (const label of svg.querySelectorAll<SVGGElement>(".astra-schematic-link-label")) {
+    const air = label.closest("[data-feeds=air]") !== null;
+    const text = label.querySelector("text")!;
+    text.setAttribute("x", air ? "0" : String((size + gap) / 2));
+    text.setAttribute("text-anchor", air ? "end" : "middle");
+    text.setAttribute("dominant-baseline", air ? "central" : "hanging");
+    const box = text.getBBox();
+    const left = box.x - gap - size;
+    setAttrs(label.querySelector("svg")!, { x: left, y: box.y + (box.height - size) / 2, width: size, height: size });
+    setAttrs(label.querySelector("rect")!, {
+      x: left - 2 * gap, y: box.y - gap, width: box.x + box.width - left + 4 * gap, height: box.height + 2 * gap,
+    });
+  }
+
+  // Space the water links' names by their widths, centred under
+  // their coil, and after the names under the coil before it.
+  let end = -Infinity;
+  const coils = Map.groupBy(drops, (drop) => Number(drop.previousElementSibling!.getAttribute("x1")));
+  for (const [x, group] of [...coils].sort(([a], [b]) => a - b)) {
+    const widths = group.map((d) => Number(d.querySelector("rect")!.getAttribute("width")));
+    const total = widths.reduce((sum, w) => sum + w, 0) + (group.length - 1) * gap;
+    let at = Math.max(x - total / 2, end + gap);
+    group.forEach((drop, i) => {
+      const label = drop.querySelector<SVGGElement>(".astra-schematic-link-label")!;
+      const y = label.transform.baseVal.consolidate()?.matrix.f ?? 0;
+      const across = Number(drop.previousElementSibling!.getAttribute("y2"));
+      const to = at + widths[i] / 2;
+      label.setAttribute("transform", `translate(${to} ${y})`);
+      drop.querySelector("path")!.setAttribute("d", `M${x} ${across} H${to} V${across + 6}`);
+      at += widths[i] + gap;
+    });
+    end = at - gap;
+  }
+
+  // Lower the water links below any tag one would cover, in
+  // pixels on the page, then back in units.
+  const tags = [...svg.querySelectorAll(".astra-schematic-tag")].map((t) => t.getBoundingClientRect());
+  let lower = 0;
+  for (const drop of drops) {
+    const name = drop.querySelector(".astra-schematic-link-label")!.getBoundingClientRect();
+    for (const tag of tags) {
+      const covers = name.left < tag.right && tag.left < name.right && name.top < tag.bottom && tag.top < name.bottom;
+      if (covers) lower = Math.max(lower, tag.bottom - name.top + LINK_GAP);
+    }
+  }
+  const scale = svg.getScreenCTM()?.a ?? 0;
+  if (lower === 0 || scale === 0) return;
+  for (const drop of drops) {
+    drop.setAttribute("transform", `translate(0 ${lower / scale})`);
+    const stem = drop.previousElementSibling as SVGLineElement;
+    stem.dataset.y2 ??= stem.getAttribute("y2")!;
+    stem.setAttribute("y2", String(Number(stem.dataset.y2) + lower / scale));
+  }
+}
+
+/** Set each of `attrs` on `el`. */
+function setAttrs(el: Element, attrs: Record<string, number>): void {
+  for (const [name, val] of Object.entries(attrs)) el.setAttribute(name, String(val));
 }
 
 /**
@@ -276,8 +381,14 @@ const MAX_SCALE = 2;
  */
 const MIN_SCALE = 0.8;
 
-/** Pixels kept after the space's text, so none of it is cut. */
+/** Pixels kept beyond text at either end, so none of it is cut. */
 const TEXT_PAD = 4;
+
+/** Size of a link's icon, in pixels. */
+const LINK_ICON = 14;
+
+/** Pixels between a link's icon and its name. */
+const LINK_GAP = 4;
 
 /** The layout every schematic is laid out by. */
 const LAYOUT = new BlockTileLayout();

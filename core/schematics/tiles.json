@@ -126,7 +126,7 @@
     "name": "space",
     "cols": 4,
     "rows": 1,
-    "svg": "<text x=\"8\" y=\"20\" dy=\"-3.83em\" dominant-baseline=\"central\" font-size=\"12\" class=\"fill-label\">Served space</text><text x=\"8\" y=\"20\" dy=\"-2.31em\" dominant-baseline=\"central\" font-size=\"13\" font-weight=\"600\" class=\"fill-line\" data-role=\"label\">Room 101</text><g data-role=\"if\"><text x=\"8\" y=\"20\" dy=\"-0.67em\" dominant-baseline=\"central\" font-size=\"12\" class=\"fill-label\">Space temp.</text><text x=\"8\" y=\"20\" dy=\"0.62em\" dominant-baseline=\"central\" font-size=\"13\" font-weight=\"600\" class=\"fill-line\" data-role=\"val\">21.9 °C</text></g><g data-role=\"if\" data-slot=\"sp\"><text x=\"8\" y=\"20\" dy=\"2.5em\" dominant-baseline=\"central\" font-size=\"12\" class=\"fill-label\">Setpoint</text><text x=\"8\" y=\"20\" dy=\"3.54em\" dominant-baseline=\"central\" font-size=\"13\" font-weight=\"500\" class=\"fill-line\" data-role=\"val\" data-slot=\"sp\">22.0 °C</text></g>",
+    "svg": "<text x=\"8\" y=\"20\" dy=\"-1.55em\" dominant-baseline=\"central\" font-size=\"12\" font-weight=\"500\" class=\"fill-label\" data-role=\"label\">Room 101</text><g data-role=\"if\"><text x=\"8\" y=\"20\" dominant-baseline=\"central\" font-size=\"13\" font-weight=\"600\" class=\"fill-line\" data-role=\"val\">21.9 °C</text></g><g data-role=\"if\" data-slot=\"sp\"><text x=\"8\" y=\"20\" dy=\"1.6em\" dominant-baseline=\"central\" font-size=\"12\" class=\"fill-label\"><tspan class=\"fill-label\">Set </tspan><tspan class=\"fill-label\" data-role=\"val\" data-slot=\"sp\">22.0 °C</tspan></text></g>",
     "roles": [
       "if",
       "label",

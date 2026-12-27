@@ -303,16 +303,19 @@ export class Router {
     this.#setContent(...page.body);
   }
 
-  /** Follow a plain left click on a link within the current project in the page. */
+  /**
+   * Follow a plain left click on a link within the current
+   * project in the page, in HTML or in an SVG drawing.
+   */
   #onClick = (e: MouseEvent): void => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
       return;
     }
     const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
-    if (!(a instanceof HTMLAnchorElement) || a.target !== "" || a.hasAttribute("download")) {
+    if (a === null || (a.getAttribute("target") ?? "") !== "" || a.hasAttribute("download")) {
       return;
     }
-    const url = new URL(a.href);
+    const url = new URL(a.getAttribute("href")!, location.href);
     const proj = projIdOf(url.pathname);
     if (url.origin !== location.origin || proj === undefined || proj !== projIdOf(location.pathname)) {
       return;

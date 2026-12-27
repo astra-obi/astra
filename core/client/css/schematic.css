@@ -243,6 +243,44 @@
   from { fill: var(--astra-color-accent); }
 }
 
+/*
+ * Links to what feeds the asset, in the accent colour, boxed
+ * while hovered. A water link's line is drawn as quietly as a
+ * probe's.
+ */
+
+.astra-schematic-link-label {
+  color: var(--astra-color-accent);
+}
+
+.astra-schematic-link-name {
+  font-size: calc(12px / var(--k));
+  font-weight: 500;
+  fill: currentColor;
+}
+
+.astra-schematic-link-bg {
+  fill: transparent;
+  stroke: none;
+}
+
+.astra-schematic a:hover .astra-schematic-link-bg {
+  fill: var(--astra-color-selected);
+  stroke: color-mix(in srgb, var(--astra-color-accent) 40%, transparent);
+  stroke-width: calc(1px / var(--k));
+}
+
+.astra-schematic a:hover .astra-schematic-link-name {
+  text-decoration: underline;
+}
+
+.astra-schematic-link-stem,
+.astra-schematic-link-line {
+  fill: none;
+  stroke: var(--astra-schematic-label);
+  stroke-width: calc(1px * var(--sk));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .astra-schematic [data-role] {
     animation: none;

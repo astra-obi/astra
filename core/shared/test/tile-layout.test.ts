@@ -15,18 +15,42 @@ function pt(name: string, type: string, props: Record<string, string> = {}): Omi
   return { name, type, addr: "av.1", kind: "num", writable: false, props };
 }
 
+/** An asset of the test project other than the one laid out. */
+interface Other {
+  /** Its id. */
+  id: string;
+
+  /** Its name. */
+  name: string;
+
+  /** Its Novant type. */
+  type: string;
+
+  /** Ids of the assets that feed it. */
+  fedBy?: string[];
+
+  /** Its props, such as `fluid_loop`. */
+  props?: Record<string, string>;
+}
+
 /**
- * Return the schematic of a VAV with `points`, which serves a
- * space named "Room 101". Its points get ids "s.1.1" on.
+ * Return the schematic of asset "a.1", a VAV unless `type` says
+ * otherwise, with `points`, which serves a space named "Room
+ * 101". Its points get ids "s.1.1" on. It is fed by `fedBy`, of
+ * the project's `others`.
  */
-function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav"): Schematic | undefined {
+function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav", others: Other[] = [],
+  fedBy = others.map((o) => o.id)): Schematic | undefined {
   const proj = new Proj({
     meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [{ id: "sp.1", name: "Room 101", type: "room", parentZoneIds: [], containsAssetIds: [],
       fedByAssetIds: ["a.1"], props: {} }],
-    assets: [{ id: "a.1", name: "VAV-1", type, parentZoneIds: [], fedByAssetIds: [], sourceIds: ["s.1"],
-      props: {} }],
+    assets: [
+      { id: "a.1", name: "VAV-1", type, parentZoneIds: [], fedByAssetIds: fedBy, sourceIds: ["s.1"], props: {} },
+      ...others.map((o) => ({ id: o.id, name: o.name, type: o.type, parentZoneIds: [], fedByAssetIds: o.fedBy ?? [],
+        sourceIds: [], props: o.props ?? {} })),
+    ],
     sources: [{ id: "s.1", name: "VAV-1", type: "bacnet", addr: "", enabled: true, bound: true,
       sourceMapId: "sm.1" }],
     sourceMaps: [{ id: "sm.1", name: "VAV", points: points.map((p, i) => ({ ...p, id: i + 1 })) }],
@@ -391,12 +415,12 @@ describe("BlockTileLayout for an AHU", () => {
   });
 });
 
-/** Return a point that is on or off, named `name`, of type `type`. */
+/** Return an on or off point named `name`, of type `type`. */
 function onOff(name: string, type: string): Omit<SourceMapPoint, "id"> {
   return { ...pt(name, type), kind: "bool" };
 }
 
-/** Return a number point named `name`, of type `type`, in `unit`. */
+/** Return a number point `name`, of type `type`, in `unit`. */
 function num(name: string, type: string, unit: string): Omit<SourceMapPoint, "id"> {
   return { ...pt(name, type), unit };
 }
@@ -498,5 +522,57 @@ describe("BlockTileLayout for a board", () => {
     for (const points of [PUMP, CHILLER, IAQ, []]) {
       assert.doesNotThrow(() => drawSchematic(layout(points, "mech.chiller")!, tiles));
     }
+  });
+});
+
+/** A plant: an AHU, then pumps, named for their loops or not. */
+const PLANT: Other[] = [
+  { id: "a.2", name: "AHU-1", type: "mech.ahu" },
+  { id: "a.3", name: "HWP-1", type: "mech.pump", props: { fluid_loop: "hot_water" } },
+  { id: "a.4", name: "B-1", type: "mech.boiler" },
+  { id: "a.5", name: "HWP-2", type: "mech.pump", fedBy: ["a.4"] },
+  { id: "a.6", name: "CHWP-1", type: "mech.pump", props: { fluid_loop: "chilled_water" } },
+  { id: "a.7", name: "DC-1", type: "mech.dry_cooler" },
+  { id: "a.8", name: "CWP-1", type: "mech.pump", fedBy: ["a.7"] },
+  { id: "a.9", name: "IAQ-1", type: "mech.iaq" },
+];
+
+/** Return the links of `s` as [name, feeds, col, label col]. */
+function links(s: Schematic): [string, string, number, number][] {
+  return s.links.map((l) => [l.label, l.feeds, l.col, l.labelCol]);
+}
+
+describe("BlockTileLayout links what feeds an asset", () => {
+  test("links what feeds a VAV air at its inlet, and hot water under its reheat coil", () => {
+    const s = layout(TRANE, "mech.vav", PLANT, ["a.2", "a.3", "a.5"])!;
+    const coil = s.tiles.find((t) => t.tile === "coil")!.col;
+    assert.deepEqual(links(s), [["AHU-1", "air", 0, 0], ["HWP-1", "water", coil, coil - 1],
+      ["HWP-2", "water", coil, coil + 1]]);
+  });
+
+  test("a pump carries what its loop says, or else what feeds it", () => {
+    const s = layout(TRANE, "mech.vav", PLANT, ["a.5"])!;
+    assert.deepEqual(links(s).map(([name]) => name), ["HWP-2"]);
+  });
+
+  test("leaves out what has nowhere to join", () => {
+    const s = layout(TRANE, "mech.vav", PLANT, ["a.6", "a.8", "a.9"])!;
+    assert.deepEqual(s.links, []);
+  });
+
+  test("links an AHU's hot water to its heating coil, and chilled and condenser water to its cooling coil", () => {
+    const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.6", "a.8"])!;
+    assert.deepEqual(links(s), [["CHWP-1", "water", 12, 11], ["CWP-1", "water", 12, 13], ["HWP-1", "water", 15, 15]]);
+  });
+
+  test("keeps the links under one coil apart from those under the coil before it", () => {
+    const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.5", "a.6", "a.8"])!;
+    assert.deepEqual(links(s).map(([name, , , at]) => [name, at]), [
+      ["CHWP-1", 11], ["CWP-1", 13], ["HWP-1", 15], ["HWP-2", 17],
+    ]);
+  });
+
+  test("a board links nothing", () => {
+    assert.deepEqual(layout(IAQ, "mech.iaq", PLANT)!.links, []);
   });
 });

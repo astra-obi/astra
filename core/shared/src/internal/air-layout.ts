@@ -3,6 +3,7 @@
 
 import type { Asset, Point } from "../model.ts";
 import type { Proj } from "../proj.ts";
+import { feederLinks } from "./feeds.ts";
 import { alarmPoints, pickPoint } from "./pick-point.ts";
 import type { PlacedTag, PlacedTile, Schematic, SchematicTone } from "./schematic.ts";
 
@@ -54,6 +55,7 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
   const mains = new Map<string, Point | undefined>();
   const named = ["Airflow"];
   let warmed: number | undefined;
+  let coil: number | undefined;
   let after: { from: number; point: Point; label: string } | undefined;
   for (const part of PARTS) {
     const main = pick(part.main);
@@ -65,6 +67,7 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
     if (after !== undefined) below.push({ ...after, col: (after.from + col) / 2 });
     after = undefined;
     if (part.warms) warmed = lane.length + 1;
+    if (part.tile === "coil") coil = col;
     lane.push({ tile: "duct" }, { tile: part.tile, tone: part.tone, main }, { tile: "duct" });
     if (main !== undefined) above.push({ col, point: main, label: part.label });
     if (sensor !== undefined) {
@@ -137,7 +140,11 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
     ...above.map((t) => ({ col: t.col, row: row.above, pointId: t.point.id, label: t.label, align: "bottom" as const })),
     ...below.map((t) => ({ col: t.col, row: row.below, pointId: t.point.id, label: t.label, align: "top" as const })),
   ];
-  return { title: sayList(named), cols, rows: 3, tiles, tags };
+  const links = feederLinks(proj, asset, {
+    inlet: { col: 0, row: row.lane },
+    ...coil === undefined ? {} : { heat: { col: coil, row: row.lane } },
+  });
+  return { title: sayList(named), cols, rows: 3, tiles, tags, links };
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -233,12 +240,14 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   // side, as for a VAV. A part with no state of its own, like a
   // filter, flows while the supply fan runs.
   let warmed: number | undefined;
+  const coils: { heat?: number; cool?: number } = {};
   for (const part of HANDLER_PARTS) {
     const own = part.main === undefined ? undefined : pick(part.main);
     const tagged = (part.tag === undefined ? undefined : pick(part.tag)) ?? own;
     if (tagged === undefined) continue;
     const col = lane.length + 1;
     if (part.warms) warmed ??= col;
+    if (part.tile === "coil") coils[part.tone === "cool" ? "cool" : "heat"] = col;
     lane.push({ tile: "duct" }, { tile: part.tile, tone: part.tone, main: part.main === undefined ? supplyFan : own },
       { tile: "duct" });
     band.push({ col, point: tagged, label: part.label });
@@ -324,6 +333,17 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
 
   const place = (tags: Tag[], r: number, align: PlacedTag["align"]) =>
     tags.map((t) => ({ col: t.col, row: r, pointId: t.point.id, label: t.label, align }));
+  // What feeds it: air at the outside air inlet, hot water to
+  // the last heating coil, which is the preheat coil only if it
+  // has no other, and chilled or condenser water to the cooling
+  // coil.
+  const cell = (col: number | undefined) => col === undefined ? undefined : { col, row: row.lane };
+  const links = feederLinks(proj, asset, {
+    inlet: cell(0),
+    heat: cell(coils.heat),
+    cool: cell(coils.cool),
+  });
+
   return {
     title: hasReturn ? "Supply and return air" : "Supply air",
     cols: lane.length,
@@ -334,6 +354,7 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
       ...place(band, row.band, "bottom"),
       ...place(below, row.below, "top"),
     ],
+    links,
   };
 }
 

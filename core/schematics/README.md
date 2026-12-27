@@ -33,9 +33,9 @@ middle of its cells. The device, lamps, gauges, and readings sit
 on it, centred, with the wire running into each from its sides.
 
 The space summary comes after the outlet, where the air goes:
-three captions with their values, stacked and centred on the
-duct. "Served space" over the space's name, "Space temp." over
-its temperature, and "Setpoint" over its setpoint. It is a 4 × 1
+three lines, stacked and centred on the duct. The space's name,
+quiet, above its temperature, in bold, then "Set" and its
+setpoint, quiet, below. It is a 4 × 1
 overlay with `viewBox="0 0 160 40"` and no ports, with `label`,
 `val` and `val-sp` layers. Its lines are stacked with `dy` in
 `em`, so they keep together at any size, and run above and below

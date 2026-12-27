@@ -100,8 +100,15 @@ outside air → OA damper → mixing box → filter → preheat → heat wheel
 - A terminal unit's train ends in the space it serves, by name, with the
   space's temperature and setpoint, if it has points for them. An air
   handler's shows no space, as it feeds terminal units, not a space.
-- What feeds the asset labels its inlet: "From AHU-1". A coil fed by a
-  pump says so: "CHW from CHWP-1", where the air side meets the water.
+- What feeds the asset is drawn where it joins, each a link to its page.
+  What feeds it air, such as its AHU, is named before its inlet. What
+  feeds it water, such as a pump, is named under the coil the water
+  serves, on a line down from it: hot water the heating coil, or else the
+  preheat coil, and chilled or condenser water the cooling coil. A pump's
+  water is what its `fluid_loop` says, or else what feeds the pump, such
+  as hot water from a boiler. What has nowhere to join, such as a pump
+  feeding a VAV with no coil, is only in the asset page's list of its
+  connections.
 
 An AHU, RTU, DOAS, and MAU are laid out this way. Heat wheels,
 humidifiers, and exhaust fans aren't drawn yet, and the return fan is
@@ -335,6 +342,9 @@ interface Schematic {
 
   /** The value tags placed in its bands. */
   tags: PlacedTag[];
+
+  /** Links to what feeds it, where each joins it. */
+  links: PlacedLink[];
 }
 
 /** A tile, where it goes, and what fills it. */
@@ -399,12 +409,17 @@ together.
 
 ## Showing a schematic
 
-`schematic(cx, asset)`, in core's client, returns the asset's schematic.
-It lays the asset out from `cx.proj()`, loads the tiles once, and draws
-the schematic inline in the page, so CSS can style it and code can
-update it. Then it keeps its values live through `cx.watchVals()`, as
-the value list does now. Being core, any app can show one: a VAV's in a comfort
-app's popup.
+`schematic(cx, asset, opts)`, in core's client, returns the asset's
+schematic. It lays the asset out from `cx.proj()`, loads the tiles once,
+and draws the schematic inline in the page, so CSS can style it and code
+can update it. Then it keeps its values live through `cx.watchVals()`,
+as the value list does now. Being core, any app can show one: a VAV's in
+a comfort app's popup. An app that has a page for each asset passes
+`opts.href`, so the links to what feeds the asset go to their pages.
+
+The links in the drawing are for the mouse only, out of the tab order,
+so the asset page lists what feeds the asset, and what it feeds, under
+Connections, beside its Points.
 
 | What    | How                                                                                         |
 |---------|---------------------------------------------------------------------------------------------|
@@ -607,14 +622,14 @@ for a set of tiles shared by many sites.
 
 ## Code
 
-| Where              | What                                                                                    |
-|--------------------|-----------------------------------------------------------------------------------------|
-| `core/shared`      | `TileLayout`, `BlockTileLayout`, its tables, `pickPoint`; `Schematic`; `drawSchematic`  |
-| `core/server`      | serves the tiles, Astra's and any ext's, as one file                                    |
-| `core/client`      | `schematic(cx, asset)`, which keeps a drawn schematic live; `schematic.css`; the tokens |
-| `core/schematics/` | Astra's tiles, the grid template, a style guide README                                  |
-| `tools/schematics` | cleans, checks, builds, previews; shares the XML parser of `tools/icons`                |
-| `apps/app-equip`   | shows `schematic()` on the asset page                                                   |
+| Where              | What                                                                                          |
+|--------------------|-----------------------------------------------------------------------------------------------|
+| `core/shared`      | `TileLayout`, `BlockTileLayout`, its tables, `pickPoint`; `Schematic`; `drawSchematic`        |
+| `core/server`      | serves the tiles, Astra's and any ext's, as one file                                          |
+| `core/client`      | `schematic(cx, asset, opts)`, which keeps a drawn schematic live; `schematic.css`; the tokens |
+| `core/schematics/` | Astra's tiles, the grid template, a style guide README                                        |
+| `tools/schematics` | cleans, checks, builds, previews; shares the XML parser of `tools/icons`                      |
+| `apps/app-equip`   | shows `schematic()` on the asset page                                                         |
 
 Laying out and drawing are plain functions in shared code, so both are
 tested in Node, without a browser.

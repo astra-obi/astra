@@ -1,12 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40">
-  <text x="8" y="20" dy="-3.83em" dominant-baseline="central" font-size="12" fill="#6b7280">Served space</text>
-  <text id="label" x="8" y="20" dy="-2.31em" dominant-baseline="central" font-size="13" font-weight="600" fill="#2b2f37">Room 101</text>
+  <text id="label" x="8" y="20" dy="-1.55em" dominant-baseline="central" font-size="12" font-weight="500" fill="#6b7280">Room 101</text>
   <g id="if">
-    <text x="8" y="20" dy="-0.67em" dominant-baseline="central" font-size="12" fill="#6b7280">Space temp.</text>
-    <text id="val" x="8" y="20" dy="0.62em" dominant-baseline="central" font-size="13" font-weight="600" fill="#2b2f37">21.9 °C</text>
+    <text id="val" x="8" y="20" dominant-baseline="central" font-size="13" font-weight="600" fill="#2b2f37">21.9 °C</text>
   </g>
   <g id="if-sp">
-    <text x="8" y="20" dy="2.5em" dominant-baseline="central" font-size="12" fill="#6b7280">Setpoint</text>
-    <text id="val-sp" x="8" y="20" dy="3.54em" dominant-baseline="central" font-size="13" font-weight="500" fill="#2b2f37">22.0 °C</text>
+    <text x="8" y="20" dy="1.6em" dominant-baseline="central" font-size="12" fill="#6b7280"><tspan>Set </tspan><tspan id="val-sp">22.0 °C</tspan></text>
   </g>
 </svg>

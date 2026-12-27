@@ -29,6 +29,13 @@ export interface Schematic {
 
   /** Value tags, drawn over the tiles. */
   tags: PlacedTag[];
+
+  /**
+   * Links to the assets that feed it, each drawn where it joins:
+   * what feeds it air at its inlet, and what feeds it water
+   * under the coil it serves.
+   */
+  links: PlacedLink[];
 }
 
 /**
@@ -103,6 +110,34 @@ export interface PlacedTag {
    * a tag grows away from its tile, never toward it.
    */
   align: "top" | "bottom";
+}
+
+/** A link to an asset that feeds this one, where it joins it. */
+export interface PlacedLink {
+  /** Id of the asset. */
+  assetId: string;
+
+  /** Its name, which the link shows. */
+  label: string;
+
+  /** What it feeds this one: "air" or "water". */
+  feeds: "air" | "water";
+
+  /**
+   * Column of the cell it joins: the inlet's, which an air link
+   * ends just before, or the coil's, which a water link's line
+   * comes down from.
+   */
+  col: number;
+
+  /** Row of the cell it joins. */
+  row: number;
+
+  /**
+   * Column a water link's name is centred under, which may be
+   * beside its coil's, so links under one coil don't crowd.
+   */
+  labelCol: number;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -219,6 +254,12 @@ export interface DrawOpts {
 
   /** Return the value a tag shows, such as "38 %", if any. */
   tagVal?: (tag: PlacedTag) => string | undefined;
+
+  /**
+   * Return the URL of an asset's page, which a link to it goes
+   * to. Without one, links are drawn as names only.
+   */
+  linkHref?: (assetId: string) => string | undefined;
 }
 
 /**
@@ -242,6 +283,7 @@ export function drawSchematic(schematic: Schematic, tiles: TileSet, opts: DrawOp
   const parts = [
     ...schematic.tiles.map((p) => drawTile(schematic, tiles, p, opts.look?.(p))),
     ...schematic.tags.map((t) => drawTag(t, opts.tagVal?.(t))),
+    ...schematic.links.map((l) => drawLink(l, opts.linkHref?.(l.assetId))),
   ];
   return `<svg class="astra-schematic" viewBox="0 0 ${w} ${h}" role="img"${label}>${parts.join("")}</svg>`;
 }
@@ -327,6 +369,42 @@ function drawTag(tag: PlacedTag, val?: string): string {
     + `<text><tspan class="astra-schematic-tag-name" x="0" dy="${first}">${esc(tag.label)}</tspan>`
     + `<tspan class="astra-schematic-tag-val" x="0" dy="1.25em">${esc(val ?? "")}</tspan></text>`
     + `</g>`;
+}
+
+/**
+ * Return the group for link `link`, going to `href` if given.
+ *
+ * An air link's name ends just before its inlet. A water link
+ * hangs below its coil: a line down from the coil, across to
+ * its name, and down to it. Its icon is a placeholder, named by
+ * `data-icon`, and its icon and name are placed at the page's
+ * text size by whoever shows it, as text sizes are only known
+ * there. The link is left out of the tab order, as a page lists
+ * what feeds an asset apart.
+ */
+function drawLink(link: PlacedLink, href?: string): string {
+  const name = `<rect class="astra-schematic-link-bg" rx="4"/>`
+    + `<svg class="astra-icon astra-schematic-link-icon" viewBox="0 0 24 24"`
+    + ` data-icon="${link.feeds === "air" ? "wind" : "droplet"}"/>`
+    + `<text class="astra-schematic-link-name">${esc(link.label)}</text>`;
+  const anchor = (x: number, y: number) => {
+    const body = `<g class="astra-schematic-link-label" transform="translate(${x} ${y})">${name}</g>`;
+    return href === undefined ? body : `<a href="${esc(href)}" tabindex="-1">${body}</a>`;
+  };
+  const group = (inner: string) =>
+    `<g class="astra-schematic-link" data-feeds="${link.feeds}" data-asset="${esc(link.assetId)}">${inner}</g>`;
+  if (link.feeds === "air") {
+    return group(anchor(link.col * TILE_CELL - 4, (link.row + 0.5) * TILE_CELL));
+  }
+  const x = (link.col + 0.5) * TILE_CELL;
+  const to = (link.labelCol + 0.5) * TILE_CELL;
+  const top = link.row * TILE_CELL + 36;
+  const across = (link.row + 1) * TILE_CELL + 4;
+  return group(`<line class="astra-schematic-link-stem" x1="${x}" y1="${top}" x2="${x}" y2="${across}"/>`
+    + `<g class="astra-schematic-link-drop">`
+    + `<path class="astra-schematic-link-line" d="M${x} ${across} H${to} V${across + 6}"/>`
+    + anchor(to, across + 9)
+    + `</g>`);
 }
 
 /** Return `s` escaped for use in XML text or an attribute. */
