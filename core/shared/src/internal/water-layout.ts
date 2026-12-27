@@ -3,7 +3,8 @@
 
 import type { Asset, Point } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { byName, type Loop, LOOP_NAMES, LOOP_TONES, loopOf, makersOf, makesWater } from "./feeds.ts";
+import { Systems } from "../systems.ts";
+import { type Loop, LOOP_NAMES, LOOP_TONES } from "./feeds.ts";
 import { isAlarm, pickPoint } from "./pick-point.ts";
 import type { PlacedTag, PlacedTile, Schematic } from "./schematic.ts";
 
@@ -30,7 +31,7 @@ import type { PlacedTag, PlacedTile, Schematic } from "./schematic.ts";
  * pumps, while any of what makes its water runs.
  */
 export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[]): Schematic {
-  const plant = plantOf(proj, asset);
+  const plant = Systems.of(proj).plantOf(asset)!;
   const banks = [plant.makers, plant.pumps].filter((b) => b.length > 0);
   const deep = Math.max(...banks.map((b) => b.length));
   const branch = (i: number) => 1 + 2 * i;
@@ -164,7 +165,7 @@ export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[])
   }
 
   return {
-    title: loop === undefined || loop === "air" ? "Water loop" : `${LOOP_NAMES[loop]} loop`,
+    title: loop === undefined ? "Water loop" : `${LOOP_NAMES[loop]} loop`,
     cols,
     rows: ret + 2,
     tiles,
@@ -176,53 +177,6 @@ export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[])
 //////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
-
-/**
- * Return the plant `asset` is in: what makes its water and the
- * pumps it feeds, each by name, and what those pumps feed.
- *
- * It starts from `asset`, or what makes its water if it is a
- * pump, then takes in each pump that draws from what is in, and
- * what makes the water of each pump that is in, until no more
- * join. What the loop serves is what its pumps feed, or what
- * its boilers or chillers feed directly.
- */
-function plantOf(proj: Proj, asset: Asset): Plant {
-  const makers = new Map<string, Asset>();
-  const pumps = new Map<string, Asset>();
-  if (makesWater(asset)) makers.set(asset.id, asset);
-  else pumps.set(asset.id, asset);
-  for (const m of makersOf(proj, asset)) makers.set(m.id, m);
-
-  const assets = proj.assets().toArray();
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const a of assets) {
-      if (a.type === "mech.pump" && !pumps.has(a.id) && a.fedByAssetIds.some((id) => makers.has(id))) {
-        pumps.set(a.id, a);
-        grew = true;
-      }
-    }
-    for (const p of pumps.values()) {
-      for (const m of makersOf(proj, p)) {
-        if (makers.has(m.id)) continue;
-        makers.set(m.id, m);
-        grew = true;
-      }
-    }
-  }
-
-  const from = pumps.size > 0 ? pumps : makers;
-  const loads = assets.filter((a) => !makers.has(a.id) && !pumps.has(a.id)
-    && a.fedByAssetIds.some((id) => from.has(id)));
-  const loop = loopOf(proj, asset) ?? [...makers.values()].map((m) => loopOf(proj, m)).find((l) => l !== undefined);
-  return {
-    ...loop === undefined ? {} : { loop },
-    makers: [...makers.values()].sort(byName),
-    pumps: [...pumps.values()].sort(byName),
-    loads: loads.sort(byName),
-  };
-}
 
 /**
  * Return what a loop serves, said briefly: "AHU-1", "AHU-1 and
@@ -248,21 +202,6 @@ function temps(loop: Loop): Temps {
 //////////////////////////////////////////////////////////////////////////
 // Types
 //////////////////////////////////////////////////////////////////////////
-
-/** One loop of water and the assets on it. */
-interface Plant {
-  /** What it carries, if known. */
-  loop?: Loop;
-
-  /** What makes its water, by name. */
-  makers: Asset[];
-
-  /** Its pumps, by name. */
-  pumps: Asset[];
-
-  /** What it serves, by name. */
-  loads: Asset[];
-}
 
 /** Point types of a loop's temperatures and pressure. */
 interface Temps {

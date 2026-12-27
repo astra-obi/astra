@@ -1,0 +1,121 @@
+// Copyright (c) Novant, LLC
+// SPDX-License-Identifier: MIT
+
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { Proj } from "../src/proj.ts";
+import { Systems } from "../src/systems.ts";
+
+/** An asset of a test project: id, name, type, and what feeds it. */
+type Spec = [id: string, name: string, type: string, fedBy?: string[]];
+
+/** Return a project of `specs`, with no points. */
+function proj(specs: Spec[]): Proj {
+  return new Proj({
+    meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
+    zones: [],
+    spaces: [],
+    assets: specs.map(([id, name, type, fedBy = []]) => ({ id, name, type, parentZoneIds: [], fedByAssetIds: fedBy,
+      sourceIds: [], props: {} })),
+    sources: [],
+    sourceMaps: [],
+  });
+}
+
+/**
+ * A building as STM is modelled: an air system from its outside
+ * air fan, a heat pump fed condenser water, and two plants.
+ */
+const STM: Spec[] = [
+  ["a.1", "OAF-1", "mech.doas"],
+  ["a.2", "ERW-1", "mech.heat_wheel", ["a.1"]],
+  ["a.3", "AC-1", "mech.ahu", ["a.8", "a.9", "a.2"]],
+  ["a.4", "VAV-1-01", "mech.vav", ["a.11", "a.3"]],
+  ["a.5", "WSHP-1", "mech.hp", ["a.8"]],
+  ["a.6", "VAV-3-01", "mech.vav", ["a.5"]],
+  ["a.7", "DC-1", "mech.dry_cooler"],
+  ["a.8", "CWP-1", "mech.pump", ["a.7"]],
+  ["a.9", "CWP-2", "mech.pump", ["a.7"]],
+  ["a.10", "HWB-1", "mech.boiler"],
+  ["a.11", "HWP-1", "mech.pump", ["a.10"]],
+  ["a.12", "HWP-2", "mech.pump", ["a.10"]],
+  ["a.13", "CUH-1", "mech.unit_heater", ["a.11"]],
+];
+
+/** Return the names of `assets`. */
+const names = (assets: readonly { name: string }[]) => assets.map((a) => a.name);
+
+describe("Systems", () => {
+  test("finds each plant: what makes its water, its pumps, and what it serves", () => {
+    const plants = Systems.of(proj(STM)).plants();
+    assert.deepEqual(plants.map((p) => [p.id, p.name, p.loop, names(p.makers), names(p.pumps), names(p.loads)]), [
+      ["plant:a.7", "Condenser water plant", "condenser", ["DC-1"], ["CWP-1", "CWP-2"], ["AC-1", "WSHP-1"]],
+      ["plant:a.10", "Hot water plant", "hot", ["HWB-1"], ["HWP-1", "HWP-2"], ["CUH-1", "VAV-1-01"]],
+    ]);
+  });
+
+  test("an asset is in the plant it makes water for or pumps it in", () => {
+    const p = proj(STM);
+    const systems = Systems.of(p);
+    assert.equal(systems.plantOf(p.asset("a.12")!)?.id, "plant:a.10");
+    assert.equal(systems.plantOf(p.asset("a.7")!)?.id, "plant:a.7");
+    assert.equal(systems.plantOf(p.asset("a.3")!), undefined);
+  });
+
+  test("an asset hangs under what feeds it air, though a pump is listed first", () => {
+    const p = proj(STM);
+    const parent = (id: string) => Systems.of(p).parent(p.asset(id)!)?.name;
+    assert.deepEqual(["a.2", "a.3", "a.4", "a.6"].map(parent), ["OAF-1", "ERW-1", "AC-1", "WSHP-1"]);
+  });
+
+  test("an asset fed only water, or in a plant, hangs under nothing", () => {
+    const p = proj(STM);
+    const parent = (id: string) => Systems.of(p).parent(p.asset(id)!);
+    assert.deepEqual(["a.5", "a.13", "a.8", "a.10"].map(parent), [undefined, undefined, undefined, undefined]);
+  });
+
+  test("an asset fed by something that is neither air nor water hangs under it", () => {
+    const p = proj([["a.1", "MDP", "elec.panel"], ["a.2", "EF-1", "mech.fan", ["a.1"]]]);
+    assert.equal(Systems.of(p).parent(p.asset("a.2")!)?.name, "MDP");
+  });
+
+  test("a pump fed by a pump is in the same plant", () => {
+    const p = proj([["a.1", "CH-1", "mech.chiller"], ["a.2", "PCHWP-1", "mech.pump", ["a.1"]],
+      ["a.3", "SCHWP-1", "mech.pump", ["a.2"]], ["a.4", "AHU-1", "mech.ahu", ["a.3"]]]);
+    const plants = Systems.of(p).plants();
+    assert.deepEqual(plants.map((x) => [x.name, names(x.pumps), names(x.loads)]),
+      [["Chilled water plant", ["PCHWP-1", "SCHWP-1"], ["AHU-1"]]]);
+  });
+
+  test("plants with the same water are named for their first asset too", () => {
+    const p = proj([["a.1", "B-1", "mech.boiler"], ["a.2", "B-3", "mech.boiler"], ["a.3", "HWP-1", "mech.pump", ["a.1"]],
+      ["a.4", "HWP-3", "mech.pump", ["a.2"]]]);
+    assert.deepEqual(names(Systems.of(p).plants()), ["Hot water plant (B-1)", "Hot water plant (B-3)"]);
+  });
+
+  test("a pump whose water isn't known is in a water plant", () => {
+    const p = proj([["a.1", "P-1", "mech.pump"]]);
+    assert.deepEqual(Systems.of(p).plants().map((x) => [x.name, x.loop]), [["Water plant", undefined]]);
+  });
+
+  test("an asset's path is what it hangs under, top first", () => {
+    const p = proj(STM);
+    assert.deepEqual(names(Systems.of(p).path(p.asset("a.4")!)), ["OAF-1", "ERW-1", "AC-1"]);
+  });
+
+  test("the path of an asset in a plant, or fed only water, is empty", () => {
+    const p = proj(STM);
+    const systems = Systems.of(p);
+    assert.deepEqual([systems.path(p.asset("a.11")!), systems.path(p.asset("a.13")!)], [[], []]);
+  });
+
+  test("a loop in what feeds what doesn't make a path go on forever", () => {
+    const p = proj([["a.1", "AHU-1", "mech.ahu", ["a.2"]], ["a.2", "AHU-2", "mech.ahu", ["a.1"]]]);
+    assert.deepEqual(names(Systems.of(p).path(p.asset("a.1")!)), ["AHU-2"]);
+  });
+
+  test("the systems of a project are worked out once", () => {
+    const p = proj(STM);
+    assert.equal(Systems.of(p), Systems.of(p));
+  });
+});

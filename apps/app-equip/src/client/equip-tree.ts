@@ -3,6 +3,7 @@
 
 import type { Asset } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
+import { Systems } from "@astra-obi/shared/systems";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
 import type { TreeItem } from "@astra-obi/client/tree";
 import { equipIcon } from "./equip-icon.ts";
@@ -13,26 +14,32 @@ import { equipIcon } from "./equip-icon.ts";
 
 /**
  * Return the project's equipment as a tree, by system: each
- * system from its top down the fed-by graph, then the rest by
+ * system from its top down, then each plant, then the rest by
  * type. Each asset links to `href(id)`, and it and each type
  * have the icon of the type (equipIcon).
  *
- * An asset fed by more than one shows once, under its first
- * feed: a VAV under its AHU, not also under the boiler feeding
- * its reheat. A top is an asset with no first feed in the
- * project; a top that feeds nothing, or an asset in a fed-by
- * loop with no top, shows under its type's group instead.
+ * An asset hangs under what feeds it air, or else what first
+ * feeds it anything but water, as `Systems.parent` says: a VAV
+ * under its AHU, never under the pump feeding its reheat. A
+ * plant groups what makes its water and its pumps. A top is an
+ * asset that hangs under nothing; a top that feeds nothing, or
+ * an asset in a fed-by loop with no top, shows under its type's
+ * group instead.
  */
 export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => string): TreeItem[] {
+  const systems = Systems.of(proj);
   const assets = [...proj.assets()].sort(byName);
+  const leaf = (a: Asset): TreeItem => ({ id: a.id, label: a.name, href: href(a.id), icon: equipIcon(a.type),
+    children: [] });
 
-  // each asset's first-fed assets, and the tops
-  const feeds = new Map<string, Asset[]>();
+  // each asset's children, and the tops
+  const kids = new Map<string, Asset[]>();
   const tops: Asset[] = [];
   for (const a of assets) {
-    const feed = a.fedByAssetIds[0];
-    if (feed !== undefined && proj.asset(feed) !== undefined) {
-      push(feeds, feed, a);
+    if (systems.plantOf(a) !== undefined) continue;
+    const parent = systems.parent(a);
+    if (parent !== undefined) {
+      push(kids, parent.id, a);
     } else {
       tops.push(a);
     }
@@ -43,10 +50,17 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => 
   const placed = new Set<string>();
   const node = (a: Asset): TreeItem => {
     placed.add(a.id);
-    const children = (feeds.get(a.id) ?? []).filter((d) => !placed.has(d.id));
-    return { id: a.id, label: a.name, href: href(a.id), icon: equipIcon(a.type), children: children.map(node) };
+    const children = (kids.get(a.id) ?? []).filter((d) => !placed.has(d.id));
+    return { ...leaf(a), children: children.map(node) };
   };
-  const systems = tops.filter((a) => feeds.has(a.id)).map(node);
+  const tree = tops.filter((a) => kids.has(a.id)).map(node);
+
+  // the plants, each what makes its water, then its pumps
+  const plants = systems.plants().map((p): TreeItem => {
+    const members = [...p.makers, ...p.pumps];
+    for (const a of members) placed.add(a.id);
+    return { id: p.id, label: p.name, group: true, icon: equipIcon(members[0].type), children: members.map(leaf) };
+  });
 
   // the rest, by type
   const byType = new Map<string, Asset[]>();
@@ -61,40 +75,15 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => 
     label: names.get(type) ?? (type === "" ? "Other" : type),
     group: true,
     icon: equipIcon(type),
-    children: list.map((a) => ({ id: a.id, label: a.name, href: href(a.id), icon: equipIcon(a.type), children: [] })),
+    children: list.map(leaf),
   }));
 
-  return [...systems, ...groups.sort(byLabel)];
-}
-
-//////////////////////////////////////////////////////////////////////////
-// systemPath
-//////////////////////////////////////////////////////////////////////////
-
-/**
- * Return the assets above `asset` in its system, top first: its
- * first feed, that one's first feed, and so on, as the tree
- * shows them; empty if it has no feed in the project.
- */
-export function systemPath(proj: Proj, asset: Asset): Asset[] {
-  const path: Asset[] = [];
-  const seen = new Set([asset.id]);
-  for (let up = firstFeed(proj, asset); up !== undefined && !seen.has(up.id); up = firstFeed(proj, up)) {
-    seen.add(up.id);
-    path.unshift(up);
-  }
-  return path;
+  return [...tree, ...plants, ...groups.sort(byLabel)];
 }
 
 //////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
-
-/** Return the asset that first feeds `asset`, if it is in `proj`. */
-function firstFeed(proj: Proj, asset: Asset): Asset | undefined {
-  const id = asset.fedByAssetIds[0];
-  return id === undefined ? undefined : proj.asset(id);
-}
 
 /** Compare names as people read them: "VAV-2" before "VAV-10". */
 const collator = new Intl.Collator(undefined, { numeric: true });

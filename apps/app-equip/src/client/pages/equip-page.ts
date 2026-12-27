@@ -6,6 +6,7 @@ import { Page } from "@astra-obi/client/page";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import type { TreeItem } from "@astra-obi/client/tree";
+import { type Plant, Systems } from "@astra-obi/shared/systems";
 import { equipIcon, equipKind, type EquipKind } from "../equip-icon.ts";
 import { equipTree } from "../equip-tree.ts";
 
@@ -18,7 +19,8 @@ import { equipTree } from "../equip-tree.ts";
  * equipment. Its header counts it, over a bar of its mix by
  * kind; a tile per kind counts that kind and opens a popup
  * listing it by type, with a link to each; then each system,
- * from its top, with the kinds of equipment it is made of.
+ * from its top, and each plant, with the kinds of equipment it
+ * is made of.
  *
  * It will grow into an overview of what needs attention.
  */
@@ -38,13 +40,15 @@ export default class EquipPage extends Page {
     const kinds = byKind(assets);
     const systems = equipTree(this.cx.proj(), this.cx.typeDefs(), (id) => this.cx.pageUrl(id))
       .filter((item) => item.group !== true);
+    const plants = Systems.of(this.cx.proj()).plants();
+    const total = systems.length + plants.length;
     return html`
       <div class="equip-home">
         <header class="equip-home-head">
           <p class="astra-overline">Equipment</p>
           <h1>${count(assets.length, "piece", "pieces")} of equipment</h1>
           <p class="equip-home-sub">
-            ${count(kinds.length, "kind", "kinds")} · ${count(systems.length, "system", "systems")}
+            ${count(kinds.length, "kind", "kinds")} · ${count(total, "system", "systems")}
           </p>
           ${mixBar(kinds, assets.length)}
         </header>
@@ -52,10 +56,12 @@ export default class EquipPage extends Page {
           <h2 class="astra-overline">By kind</h2>
           <div class="equip-kinds">${kinds.map((k, i) => this.#kindTile(k, i))}</div>
         </section>
-        ${systems.length === 0 ? null : html`
+        ${total === 0 ? null : html`
           <section>
             <h2 class="astra-overline">Systems</h2>
-            <ul class="equip-systems">${systems.map((s) => this.#system(s))}</ul>
+            <ul class="equip-systems">
+              ${systems.map((s) => this.#system(s))}${plants.map((p) => this.#plant(p))}
+            </ul>
           </section>`}
       </div>`;
   }
@@ -111,6 +117,29 @@ export default class EquipPage extends Page {
           ${byKind(under).map((k) => html`<li title="${k.kind.label}">${icon(k.kind.icon)}${k.assets.length}</li>`)}
         </ul>
         <span class="equip-system-size">${count(under.length + 1, "piece", "pieces")}</span>
+      </li>`;
+  }
+
+  /**
+   * Return plant `p`: the icon of what makes its water, its name,
+   * a link to the page of its first asset, which shows the whole
+   * plant, then a chip per kind of equipment in it, and how many
+   * pieces it has.
+   */
+  #plant(p: Plant): HTMLElement {
+    const members = [...p.makers, ...p.pumps];
+    const first = members[0];
+    return html`
+      <li class="equip-system">
+        <span class="equip-system-icon">${icon(equipIcon(first.type))}</span>
+        <div class="equip-system-title">
+          <a href="${this.cx.pageUrl(first.id)}">${p.name}</a>
+          <span>Serves ${count(p.loads.length, "piece", "pieces")} of equipment</span>
+        </div>
+        <ul class="equip-system-mix">
+          ${byKind(members).map((k) => html`<li title="${k.kind.label}">${icon(k.kind.icon)}${k.assets.length}</li>`)}
+        </ul>
+        <span class="equip-system-size">${count(members.length, "piece", "pieces")}</span>
       </li>`;
   }
 

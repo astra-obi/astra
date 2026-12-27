@@ -7,9 +7,9 @@ import { Page } from "@astra-obi/client/page";
 import { schematic } from "@astra-obi/client/schematic";
 import { html } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
+import { Systems } from "@astra-obi/shared/systems";
 import { breadcrumb } from "../breadcrumb.ts";
 import { equipIcon } from "../equip-icon.ts";
-import { systemPath } from "../equip-tree.ts";
 import { liveVals } from "../live-vals.ts";
 import { isPickerRange, rangePicker } from "../range-picker.ts";
 import { schematicPoints } from "../schematic-points.ts";
@@ -62,12 +62,19 @@ export default class AssetPage extends Page {
       </div>`;
   }
 
-  /** Return "Equipment › Chiller-1 › AHU-1 › VAV-2". */
+  /**
+   * Return "Equipment › AHU-1 › VAV-2", or for an asset in a
+   * plant, "Equipment › Hot water plant › HWP-1".
+   */
   #breadcrumb(asset: Asset): HTMLElement {
     const cx = this.cx;
+    const systems = Systems.of(cx.proj());
+    const plant = systems.plantOf(asset);
     return breadcrumb([
       { label: "Equipment", href: cx.pageUrl() },
-      ...systemPath(cx.proj(), asset).map((a) => ({ label: a.name, href: cx.pageUrl(a.id) })),
+      ...plant === undefined
+        ? systems.path(asset).map((a) => ({ label: a.name, href: cx.pageUrl(a.id) }))
+        : [{ label: plant.name }],
       { label: asset.name },
     ]);
   }
