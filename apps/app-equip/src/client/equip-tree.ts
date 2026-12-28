@@ -5,7 +5,7 @@ import type { Asset } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import { Systems } from "@astra-obi/shared/systems";
 import type { TreeItem } from "@astra-obi/client/tree";
-import { equipIcon } from "./equip-icon.ts";
+import { equipIcon, equipKind } from "./equip-icon.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // equipTree
@@ -14,7 +14,8 @@ import { equipIcon } from "./equip-icon.ts";
 /**
  * Return the project's equipment as a tree: a group "Air", then
  * a group for each plant, named for its water, then a group
- * "Exhaust", then the rest in a group "Other". Each asset links
+ * "Exhaust", then a group for each kind of the rest that has
+ * one, such as "Sensors", then what is left in a group "Other". Each asset links
  * to `href(id)`, and it and each group have the icon of its type
  * (equipIcon).
  *
@@ -26,9 +27,9 @@ import { equipIcon } from "./equip-icon.ts";
  * its terminals, such as unit heaters. "Exhaust" holds, by name,
  * each exhaust fan or hood that hangs under nothing, as
  * `Systems.isExhaust` says, with what hangs under it, such as a
- * hood's fan. "Other" holds, by name, each asset that hangs
- * under nothing, with what hangs under it, and any in a fed-by
- * loop with no top. An asset with others under it notes how
+ * hood's fan. Each kind's group, and then "Other", holds, by
+ * name, each asset that hangs under nothing, with what hangs
+ * under it, and any in a fed-by loop with no top. An asset with others under it notes how
  * many: "8 VAVs".
  */
 export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] {
@@ -81,14 +82,19 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
     return group(p.id, p.name, equipIcon(members[0].type), members.map(leaf));
   });
 
-  // exhaust, then the rest
+  // exhaust, then the rest by kind, then what is left
   const rest = nodes.filter(([a]) => !systems.isHandler(a));
   const exhaust = group("exhaust", "Exhaust", equipIcon("mech.fan"),
     rest.filter(([a]) => systems.isExhaust(a)).map(([, item]) => item));
+  const left = rest.filter(([a]) => !systems.isExhaust(a));
+  const kinds = KIND_GROUPS.flatMap((label) => {
+    const of = left.filter(([a]) => equipKind(a.type).label === label);
+    return of.length === 0 ? [] : group(`kind:${label}`, label, equipKind(of[0][0].type).icon, of.map(([, i]) => i));
+  });
   const other = group("other", "Other", equipIcon(""),
-    rest.filter(([a]) => !systems.isExhaust(a)).map(([, item]) => item));
+    left.filter(([a]) => !KIND_GROUPS.includes(equipKind(a.type).label)).map(([, item]) => item));
 
-  return [...air, ...plants, ...exhaust, ...other];
+  return [...air, ...plants, ...exhaust, ...kinds, ...other];
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -101,6 +107,14 @@ const collator = new Intl.Collator(undefined, { numeric: true });
 function byName(a: Asset, b: Asset): number {
   return collator.compare(a.name, b.name);
 }
+
+/**
+ * Kinds, as equipKind names them, that have their own group in
+ * place of "Other", in order.
+ */
+const KIND_GROUPS: readonly string[] = [
+  "Sensors", "Meters", "Controls", "Electrical", "Lighting", "Fire", "Security",
+];
 
 /** Short names of the types often under others, one and many. */
 const SHORT: Readonly<Record<string, readonly [string, string]>> = {

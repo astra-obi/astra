@@ -205,7 +205,7 @@ const SAMPLES: Sample[] = [
     ],
   },
   {
-    title: "Hot water plant",
+    title: "Hot Water Loop",
     type: "mech.boiler",
     points: [
       { name: "Boiler Status", type: "run_sensor", kind: "bool", on: "On", off: "Off" },

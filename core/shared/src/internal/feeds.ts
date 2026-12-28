@@ -171,9 +171,9 @@ const WATER_TYPES: Readonly<Record<string, Loop>> = {
 
 /** Name of the water of each loop of water. */
 export const LOOP_NAMES: Readonly<Record<Exclude<Loop, "air">, string>> = {
-  hot: "Hot water",
-  chilled: "Chilled water",
-  condenser: "Condenser water",
+  hot: "Hot Water",
+  chilled: "Chilled Water",
+  condenser: "Condenser Water",
 };
 
 /** Tone of the water of each loop. */

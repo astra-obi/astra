@@ -54,15 +54,17 @@ say. Nothing else needs to be set up.
   heat pump, with what it feeds under it. Each piece sits under what feeds
   it air, so a VAV fed by an AHU and by the pump serving its reheat shows
   under its AHU. An air handler says how much is under it, such as 8 VAVs.
-- Outside air, first in Air, is the fans and heat wheels that bring outside
+- Outside Air, first in Air, is the fans and heat wheels that bring outside
   air to the air handlers, in the order the air goes through them.
-- Each water loop, such as Hot water, holds what makes its water, its
+- Each water loop, such as Hot Water, holds what makes its water, its
   pumps, then what only it serves, such as unit heaters. If two loops carry
-  the same water, each is named for its first piece too: Hot water (B-1).
+  the same water, each is named for its first piece too: Hot Water (B-1).
 - Exhaust holds the exhaust fans, as the model's air stream for a fan
   says, and kitchen and fume hoods, each with what it feeds under it. A
-  relief fan, which balances the outside air, is in Outside air instead.
-- Other holds the rest, each with what it feeds under it.
+  relief fan, which balances the outside air, is in Outside Air instead.
+- The rest is grouped by its kind, from the table above: Sensors, Meters,
+  Controls, Electrical, Lighting, Fire, and Security. Other holds anything
+  left, such as a supply fan that feeds nothing.
 
 Equipment is listed by name, as people read it: VAV-2 before VAV-10.
 

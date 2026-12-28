@@ -156,7 +156,7 @@ export interface PlacedLink {
    */
   assetId?: string;
 
-  /** Its name, which it shows: "AHU-1" or "Hot water". */
+  /** Its name, which it shows: "AHU-1" or "Hot Water". */
   label: string;
 
   /** What it feeds this one: "air" or "water". */

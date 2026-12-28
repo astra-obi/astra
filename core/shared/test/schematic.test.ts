@@ -113,7 +113,7 @@ describe("drawSchematic", () => {
 
   test("hangs a water link below its coil, across to its name, without a link if no page", () => {
     const svg = drawSchematic({ ...schematic(), links: [
-      { assetId: "a.4", label: "Hot water", feeds: "water", col: 2, row: 1, labelCol: 1, pointIds: [] },
+      { assetId: "a.4", label: "Hot Water", feeds: "water", col: 2, row: 1, labelCol: 1, pointIds: [] },
     ] }, TILES);
     assert.match(svg, /<line class="astra-schematic-link-stem" x1="100" y1="76" x2="100" y2="92"\/>/);
     assert.match(svg, /<path class="astra-schematic-link-line" d="M100 92 H60 V100"\/>/);
@@ -123,7 +123,7 @@ describe("drawSchematic", () => {
 
   test("marks a link with its tone and the points that say whether its water flows", () => {
     const svg = drawSchematic({ ...schematic(), links: [
-      { assetId: "a.4", label: "Hot water", feeds: "water", col: 2, row: 1, labelCol: 2, tone: "hot",
+      { assetId: "a.4", label: "Hot Water", feeds: "water", col: 2, row: 1, labelCol: 2, tone: "hot",
         pointIds: ["s.3.2", "s.5.1"] },
     ] }, TILES);
     assert.match(svg, /<g class="astra-schematic-link" data-feeds="water" data-asset="a.4" data-tone="hot" data-points="s.3.2 s.5.1">/);
@@ -131,7 +131,7 @@ describe("drawSchematic", () => {
 
   test("draws a link that goes nowhere as its name only", () => {
     const svg = drawSchematic({ ...schematic(), links: [
-      { label: "Hot water", feeds: "water", col: 2, row: 1, labelCol: 2, pointIds: [] },
+      { label: "Hot Water", feeds: "water", col: 2, row: 1, labelCol: 2, pointIds: [] },
     ] }, TILES, { linkHref: (id) => `/equip/${id}` });
     assert.match(svg, /<g class="astra-schematic-link" data-feeds="water">/);
     assert.doesNotMatch(svg, /<a /);

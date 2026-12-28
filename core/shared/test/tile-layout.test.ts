@@ -562,7 +562,7 @@ describe("BlockTileLayout links what feeds an asset", () => {
   test("links what feeds a VAV air at its inlet, and its hot water under its reheat coil", () => {
     const s = layout(TRANE, "mech.vav", PLANT, ["a.2", "a.3", "a.5"])!;
     const coil = s.tiles.find((t) => t.tile === "coil")!.col;
-    assert.deepEqual(links(s), [["AHU-1", "air", 0, 0], ["Hot water", "water", coil, coil]]);
+    assert.deepEqual(links(s), [["AHU-1", "air", 0, 0], ["Hot Water", "water", coil, coil]]);
   });
 
   test("an air link goes to what feeds the air", () => {
@@ -587,7 +587,7 @@ describe("BlockTileLayout links what feeds an asset", () => {
 
   test("a pump carries what its loop says, or else what feeds it", () => {
     const s = layout(TRANE, "mech.vav", PLANT, ["a.5"])!;
-    assert.deepEqual(links(s).map(([name]) => name), ["Hot water"]);
+    assert.deepEqual(links(s).map(([name]) => name), ["Hot Water"]);
   });
 
   test("leaves out what has nowhere to join", () => {
@@ -597,21 +597,21 @@ describe("BlockTileLayout links what feeds an asset", () => {
 
   test("links an AHU's hot water to its heating coil, and chilled and condenser water to its cooling coil", () => {
     const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.6", "a.8"])!;
-    assert.deepEqual(links(s), [["Chilled water", "water", 12, 11], ["Condenser water", "water", 12, 13],
-      ["Hot water", "water", 15, 15]]);
+    assert.deepEqual(links(s), [["Chilled Water", "water", 12, 11], ["Condenser Water", "water", 12, 13],
+      ["Hot Water", "water", 15, 15]]);
   });
 
   test("keeps the links under one coil apart from those under the coil before it", () => {
     const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.5", "a.6", "a.8"])!;
     assert.deepEqual(links(s).map(([name, , , at]) => [name, at]), [
-      ["Chilled water", 11], ["Condenser water", 13], ["Hot water", 15],
+      ["Chilled Water", 11], ["Condenser Water", 13], ["Hot Water", 15],
     ]);
   });
 
   test("a water link takes the tone of its water", () => {
     const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.6", "a.8"])!;
-    assert.deepEqual(s.links.map((l) => [l.label, l.tone]), [["Chilled water", "chilled"],
-      ["Condenser water", "condenser"], ["Hot water", "hot"]]);
+    assert.deepEqual(s.links.map((l) => [l.label, l.tone]), [["Chilled Water", "chilled"],
+      ["Condenser Water", "condenser"], ["Hot Water", "hot"]]);
   });
 
   test("a board links nothing", () => {
@@ -662,7 +662,7 @@ function placed(s: Schematic, ...names: string[]): [string, number, number][] {
 describe("BlockTileLayout for a plant", () => {
   test("a boiler's page shows its loop: its boilers, then its pumps, each a bank between headers", () => {
     const s = plant(TWO_BOILERS);
-    assert.equal(s.title, "Hot water loop");
+    assert.equal(s.title, "Hot Water Loop");
     assert.deepEqual(placed(s, "boiler", "pump"), [["boiler", 1, 1], ["boiler", 1, 3], ["pump", 7, 1], ["pump", 7, 3]]);
     assert.deepEqual(placed(s, "pipe-tee", "pipe-elbow").filter(([, col]) => col < 10), [
       ["pipe-elbow", 0, 1], ["pipe-tee", 0, 3], ["pipe-elbow", 0, 5], ["pipe-tee", 4, 1], ["pipe-elbow", 4, 3],
@@ -702,7 +702,7 @@ describe("BlockTileLayout for a plant", () => {
       { id: "a.5", name: "AHU-1", type: "mech.ahu", fedBy: ["a.1"] },
     ];
     const s = layout(HWP, "mech.pump", others, ["a.2"], "HWP-1")!;
-    assert.equal(s.title, "Hot water loop");
+    assert.equal(s.title, "Hot Water Loop");
     assert.deepEqual(placed(s, "boiler", "pump"), [["boiler", 1, 1], ["pump", 7, 1]]);
     assert.deepEqual(s.tiles.filter((t) => t.mark).map((t) => t.tile), ["pump"]);
   });

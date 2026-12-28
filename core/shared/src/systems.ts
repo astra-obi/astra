@@ -85,7 +85,7 @@ export class Systems {
       for (const m of group.assets) this.#airOf.set(m.id, group);
     }
     for (const g of groups) {
-      if (groups.length > 1) g.name = `Outside air (${g.assets[0].name})`;
+      if (groups.length > 1) g.name = `Outside Air (${g.assets[0].name})`;
     }
     this.#outsideAir = groups;
   }
@@ -197,7 +197,7 @@ export interface Plant {
   id: string;
 
   /**
-   * Name of the plant, for its water: "Hot water", or "Hot water
+   * Name of the plant, for its water: "Hot Water", or "Hot Water
    * (B-3)" if the project has another.
    */
   name: string;
@@ -238,7 +238,7 @@ export interface OutsideAir {
   id: string;
 
   /**
-   * Name of the group: "Outside air", or "Outside air (OAF-1)" if
+   * Name of the group: "Outside Air", or "Outside Air (OAF-1)" if
    * the project has another.
    */
   name: string;
@@ -350,7 +350,7 @@ function outsideAirParts(proj: Proj): Set<string> {
 
 /**
  * Return the outside air group of `start`, one of `parts`, named
- * "Outside air".
+ * "Outside Air".
  *
  * It takes in each of `parts` that feeds or is fed by one that
  * is in, until no more join, then puts them in the order air
@@ -396,5 +396,5 @@ function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): Outsid
 
   const serves = proj.assets().toArray()
     .filter((a) => HANDLER_TYPES.has(a.type) && a.fedByAssetIds.some((id) => ins.has(id))).sort(byName);
-  return { id: `air:${ordered[0].id}`, name: "Outside air", assets: ordered, serves };
+  return { id: `air:${ordered[0].id}`, name: "Outside Air", assets: ordered, serves };
 }

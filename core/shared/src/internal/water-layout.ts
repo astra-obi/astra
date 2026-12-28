@@ -165,7 +165,7 @@ export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[])
   }
 
   return {
-    title: loop === undefined ? "Water loop" : `${LOOP_NAMES[loop]} loop`,
+    title: loop === undefined ? "Water Loop" : `${LOOP_NAMES[loop]} Loop`,
     cols,
     rows: ret + 2,
     tiles,
