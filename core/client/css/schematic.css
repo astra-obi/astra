@@ -164,26 +164,37 @@
 }
 
 /*
- * Flow dashes repeat every 20 units. A tile turned half way
- * round, or flipped, starts its dashes 8 in, so they meet its
- * neighbour's.
+ * Flow dashes repeat every 20 units, each 8 long, centred on
+ * each tile's edges and middle. So they look the same whichever
+ * way a tile is drawn, and meet its neighbours' however each is
+ * turned, flipped, or reversed. An elbow's curve counts as 40
+ * units long, as a straight tile is (`pathLength`).
  */
 .astra-schematic [data-role="flow"] {
   opacity: 0;
-  --flow-from: 0px;
+  --flow-from: 4px;
 }
 
-.astra-schematic [data-turn="180"] [data-role="flow"],
-.astra-schematic [data-flip] [data-role="flow"] {
-  --flow-from: 8px;
-}
-
-.astra-schematic [data-state="on"] [data-role="flow"] {
+.astra-schematic [data-state="on"] [data-role="flow"],
+.astra-schematic [data-role="flow"][data-state="on"] {
   opacity: 1;
   animation: astra-schematic-flow 1s linear infinite;
 }
 
-.astra-schematic [data-reverse] [data-role="flow"] {
+/*
+ * A layer with points of its own, as each arm of a tee has,
+ * flows by those, whatever its tile does: still while they are
+ * off. The rule above that starts the flow must stay no more
+ * specific than the one below that reverses it, which comes
+ * later and so wins, or a reversed tile flows forward.
+ */
+.astra-schematic [data-role="flow"][data-points]:not([data-state="on"]) {
+  opacity: 0;
+  animation: none;
+}
+
+.astra-schematic [data-reverse] [data-role="flow"],
+.astra-schematic [data-role="flow"][data-reverse] {
   animation-direction: reverse;
 }
 
@@ -288,6 +299,85 @@
 /* The icon before a tile's label, such as a space's type. */
 .astra-schematic-label-icon {
   color: var(--astra-schematic-label);
+}
+
+/*
+ * A tile that lists the assets it stands for, such as what a
+ * loop serves: its label in the accent colour, then a chevron,
+ * and the list in a popup below it.
+ */
+.astra-schematic-more {
+  cursor: pointer;
+  outline: none;
+}
+
+.astra-schematic-more [data-role="label"],
+.astra-schematic-more-icon {
+  fill: var(--astra-color-accent);
+  color: var(--astra-color-accent);
+}
+
+.astra-schematic-more:hover [data-role="label"],
+.astra-schematic-more:focus-visible [data-role="label"] {
+  text-decoration: underline;
+}
+
+.astra-schematic-list {
+  position: fixed;
+  inset: auto;
+  width: 240px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--astra-color-border);
+  border-radius: var(--astra-radius-md);
+  background: var(--astra-color-surface);
+  color: var(--astra-color-fg);
+  box-shadow: var(--astra-shadow);
+  font-size: var(--astra-text-sm);
+}
+
+.astra-schematic-list-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: var(--astra-space-3) var(--astra-space-4);
+  border-bottom: 1px solid var(--astra-color-border);
+  font-weight: 600;
+}
+
+.astra-schematic-list-head span {
+  color: var(--astra-color-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.astra-schematic-list ul {
+  max-height: 320px;
+  margin: 0;
+  padding: var(--astra-space-2);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.astra-schematic-list li {
+  padding: var(--astra-space-2) var(--astra-space-3);
+}
+
+.astra-schematic-list li:has(a) {
+  padding: 0;
+}
+
+.astra-schematic-list a {
+  display: block;
+  padding: var(--astra-space-2) var(--astra-space-3);
+  border-radius: var(--astra-radius-sm);
+  color: var(--astra-color-fg);
+  text-decoration: none;
+}
+
+.astra-schematic-list a:hover,
+.astra-schematic-list a:focus-visible {
+  background: var(--astra-color-hover);
+  color: var(--astra-color-accent);
 }
 
 .astra-schematic-link-name {

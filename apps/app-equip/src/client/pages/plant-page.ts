@@ -44,7 +44,7 @@ export default class PlantPage extends Page {
     const proj = cx.proj();
     const plant = this.#plant!;
     const members = [...plant.makers, ...plant.pumps, ...plant.terminals];
-    const serves = plant.loads.filter((a) => !plant.terminals.includes(a));
+    const serves = plant.loads;
     const drawn = plantSchematic(cx, plant, { href: (a) => cx.pageUrl(a.id) });
     const more = cardMore([
       { name: "Equipment", count: members.length, make: () => assetLists(cx, [

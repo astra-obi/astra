@@ -167,7 +167,7 @@ function nodes(v: Value): Node[] {
  * aligned to the button's left or right edge, moved to fit the
  * viewport.
  */
-export function placeUnder(popover: HTMLElement, button: HTMLElement, align: "left" | "right"): void {
+export function placeUnder(popover: HTMLElement, button: Element, align: "left" | "right"): void {
   place(popover, button, align, "under");
 }
 
@@ -176,7 +176,7 @@ export function placeUnder(popover: HTMLElement, button: HTMLElement, align: "le
  * aligned to the button's left or right edge, moved to fit the
  * viewport.
  */
-export function placeAbove(popover: HTMLElement, button: HTMLElement, align: "left" | "right"): void {
+export function placeAbove(popover: HTMLElement, button: Element, align: "left" | "right"): void {
   place(popover, button, align, "above");
 }
 
@@ -187,7 +187,7 @@ export function placeAbove(popover: HTMLElement, button: HTMLElement, align: "le
  * to be wholly in the viewport, or as much of it as fits, from
  * its top left.
  */
-function place(popover: HTMLElement, button: HTMLElement, align: "left" | "right", side: "under" | "above"): void {
+function place(popover: HTMLElement, button: Element, align: "left" | "right", side: "under" | "above"): void {
   popover.addEventListener("toggle", (e) => {
     if ((e as ToggleEvent).newState !== "open") {
       return;

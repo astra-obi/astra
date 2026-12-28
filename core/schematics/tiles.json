@@ -21,7 +21,7 @@
     "name": "duct-elbow",
     "cols": 1,
     "rows": 1,
-    "svg": "<path d=\"M0 8 H20 A12 12 0 0 1 32 20 V40 H8 V32 H0 Z\" class=\"fill-conduit\"/><path d=\"M0 8 H20 A12 12 0 0 1 32 20 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M0 32 H8 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M0 20 H14 A6 6 0 0 1 20 26 V40\" stroke-width=\"1.5\" stroke-dasharray=\"8 12\" fill=\"none\" class=\"stroke-state\" data-role=\"flow\"/>",
+    "svg": "<path d=\"M0 8 H20 A12 12 0 0 1 32 20 V40 H8 V32 H0 Z\" class=\"fill-conduit\"/><path d=\"M0 8 H20 A12 12 0 0 1 32 20 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M0 32 H8 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M0 20 H14 A6 6 0 0 1 20 26 V40\" pathLength=\"40\" stroke-width=\"1.5\" stroke-dasharray=\"8 12\" fill=\"none\" class=\"stroke-state\" data-role=\"flow\"/>",
     "roles": [
       "flow"
     ]
@@ -98,7 +98,7 @@
     "name": "pipe-elbow",
     "cols": 1,
     "rows": 1,
-    "svg": "<path d=\"M0 15 H17 A8 8 0 0 1 25 23 V40 H15 V27 A2 2 0 0 0 13 25 H0 Z\" class=\"fill-conduit\"/><path d=\"M0 15 H17 A8 8 0 0 1 25 23 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M0 25 H13 A2 2 0 0 1 15 27 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M0 20 H15 A5 5 0 0 1 20 25 V40\" stroke-width=\"1.5\" stroke-dasharray=\"8 12\" fill=\"none\" class=\"stroke-state\" data-role=\"flow\"/>",
+    "svg": "<path d=\"M0 15 H17 A8 8 0 0 1 25 23 V40 H15 V27 A2 2 0 0 0 13 25 H0 Z\" class=\"fill-conduit\"/><path d=\"M0 15 H17 A8 8 0 0 1 25 23 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M0 25 H13 A2 2 0 0 1 15 27 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M0 20 H15 A5 5 0 0 1 20 25 V40\" pathLength=\"40\" stroke-width=\"1.5\" stroke-dasharray=\"8 12\" fill=\"none\" class=\"stroke-state\" data-role=\"flow\"/>",
     "roles": [
       "flow"
     ]
@@ -107,7 +107,16 @@
     "name": "pipe-tee",
     "cols": 1,
     "rows": 1,
-    "svg": "<path d=\"M0 15 H40 V25 H25 V40 H15 V25 H0 Z\" class=\"fill-conduit\"/><line x1=\"0\" y1=\"15\" x2=\"40\" y2=\"15\" stroke-width=\"1\" class=\"stroke-line\"/><path d=\"M0 25 H15 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M40 25 H25 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><g stroke-width=\"1.5\" stroke-dasharray=\"8 12\" data-role=\"flow\"><line x1=\"0\" y1=\"20\" x2=\"40\" y2=\"20\" fill=\"none\" class=\"stroke-state\"/><line x1=\"20\" y1=\"20\" x2=\"20\" y2=\"40\" fill=\"none\" class=\"stroke-state\"/></g>",
+    "svg": "<path d=\"M0 15 H40 V25 H25 V40 H15 V25 H0 Z\" class=\"fill-conduit\"/><line x1=\"0\" y1=\"15\" x2=\"40\" y2=\"15\" stroke-width=\"1\" class=\"stroke-line\"/><path d=\"M0 25 H15 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M40 25 H25 V40\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><line x1=\"0\" y1=\"20\" x2=\"20\" y2=\"20\" stroke-width=\"1.5\" stroke-dasharray=\"8 12\" class=\"stroke-state\" data-role=\"flow\" data-slot=\"left\"/><line x1=\"20\" y1=\"20\" x2=\"40\" y2=\"20\" stroke-width=\"1.5\" stroke-dasharray=\"8 12\" class=\"stroke-state\" data-role=\"flow\" data-slot=\"right\"/><line x1=\"20\" y1=\"20\" x2=\"20\" y2=\"40\" stroke-width=\"1.5\" stroke-dasharray=\"8 12\" class=\"stroke-state\" data-role=\"flow\" data-slot=\"down\"/>",
+    "roles": [
+      "flow"
+    ]
+  },
+  "load": {
+    "name": "load",
+    "cols": 1,
+    "rows": 1,
+    "svg": "<rect x=\"15\" y=\"0\" width=\"10\" height=\"40\" class=\"fill-conduit\"/><line x1=\"15\" y1=\"0\" x2=\"15\" y2=\"40\" stroke-width=\"1\" class=\"stroke-line\"/><line x1=\"25\" y1=\"0\" x2=\"25\" y2=\"40\" stroke-width=\"1\" class=\"stroke-line\"/><line x1=\"20\" y1=\"0\" x2=\"20\" y2=\"40\" stroke-width=\"1.5\" stroke-dasharray=\"8 12\" class=\"stroke-state\" data-role=\"flow\"/><rect x=\"6\" y=\"6\" width=\"28\" height=\"28\" rx=\"4\" stroke-width=\"1.5\" class=\"fill-bg stroke-line\"/><path d=\"M11 11.5 H29 V16.5 H11 V21.5 H29 V26.5 H11 V29\" stroke-width=\"2\" fill=\"none\" class=\"stroke-state\"/>",
     "roles": [
       "flow"
     ]

@@ -20,9 +20,12 @@ and commit the result.
 ## Precision style
 
 Use thin slate duct walls and a single dashed flow line. The
-open end extends the flow past the duct wall. When drawing
-that tile rotated 180° at an outlet, reverse the dash motion
-and start the offset at 8 to match the adjoining duct.
+open end extends the flow past the duct wall. A flow line is
+dashed "8 12" from its start, and Astra centres its dashes on
+the tile's edges and middle, so it meets its neighbours however
+either is turned. Give a curved flow line, as an elbow's,
+`pathLength="40"` for each cell it crosses, so its dashes fit it
+as a straight line's do. A tee's arms are each half a cell.
 
 Keep the rotor circular and the discharge housing stationary.
 Probes point down to their readings. On a return duct, whose
@@ -38,10 +41,23 @@ its flame, two shells and a compressor, or two fans. Astra
 draws the asset a plant's page is of on a box just larger than
 its cells, so leave its edges clear.
 
-The loads tile says what a loop serves, after its supply turns
-down: "Serves" above, quiet, and the `label` layer below, bold,
-such as "AHU-1 and 26 more". Like the space summary, it is a
-4 × 1 overlay with `viewBox="0 0 160 40"` and no ports.
+A pipe tee's flow is three lines, one per arm, each from the
+centre: `flow-left`, `flow-right`, and `flow-down`. Astra runs
+each apart, so an arm to a pump that is off stays still while
+the rest flow.
+
+The load is what a loop serves, drawn as one coil on the pipe on
+its way down from the supply: the pipe from top to bottom, its
+`flow` line behind a box with a serpentine coil in `state`. It
+is 1 × 1 with ports at its top and bottom, so it is never
+turned.
+
+The loads tile names what a loop serves, beside the load: "Serves"
+above, quiet, and the `label` layer below, bold, such as "AHU-1
+and 26 more". Astra puts a chevron after the label, and opens a
+list of all of it from there, so leave room after it. Like the
+space summary, it is a 4 × 1 overlay with `viewBox="0 0 160 40"`
+and no ports.
 
 A board's wire is a single 2 wide line in `conduit`, along the
 middle of its cells. The device, lamps, gauges, and readings sit

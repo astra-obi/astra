@@ -396,5 +396,5 @@ const BAD = "?";
 /** Other attributes kept unchanged. */
 const KEPT = new Set([
   "transform", "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-linejoin",
-  "stroke-miterlimit", "fill-rule", "clip-rule",
+  "stroke-miterlimit", "fill-rule", "clip-rule", "pathLength",
 ]);

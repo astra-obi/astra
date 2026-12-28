@@ -12,6 +12,9 @@ const TILES: TileSet = {
   duct: { name: "duct", cols: 1, rows: 1, roles: ["flow"],
     svg: `<rect class="fill-conduit"/><line class="stroke-state" data-role="flow"/>` },
   elbow: { name: "elbow", cols: 2, rows: 1, roles: [], svg: `<rect class="fill-conduit"/>` },
+  tee: { name: "tee", cols: 1, rows: 1, roles: ["flow"],
+    svg: `<line data-role="flow" data-slot="left"/><line data-role="flow" data-slot="down"/>` },
+  loads: { name: "loads", cols: 4, rows: 1, roles: ["label"], svg: `<text data-role="label">AHU-1</text>` },
   space: { name: "space", cols: 6, rows: 1, roles: ["label", "val"],
     svg: `<text class="fill-label" data-role="label">Room 101</text>`
       + `<text class="fill-line" data-role="val">21.9 °C</text>`
@@ -56,6 +59,23 @@ describe("drawSchematic", () => {
     ), TILES, { look: () => ({ state: "on", pct: 0.5, alarm: true, air: 0.8 }) });
     assert.match(svg, /data-state="on" data-turn="180" data-reverse data-alarm data-point="s.1.1"/);
     assert.match(svg, /data-air="s.1.5" data-temp style="--pct: 0.5; --t: 0.8"/);
+  });
+
+  test("writes the points that make each of a tile's flow layers flow on that layer, and which run against it", () => {
+    const svg = drawSchematic(schematic(
+      { tile: "tee", col: 0, row: 0, turn: 0, flows: { left: ["s.1.1", "s.2.1"], down: [] }, against: ["down"],
+        slots: {} },
+    ), TILES);
+    assert.match(svg, /data-role="flow" data-slot="left" data-points="s.1.1 s.2.1"\/>/);
+    assert.match(svg, /data-role="flow" data-slot="down" data-reverse\/>/);
+  });
+
+  test("marks a tile that stands for assets, with a chevron after its label", () => {
+    const svg = drawSchematic(schematic(
+      { tile: "loads", col: 0, row: 0, turn: 0, label: "AHU-1 and 1 more", assetIds: ["a.6", "a.7"], slots: {} },
+    ), TILES);
+    assert.match(svg, /data-assets="a.6 a.7"/);
+    assert.match(svg, /AHU-1 and 1 more<\/text><svg class="astra-icon astra-schematic-more-icon" [^>]*data-icon="chevron-down"\/>/);
   });
 
   test("fills text layers from their slots, never showing placeholders", () => {

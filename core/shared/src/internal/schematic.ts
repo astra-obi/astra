@@ -100,10 +100,32 @@ export interface PlacedTile {
   runs?: string[];
 
   /**
+   * Ids of points by slot, for a tile whose `flow` layers flow
+   * apart, such as a tee whose arms go to pumps that run apart:
+   * each layer `flow-{slot}` flows while any one of its points'
+   * equipment runs, whatever the rest of the tile does.
+   */
+  flows?: Record<string, string[]>;
+
+  /**
+   * Slots of its `flow` layers whose water runs against the way
+   * they are drawn, as `reverse` says for a whole tile, such as
+   * the arm of a tee that water comes up into.
+   */
+  against?: string[];
+
+  /**
    * Name of the icon before the text of its `label` layer, such
    * as "door" for a room.
    */
   labelIcon?: string;
+
+  /**
+   * Ids of the assets it stands for, such as everything a loop
+   * serves, which a page can list from its `label` layer. Its
+   * label is then followed by a chevron, to say so.
+   */
+  assetIds?: string[];
 
   /**
    * Id of the point that fills each of its slots. A layer with
@@ -332,8 +354,10 @@ export interface DrawOpts {
  * the point behind its state is written onto the group as
  * `data-point`, and so is the point behind each role layer, so
  * the live schematic can find what to update as values change.
- * Placeholder text in a tile's `val` and `label` layers is never
- * shown.
+ * The points that make a tile, or one of its `flow` layers,
+ * flow are written as `data-points`, and the assets it stands
+ * for as `data-assets`. Placeholder text in a tile's `val` and
+ * `label` layers is never shown.
  *
  * Throw if a placed tile is not in `tiles`, or doesn't fit on
  * the grid.
@@ -384,6 +408,8 @@ function drawTile(schematic: Schematic, tiles: TileSet, placed: PlacedTile, look
     placed.slots.main === undefined ? "" : `data-point="${esc(placed.slots.main)}"`,
     placed.runs === undefined || placed.runs.length === 0 ? "" : `data-points="${esc(placed.runs.join(" "))}"`,
     placed.mark ? "data-mark" : "",
+    placed.assetIds === undefined || placed.assetIds.length === 0 ? ""
+      : `data-assets="${esc(placed.assetIds.join(" "))}"`,
     placed.slots.air === undefined ? "" : `data-air="${esc(placed.slots.air)}"`,
     look.air === undefined ? "" : "data-temp",
     style(look),
@@ -418,14 +444,19 @@ function fillRoles(svg: string, placed: PlacedTile, look: TileLook): string {
   return svg.replace(layer, (_, tag: string, rest: string, role: string, slot: string | undefined,
     close: string, placeholder: string | undefined) => {
     const point = role === "label" ? undefined : placed.slots[slot ?? "main"];
+    const runs = role === "flow" && slot !== undefined ? placed.flows?.[slot] ?? [] : [];
     const open = `<${tag}${rest} data-role="${role}"${slot === undefined ? "" : ` data-slot="${slot}"`}`
-      + `${point === undefined ? "" : ` data-point="${esc(point)}"`}${close}>`;
+      + `${point === undefined ? "" : ` data-point="${esc(point)}"`}`
+      + `${runs.length === 0 ? "" : ` data-points="${esc(runs.join(" "))}"`}`
+      + `${role === "flow" && slot !== undefined && placed.against?.includes(slot) ? " data-reverse" : ""}${close}>`;
     if (placeholder === undefined) return open;
     const text = role === "label" ? placed.label : role === "val" ? look.vals?.[slot ?? "main"] : undefined;
     const icon = role !== "label" || placed.labelIcon === undefined ? ""
       : `<svg class="astra-icon astra-schematic-label-icon" viewBox="0 0 24 24"`
         + ` data-icon="${esc(placed.labelIcon)}"/>`;
-    return `${icon}${open}${esc(text ?? "")}</${tag}>`;
+    const more = role !== "label" || (placed.assetIds?.length ?? 0) === 0 ? ""
+      : `<svg class="astra-icon astra-schematic-more-icon" viewBox="0 0 24 24" data-icon="chevron-down"/>`;
+    return `${icon}${open}${esc(text ?? "")}</${tag}>${more}`;
   });
 }
 

@@ -26,9 +26,11 @@ import type { PlacedTag, PlacedTile, Schematic } from "./schematic.ts";
  *
  * The supply has its temperature and differential pressure on
  * it, tagged above, and the return its temperature, tagged
- * below. What the loop serves is one tile, past the end of the
- * supply. Its pipes flow while any of its pumps runs, or with no
- * pumps, while any of what makes its water runs.
+ * below. What the loop serves is one load on its way down from
+ * the supply to the return, beside a tile naming it, from which
+ * a page can list it all. Its pipes flow while any of its pumps
+ * runs, or with no pumps, while any of what makes its water
+ * runs.
  */
 export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[]): Schematic {
   return drawPlant(proj, Systems.of(proj).plantOf(asset)!, asset);
@@ -65,6 +67,22 @@ export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
     });
   };
 
+  // A tee at `col`, `row`, each of its arms flowing while any of
+  // its own points is on: those of `arms`, by which way the arm
+  // goes once turned, so an arm to a pump that is off stays dry.
+  // Water comes in by the arms on sides `ins`, and goes out by
+  // the rest. As drawn, it comes in by the left arm only, so any
+  // other arm runs against the way it is drawn.
+  const tee = (col: number, row: number, turn: PlacedTile["turn"], arms: Arms, ins: readonly Side[]) => {
+    const sides = ARM_SIDES[turn];
+    const against = ARMS.filter((_, i) => (i === 0) !== ins.includes(sides[i]));
+    tiles.push({
+      tile: "pipe-tee", col, row, turn, ...water === undefined ? {} : { tone: water },
+      flows: Object.fromEntries(ARMS.map((arm, i) => [arm, arms[sides[i]] ?? []])),
+      ...against.length === 0 ? {} : { against }, slots: {},
+    });
+  };
+
   // Each bank: its inlet header, then each asset on its own
   // branch, then its outlet header. The first bank's inlet
   // header comes up from the return; a later one's comes down
@@ -89,22 +107,27 @@ export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
         const flows = feeding(row, true);
         if (row === ret) pipe("pipe-elbow", x, row, 180);
         else if (row === 1) pipe("pipe-elbow", x, row, 270, false, flows);
-        else pipe(on ? "pipe-tee" : "pipe", x, row, 270, false, flows);
+        else if (on) tee(x, row, 270, { s: flows, n: feeding(row - 1, true), e: own[i] }, ["s"]);
+        else pipe("pipe", x, row, 270, false, flows);
       } else if (row === 1) {
-        pipe(bank.length > 1 ? "pipe-tee" : "pipe", x, row);
+        if (bank.length > 1) tee(x, row, 0, { w: feeding(1, false), e: own[0], s: feeding(2, false) }, ["w"]);
+        else pipe("pipe", x, row);
       } else if (row === last) {
         pipe("pipe-elbow", x, row, 180, true, feeding(row, false));
+      } else if (on) {
+        tee(x, row, 270, { n: feeding(row, false), s: feeding(row + 1, false), e: own[i] }, ["n"]);
       } else {
-        pipe(on ? "pipe-tee" : "pipe", x, row, on ? 270 : 90, false, feeding(row, false));
+        pipe("pipe", x, row, 90, false, feeding(row, false));
       }
     }
     for (let row = 1; row <= last; row++) {
       const i = (row - 1) / 2;
       const on = Number.isInteger(i) && i < bank.length;
       const flows = feeding(row, false);
-      if (row === 1) pipe(bank.length > 1 ? "pipe-tee" : "pipe", x + 4, row);
+      if (row === 1 && bank.length > 1) tee(x + 4, row, 0, { w: own[0], e: flows, s: feeding(2, false) }, ["w", "s"]);
+      else if (row === 1) pipe("pipe", x + 4, row);
       else if (row === last) pipe("pipe-elbow", x + 4, row, 90, true, flows);
-      else if (on) pipe("pipe-tee", x + 4, row, 90, true, flows);
+      else if (on) tee(x + 4, row, 90, { n: flows, s: feeding(row + 1, false), w: own[i] }, ["s", "w"]);
       else pipe("pipe", x + 4, row, 270, false, flows);
     }
 
@@ -138,8 +161,9 @@ export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
     });
   });
 
-  // The supply, on to its end past its probes, then down; the
-  // return, back along the bottom to the first bank.
+  // The supply, on to its end past its probes, then down
+  // through what it serves, as one load half way; the return,
+  // back along the bottom to the first bank.
   const start = banks.length * BANK_COLS;
   const t = loop === undefined ? undefined : temps(loop);
   const one = plant.makers.length === 1 ? plant.makers.flatMap(pointsOf) : [];
@@ -161,14 +185,21 @@ export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
   const end = Math.max(col, start + 2);
   for (let c = start; c < end; c++) pipe("pipe", c, 1);
   pipe("pipe-elbow", end, 1);
-  for (let row = 2; row < ret; row++) pipe("pipe", end, row, 90);
+  for (let row = 2; row < ret; row++) {
+    if (row === deep + 1 && plant.loads.length > 0) {
+      tiles.push({ tile: "load", col: end, row, turn: 0, tone: water ?? "run", runs, slots: {} });
+    } else {
+      pipe("pipe", end, row, 90);
+    }
+  }
   pipe("pipe-elbow", end, ret, 90);
   for (let c = 1; c < end; c++) pipe("pipe", c, ret, 0, true);
 
   // What the loop serves, beside the end, half way down.
   let cols = end + 1;
   if (plant.loads.length > 0) {
-    tiles.push({ tile: "loads", col: cols, row: deep + 1, turn: 0, label: sayLoads(plant.loads), slots: {} });
+    tiles.push({ tile: "loads", col: cols, row: deep + 1, turn: 0, label: sayLoads(plant.loads),
+      assetIds: plant.loads.map((a) => a.id), slots: {} });
     cols += LOADS_COLS;
   }
 
@@ -211,6 +242,15 @@ function temps(loop: Loop): Temps {
 // Types
 //////////////////////////////////////////////////////////////////////////
 
+/** A way an arm of a tee goes: north, east, south, or west. */
+type Side = "n" | "e" | "s" | "w";
+
+/**
+ * Ids of the points that make each arm of a tee flow, by the
+ * way it goes. A tee has three arms, so one way has none.
+ */
+type Arms = Partial<Record<Side, string[]>>;
+
 /** Point types of a loop's temperatures and pressure. */
 interface Temps {
   /** Its supply temperature, for the whole loop. */
@@ -244,6 +284,20 @@ const PROBE_GAP = 4;
 
 /** Width of the `loads` tile, in cells. */
 const LOADS_COLS = 4;
+
+/** The arms of a tee, as drawn, each the slot of its flow. */
+const ARMS = ["left", "right", "down"] as const;
+
+/**
+ * The way each arm of a tee goes, once turned by each turn:
+ * its left, right, then down arm, each "n", "e", "s", or "w".
+ */
+const ARM_SIDES: Readonly<Record<PlacedTile["turn"], readonly [Side, Side, Side]>> = {
+  0: ["w", "e", "s"],
+  90: ["n", "s", "w"],
+  180: ["e", "w", "n"],
+  270: ["s", "n", "e"],
+};
 
 /** Tile of each type of asset in a plant, by Novant type. */
 const TILES: Readonly<Record<string, string>> = {

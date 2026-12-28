@@ -173,6 +173,8 @@ export const TILE_SPECS: readonly TileSpec[] = [
     desc: "Pipe elbow" },
   { name: "pipe-tee", kind: "connector", cols: 1, rows: 1, ports: [pipe("left"), pipe("right"), pipe("bottom")],
     roles: ["flow"], desc: "Pipe branch, as off a header" },
+  { name: "load", kind: "part", cols: 1, rows: 1, ports: [pipe("top"), pipe("bottom")], roles: ["flow"],
+    desc: "What a loop serves, as one coil on its way down" },
   { name: "boiler", kind: "part", cols: 3, rows: 1, ports: [pipe("left"), pipe("right")], roles: [],
     desc: "Boiler, its flame lit while it runs" },
   { name: "chiller", kind: "part", cols: 3, rows: 1, ports: [pipe("left"), pipe("right")], roles: [],

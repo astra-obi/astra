@@ -5,9 +5,10 @@ import { airWarmth, drawSchematic, isOn, type Schematic } from "@astra-obi/share
 import { TILE_CELL, type TileSet } from "@astra-obi/shared/internal/tile";
 import { BlockTileLayout } from "@astra-obi/shared/internal/tile-layout";
 import type { Asset, Point, PointVal } from "@astra-obi/shared/model";
+import type { Proj } from "@astra-obi/shared/proj";
 import { type Plant, Systems } from "@astra-obi/shared/systems";
 import type { AppContext } from "./app-context.ts";
-import { html } from "./dom.ts";
+import { html, placeUnder } from "./dom.ts";
 import { fetchJson } from "./fetch-json.ts";
 import { icon } from "./icon.ts";
 
@@ -78,10 +79,25 @@ function live(cx: AppContext, laid: Schematic, label: string, own: readonly stri
   const elem = html`<figure class="astra-schematic-figure" aria-label="${laid.title}"></figure>`;
   let refit = () => {};
 
+  // Start each flow's dashes on one clock once they show, as
+  // tiles start to flow at different times, so they move in step
+  // and meet at every joint.
+  let stepping = false;
+  const keepInStep = () => {
+    if (stepping) return;
+    stepping = true;
+    requestAnimationFrame(() => {
+      stepping = false;
+      for (const a of elem.getAnimations({ subtree: true })) {
+        if (a instanceof CSSAnimation && a.animationName === "astra-schematic-flow") a.startTime = 0;
+      }
+    });
+  };
+
   // Watch the values now, so they are read with the page's other
   // values, and show them once the tiles are drawn.
   const shown = new Set([
-    ...laid.tiles.flatMap((t) => [...Object.values(t.slots), ...t.runs ?? []]),
+    ...laid.tiles.flatMap((t) => [...Object.values(t.slots), ...t.runs ?? [], ...Object.values(t.flows ?? {}).flat()]),
     ...laid.tags.flatMap((t) => t.pointId ?? []),
     ...laid.links.flatMap((l) => l.pointIds),
   ]);
@@ -121,6 +137,7 @@ function live(cx: AppContext, laid: Schematic, label: string, own: readonly stri
         }
         stale(ids, false);
         refit();
+        keepInStep();
       },
       { onFail: () => stale(ids, true) },
     );
@@ -147,6 +164,8 @@ function live(cx: AppContext, laid: Schematic, label: string, own: readonly stri
         }
       }
       for (const v of latest.values()) show(v, false);
+      keepInStep();
+      for (const tile of elem.querySelectorAll("[data-assets]")) addList(elem, tile, proj, href);
     },
     () => {
       elem.replaceChildren(html`<p class="astra-schematic-msg">Schematic unavailable</p>`);
@@ -194,6 +213,7 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   // The text at its end in pixels, and the gap before it in
   // units.
   placeLabelIcons(svg, was);
+  placeMoreIcons(svg, was);
   const box = tail === undefined ? undefined
     : svg.querySelector<SVGGraphicsElement>(`[data-tile="${tail.tile}"]`)?.getBBox();
   const gap = box?.x ?? 0;
@@ -215,6 +235,7 @@ function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   const width = before + gap + (text + left + right) / k;
   svg.style.setProperty("--k", String(k));
   placeLabelIcons(svg, k);
+  placeMoreIcons(svg, k);
   placeLinks(svg, k);
 
   // What is drawn, top to bottom, with its text at the new size;
@@ -316,6 +337,60 @@ function placeLabelIcons(svg: SVGSVGElement, k: number): void {
     const box = text.getBBox();
     placeIcon(icon, x, box.y + (box.height - size) / 2, size);
   }
+}
+
+/**
+ * Place the chevron after the label of each tile in `svg` that
+ * lists assets, drawn at `k` pixels a unit, at the page's text
+ * size.
+ */
+function placeMoreIcons(svg: SVGSVGElement, k: number): void {
+  const size = LINK_ICON / k;
+  for (const icon of svg.querySelectorAll(".astra-schematic-more-icon")) {
+    const box = (icon.previousElementSibling as SVGTextElement).getBBox();
+    placeIcon(icon, box.x + box.width + LINK_GAP / k, box.y + (box.height - size) / 2, size);
+  }
+}
+
+/**
+ * Make `tile`, drawn in `figure`, a button that opens a list of
+ * the assets it stands for, by name, each a link to `href` of
+ * it, if given: from a click, or from Enter or Space.
+ */
+function addList(figure: HTMLElement, tile: Element, proj: Proj, href?: (asset: Asset) => string): void {
+  const assets = tile.getAttribute("data-assets")!.split(" ").flatMap((id) => proj.asset(id) ?? [])
+    .sort((a, b) => collator.compare(a.name, b.name));
+  const label = tile.querySelector("[data-role=label]")?.textContent ?? "";
+  const list = html`
+    <div class="astra-schematic-list" popover>
+      <p class="astra-schematic-list-head">Serves <span>${assets.length}</span></p>
+      <ul>
+        ${assets.map((a) => html`<li>${href === undefined ? a.name : html`<a href="${href(a)}">${a.name}</a>`}</li>`)}
+      </ul>
+    </div>`;
+  figure.append(list);
+  placeUnder(list, tile, "left");
+
+  // A click outside closes it before the click lands, so a click
+  // on the tile while it is open closes it, not opens it again.
+  let closed = 0;
+  list.addEventListener("toggle", (e) => {
+    if ((e as ToggleEvent).newState === "closed") closed = performance.now();
+    tile.setAttribute("aria-expanded", String((e as ToggleEvent).newState === "open"));
+  });
+  const open = () => {
+    if (performance.now() - closed > 200) list.togglePopover();
+  };
+  Object.entries({ role: "button", tabindex: "0", "aria-expanded": "false", "aria-label": `Serves ${label}` })
+    .forEach(([name, val]) => tile.setAttribute(name, val));
+  tile.classList.add("astra-schematic-more");
+  tile.addEventListener("click", open);
+  tile.addEventListener("keydown", (e) => {
+    const key = (e as KeyboardEvent).key;
+    if (key !== "Enter" && key !== " ") return;
+    e.preventDefault();
+    list.togglePopover();
+  });
 }
 
 /**
@@ -482,6 +557,9 @@ const LINK_ICON = 14;
 
 /** Pixels between a link's icon, or a label's, and its text. */
 const LINK_GAP = 4;
+
+/** Compare names as people read them: "VAV-2" before "VAV-10". */
+const collator = new Intl.Collator(undefined, { numeric: true });
 
 /** Pixels between the boxes of two links' names. */
 const LINK_APART = 12;

@@ -660,6 +660,16 @@ const TWO_BOILERS: Other[] = [
   { id: "a.7", name: "VAV-1-02", type: "mech.vav", fedBy: ["a.3"] },
 ];
 
+/**
+ * Return what makes the pipe at `col`, `row` of `s` flow: its
+ * points, joined, or for a tee, those of each arm.
+ */
+function flows(s: Schematic, col: number, row: number): string | Record<string, string> {
+  const t = s.tiles.find((t) => t.col === col && t.row === row && t.tile.startsWith("pipe"))!;
+  return t.flows === undefined ? t.runs!.join()
+    : Object.fromEntries(Object.entries(t.flows).map(([arm, ids]) => [arm, ids.join()]));
+}
+
 /** Return the tiles of `s` named `names`, as [name, col, row]. */
 function placed(s: Schematic, ...names: string[]): [string, number, number][] {
   return s.tiles.filter((t) => names.includes(t.tile)).map((t) => [t.tile, t.col, t.row]);
@@ -731,19 +741,32 @@ describe("BlockTileLayout for a plant", () => {
       ["s.3.1,s.4.1", "s.3.1", "s.3.1", "s.4.1", "s.4.1"]);
   });
 
-  test("a header's length flows for the branches it feeds", () => {
+  test("a header's length flows for the branches it feeds, and each arm of a tee for its own", () => {
     const s = plant(TWO_BOILERS);
-    const flows = (col: number, row: number) => s.tiles.find((t) => t.col === col && t.row === row
-      && t.tile.startsWith("pipe"))!.runs?.join();
-    assert.deepEqual([flows(5, 1), flows(5, 2), flows(5, 3), flows(9, 2), flows(9, 1)],
-      ["s.3.1,s.4.1", "s.4.1", "s.4.1", "s.4.1", "s.3.1,s.4.1"]);
+    assert.deepEqual([flows(s, 5, 1), flows(s, 5, 2), flows(s, 5, 3), flows(s, 9, 2), flows(s, 9, 1)], [
+      { left: "s.3.1,s.4.1", right: "s.3.1", down: "s.4.1" },
+      "s.4.1",
+      "s.4.1",
+      "s.4.1",
+      { left: "s.3.1", right: "s.3.1,s.4.1", down: "s.4.1" },
+    ]);
+  });
+
+  test("each arm of a tee runs the way its water goes, against how it is drawn where water comes in", () => {
+    const against = (s: Schematic, col: number, row: number) =>
+      s.tiles.find((t) => t.col === col && t.row === row && t.tile === "pipe-tee")!.against;
+    const two = plant(TWO_BOILERS);
+    assert.deepEqual([against(two, 5, 1), against(two, 9, 1), against(two, 0, 3)], [undefined, ["down"], undefined]);
+    const three = plant([...TWO_BOILERS, { id: "a.8", name: "HWP-3", type: "mech.pump", fedBy: ["a.1", "a.2"],
+      points: HWP }]);
+    assert.deepEqual([against(three, 5, 3), against(three, 9, 3)], [["left", "right"], ["left", "right", "down"]]);
   });
 
   test("a boiler's branch flows while the loop does, as a boiler that is off may still pass water", () => {
     const s = plant(TWO_BOILERS);
-    const flows = (col: number, row: number) => s.tiles.find((t) => t.col === col && t.row === row
-      && t.tile.startsWith("pipe"))!.runs?.join();
-    assert.deepEqual([flows(0, 1), flows(0, 3), flows(4, 3)], ["s.3.1,s.4.1", "s.3.1,s.4.1", "s.3.1,s.4.1"]);
+    const all = "s.3.1,s.4.1";
+    assert.deepEqual([flows(s, 0, 1), flows(s, 0, 3), flows(s, 4, 3)],
+      [all, { left: all, right: all, down: all }, all]);
   });
 
   test("a sole boiler's temperatures are the supply's and return's, and a pump's pressure is the loop's", () => {
@@ -765,11 +788,15 @@ describe("BlockTileLayout for a plant", () => {
     assert.ok(!s.tags.some((t) => t.label === "Supply"));
   });
 
-  test("what the loop serves is one tile, past the end, said briefly", () => {
+  test("what the loop serves is one load on the way down, beside a tile naming it, which lists it all", () => {
     const s = plant(TWO_BOILERS);
     const loads = s.tiles.find((t) => t.tile === "loads")!;
     assert.deepEqual([loads.label, loads.row, loads.col + 4], ["AHU-1 and 2 more", 3, s.cols]);
-    assert.equal(plant(TWO_BOILERS.slice(0, 2)).tiles.some((t) => t.tile === "loads"), false);
+    assert.deepEqual(loads.assetIds, ["a.6", "a.5", "a.7"]);
+    const load = s.tiles.find((t) => t.tile === "load")!;
+    assert.deepEqual([load.col, load.row, load.tone, load.runs], [loads.col - 1, 3, "hot", ["s.3.1", "s.4.1"]]);
+    const none = plant(TWO_BOILERS.slice(0, 2));
+    assert.equal(none.tiles.some((t) => t.tile === "loads" || t.tile === "load"), false);
   });
 
   test("a name with no reading is a tag with no point", () => {

@@ -65,7 +65,7 @@ export default class EquipPage extends Page {
               ${air.map((g) => this.#group(g.name, g.assets, g.serves, equipUrl(this.cx, g.id)))}
               ${systems.map((s) => this.#system(s))}
               ${plants.map((p) => this.#group(p.name, [...p.makers, ...p.pumps, ...p.terminals],
-                p.loads.filter((a) => !p.terminals.includes(a)), equipUrl(this.cx, p.id)))}
+                p.loads, equipUrl(this.cx, p.id)))}
             </ul>
           </section>`}
       </div>`;
