@@ -48,18 +48,19 @@ Other.
 ## Systems
 
 The sidebar groups equipment by what it carries, as the model's fed by lists
-say. Nothing else needs to be set up.
+say. Nothing else needs to be set up. Click a group's name for its page, or
+its arrow to see what is in it. Each group, and each piece with others under
+it, shows how many it holds.
 
 - Air holds the outside air, then each air handler, such as an AHU, RTU, or
   heat pump, with what it feeds under it. Each piece sits under what feeds
   it air, so a VAV fed by an AHU and by the pump serving its reheat shows
-  under its AHU. An air handler says how much is under it, such as 8 VAVs.
+  under its AHU.
 - Outside Air, first in Air, is the fans and heat wheels that bring outside
   air to the air handlers, in the order the air goes through them.
 - Each water loop, such as Hot Water, holds what makes its water, its pumps,
-  then what only it serves, such as unit heaters. Click its name for its page,
-  or its arrow to see what is in it. If two loops carry the same water, each
-  is named for its first piece too: Hot Water (B-1).
+  then what only it serves, such as unit heaters. If two loops carry the same
+  water, each is named for its first piece too: Hot Water (B-1).
 - Exhaust holds the exhaust fans, as the model's air stream for a fan
   says, and kitchen and fume hoods, each with what it feeds under it. A
   relief fan, which balances the outside air, is in Outside Air instead.
@@ -109,6 +110,16 @@ while a pump runs, and each piece is a link to its page.
 Under the drawing, Equipment lists what is in the loop, and Serves what it
 serves. Charts below show the trends of what makes its water and of its pumps,
 each line named for its piece.
+
+## Group page
+
+Every other group, such as Air, Outside Air, Exhaust, or Sensors, has a page
+with a card for each piece in it. A card shows the piece's type, how many it
+feeds, and its first few values now, the ones its drawing would show. A dot
+beside its name says whether it is running: filled while it runs, hollow while
+off, red in fault, dashed while unknown, and amber while its source can't be
+read. Click a card for the piece's page. A group inside the group, such as
+Outside Air in Air, gets a card naming what is in it.
 
 ## Missing equipment
 

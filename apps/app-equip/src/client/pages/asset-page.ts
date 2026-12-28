@@ -12,6 +12,7 @@ import { breadcrumb } from "../breadcrumb.ts";
 import { assetLists, cardMore } from "../card-more.ts";
 import { drawsSchematic } from "../draws-schematic.ts";
 import { equipIcon } from "../equip-icon.ts";
+import { equipTree, treePath } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
 import { liveVals } from "../live-vals.ts";
 import { schematicPoints } from "../schematic-points.ts";
@@ -65,20 +66,16 @@ export default class AssetPage extends Page {
   }
 
   /**
-   * Return "Equipment › AHU-1 › VAV-2", or for an asset in a
-   * plant or outside air group, "Equipment › Hot Water › HWP-1",
-   * a plant a link to its page.
+   * Return a breadcrumb of what is above the asset in the
+   * equipment tree, each a link to its page: "Equipment › Air ›
+   * AHU-1 › VAV-2", or "Equipment › Hot Water › HWP-1".
    */
   #breadcrumb(asset: Asset): HTMLElement {
     const cx = this.cx;
-    const systems = Systems.of(cx.proj());
-    const group = systems.groupOf(asset);
-    const plant = systems.plantOf(asset);
+    const above = treePath(equipTree(cx.proj(), (id) => equipUrl(cx, id)), asset.id).slice(0, -1);
     return breadcrumb([
       { label: "Equipment", href: cx.pageUrl() },
-      ...group === undefined
-        ? systems.path(asset).map((a) => ({ label: a.name, href: cx.pageUrl(a.id) }))
-        : [{ label: group.name, ...plant === undefined ? {} : { href: equipUrl(cx, plant.id) } }],
+      ...above.map((i) => ({ label: i.label, href: i.href })),
       { label: asset.name },
     ]);
   }

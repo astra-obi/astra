@@ -16,9 +16,11 @@ import { equipIcon, equipKind } from "./equip-icon.ts";
  * a group for each plant, named for its water, then a group
  * "Exhaust", then a group for each kind of the rest that has
  * one, such as "Sensors", then what is left in a group "Other".
- * Each asset links to `href(id)`, and each plant to `href` of
- * its id, as `Plant.id`, "plant:a.34". Each asset and group has
- * the icon of its type (equipIcon).
+ * Each item links to `href(id)`: an asset by its id, a plant by
+ * `Plant.id`, "plant:a.34", and any other group by its own:
+ * "air", "air:a.32" for an outside air group, "exhaust",
+ * "sensors", or "other". Each has the icon of its type
+ * (equipIcon).
  *
  * "Air" holds each outside air group, then each air handler with
  * its system, as `Systems.parent` says: each asset under what
@@ -31,7 +33,7 @@ import { equipIcon, equipKind } from "./equip-icon.ts";
  * hood's fan. Each kind's group, and then "Other", holds, by
  * name, each asset that hangs under nothing, with what hangs
  * under it, and any in a fed-by loop with no top. An asset with
- * others under it notes how many: "8 VAVs".
+ * others under it shows how many, as a group does.
  */
 export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] {
   const systems = Systems.of(proj);
@@ -59,17 +61,16 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
     placed.add(a.id);
     const children = (kids.get(a.id) ?? []).filter((d) => !placed.has(d.id));
     const under = children.map(node);
-    const note = under.length === 0 ? undefined : sayUnder(proj, under);
-    return { ...leaf(a), ...note === undefined ? {} : { note }, children: under };
+    return { ...leaf(a), ...under.length === 0 ? {} : { note: String(under.length) }, children: under };
   };
   const nodes = tops.map((a) => [a, node(a)] as const);
   for (const a of assets) {
     if (!placed.has(a.id) && systems.groupOf(a) === undefined) nodes.push([a, node(a)]);
   }
 
-  // a group of members
+  // a group of members, a link to its page
   const group = (id: string, label: string, icon: string, children: TreeItem[]): TreeItem[] =>
-    children.length === 0 ? [] : [{ id, label, group: true, icon, children }];
+    children.length === 0 ? [] : [{ id, label, group: true, href: href(id), icon, children }];
 
   // air: its outside air, then its air handlers
   const outside = systems.outsideAir().flatMap((g) => group(g.id, g.name, equipIcon(g.assets[0].type),
@@ -77,12 +78,10 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
   const handlers = nodes.filter(([a]) => systems.isHandler(a)).map(([, item]) => item);
   const air = group("air", "Air", equipIcon("mech.ahu"), [...outside, ...handlers]);
 
-  // each plant, a link to its page: what makes its water, its
-  // pumps, its terminals
+  // each plant: what makes its water, its pumps, its terminals
   const plants = systems.plants().flatMap((p) => {
     const members = [...p.makers, ...p.pumps, ...p.terminals];
-    return group(p.id, p.name, equipIcon(members[0].type), members.map(leaf))
-      .map((item) => ({ ...item, href: href(p.id) }));
+    return group(p.id, p.name, equipIcon(members[0].type), members.map(leaf));
   });
 
   // exhaust, then the rest by kind, then what is left
@@ -92,12 +91,30 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
   const left = rest.filter(([a]) => !systems.isExhaust(a));
   const kinds = KIND_GROUPS.flatMap((label) => {
     const of = left.filter(([a]) => equipKind(a.type).label === label);
-    return of.length === 0 ? [] : group(`kind:${label}`, label, equipKind(of[0][0].type).icon, of.map(([, i]) => i));
+    return of.length === 0 ? [] : group(label.toLowerCase(), label, equipKind(of[0][0].type).icon,
+      of.map(([, i]) => i));
   });
   const other = group("other", "Other", equipIcon(""),
     left.filter(([a]) => !KIND_GROUPS.includes(equipKind(a.type).label)).map(([, item]) => item));
 
   return [...air, ...plants, ...exhaust, ...kinds, ...other];
+}
+
+//////////////////////////////////////////////////////////////////////////
+// treePath
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return the items of `items`, at any depth, from the top down
+ * to the item with id `id`, it last; or none if there is none.
+ */
+export function treePath(items: readonly TreeItem[], id: string): TreeItem[] {
+  for (const item of items) {
+    if (item.id === id) return [item];
+    const below = treePath(item.children, id);
+    if (below.length > 0) return [item, ...below];
+  }
+  return [];
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -118,30 +135,6 @@ function byName(a: Asset, b: Asset): number {
 const KIND_GROUPS: readonly string[] = [
   "Sensors", "Meters", "Controls", "Electrical", "Lighting", "Fire", "Security",
 ];
-
-/** Short names of the types often under others, one and many. */
-const SHORT: Readonly<Record<string, readonly [string, string]>> = {
-  "mech.vav": ["VAV", "VAVs"],
-  "mech.cav": ["CAV", "CAVs"],
-  "mech.fcu": ["FCU", "FCUs"],
-  "mech.chilled_beam": ["chilled beam", "chilled beams"],
-  "mech.vrf_indoor": ["indoor unit", "indoor units"],
-  "mech.split_indoor": ["indoor unit", "indoor units"],
-};
-
-/**
- * Return how many assets are in `items` and under them: "8 VAVs"
- * if all are one type with a short name, else "9 pieces".
- */
-function sayUnder(proj: Proj, items: readonly TreeItem[]): string {
-  const ids = items.flatMap(function all(i: TreeItem): string[] {
-    return [i.id, ...i.children.flatMap(all)];
-  });
-  const types = new Set(ids.map((id) => proj.asset(id)?.type ?? ""));
-  const short = types.size === 1 ? SHORT[[...types][0]] : undefined;
-  const [one, many] = short ?? ["piece", "pieces"];
-  return `${ids.length} ${ids.length === 1 ? one : many}`;
-}
 
 /** Add `value` to the list at `key`, starting one if none. */
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {

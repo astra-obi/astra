@@ -10,6 +10,7 @@ import { equipTree } from "./equip-tree.ts";
 import { equipUrl } from "./equip-url.ts";
 import AssetPage from "./pages/asset-page.ts";
 import EquipPage from "./pages/equip-page.ts";
+import GroupPage from "./pages/group-page.ts";
 import PlantPage from "./pages/plant-page.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -22,11 +23,12 @@ export default class EquipApp extends App {
       { path: "/",           page: EquipPage },
       { path: "/{id}",       page: AssetPage },
       { path: "/plant/{id}", page: PlantPage },
+      { path: "/group/{id}", page: GroupPage },
     ];
   }
 
   /**
-   * Return the equipment tree, by system, each asset and plant a
+   * Return the equipment tree, by system, each asset and group a
    * link to its page. The selected item is the one whose page is
    * shown: it follows the URL, however it changes. What is
    * expanded is kept for the browser tab's session, by project,
