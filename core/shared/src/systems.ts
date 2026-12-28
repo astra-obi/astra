@@ -137,6 +137,16 @@ export class Systems {
   }
 
   /**
+   * Return true if `asset` takes air out of the building for a
+   * local load: a fan whose `air_stream` is "exhaust", or a
+   * kitchen or fume hood. A relief fan is not, as it balances the
+   * outside air an air handler takes in.
+   */
+  isExhaust(asset: Asset): boolean {
+    return EXHAUST_TYPES.has(asset.type) || (asset.type === "mech.fan" && asset.props.air_stream === "exhaust");
+  }
+
+  /**
    * Return what `asset` hangs under in its system: the first
    * asset that feeds it air, or else the first that feeds it
    * anything but water; undefined if none does, or if it is in a
@@ -259,6 +269,9 @@ const HANDLER_TYPES: ReadonlySet<string> = new Set([
 const PART_TYPES: ReadonlySet<string> = new Set([
   "mech.fan", "mech.heat_wheel", "mech.erv", "mech.hrv", "mech.damper", "mech.filter", "mech.duct",
 ]);
+
+/** Types of asset that are exhaust whatever their props. */
+const EXHAUST_TYPES: ReadonlySet<string> = new Set(["mech.kitchen_hood", "mech.fume_hood"]);
 
 /** Return true if asset `a` is in a plant: it makes or pumps water. */
 function isPlantAsset(a: Asset): boolean {

@@ -59,6 +59,9 @@ say. Nothing else needs to be set up.
 - Each water loop, such as Hot water, holds what makes its water, its
   pumps, then what only it serves, such as unit heaters. If two loops carry
   the same water, each is named for its first piece too: Hot water (B-1).
+- Exhaust holds the exhaust fans, as the model's air stream for a fan
+  says, and kitchen and fume hoods, each with what it feeds under it. A
+  relief fan, which balances the outside air, is in Outside air instead.
 - Other holds the rest, each with what it feeds under it.
 
 Equipment is listed by name, as people read it: VAV-2 before VAV-10.

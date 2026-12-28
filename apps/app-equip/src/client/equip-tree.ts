@@ -12,20 +12,24 @@ import { equipIcon } from "./equip-icon.ts";
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return the project's equipment as a tree: a group "Air", then a
- * group for each plant, named for its water, then the rest in a
- * group "Other". Each asset links to `href(id)`, and it and each
- * group have the icon of its type (equipIcon).
+ * Return the project's equipment as a tree: a group "Air", then
+ * a group for each plant, named for its water, then a group
+ * "Exhaust", then the rest in a group "Other". Each asset links
+ * to `href(id)`, and it and each group have the icon of its type
+ * (equipIcon).
  *
  * "Air" holds each outside air group, then each air handler with
  * its system, as `Systems.parent` says: each asset under what
  * feeds it air, or else what first feeds it anything but water,
  * so a VAV is under its AHU, never under the pump feeding its
  * reheat. A plant holds what makes its water, its pumps, then
- * its terminals, such as unit heaters. "Other" holds, by name,
- * each asset that hangs under nothing, with what hangs under it,
- * and any in a fed-by loop with no top. An asset with others
- * under it notes how many: "8 VAVs".
+ * its terminals, such as unit heaters. "Exhaust" holds, by name,
+ * each exhaust fan or hood that hangs under nothing, as
+ * `Systems.isExhaust` says, with what hangs under it, such as a
+ * hood's fan. "Other" holds, by name, each asset that hangs
+ * under nothing, with what hangs under it, and any in a fed-by
+ * loop with no top. An asset with others under it notes how
+ * many: "8 VAVs".
  */
 export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] {
   const systems = Systems.of(proj);
@@ -77,11 +81,14 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
     return group(p.id, p.name, equipIcon(members[0].type), members.map(leaf));
   });
 
-  // the rest
-  const rest = nodes.filter(([a]) => !systems.isHandler(a)).map(([, item]) => item);
-  const other = group("other", "Other", equipIcon(""), rest);
+  // exhaust, then the rest
+  const rest = nodes.filter(([a]) => !systems.isHandler(a));
+  const exhaust = group("exhaust", "Exhaust", equipIcon("mech.fan"),
+    rest.filter(([a]) => systems.isExhaust(a)).map(([, item]) => item));
+  const other = group("other", "Other", equipIcon(""),
+    rest.filter(([a]) => !systems.isExhaust(a)).map(([, item]) => item));
 
-  return [...air, ...plants, ...other];
+  return [...air, ...plants, ...exhaust, ...other];
 }
 
 //////////////////////////////////////////////////////////////////////////

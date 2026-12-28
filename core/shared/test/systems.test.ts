@@ -125,6 +125,23 @@ describe("Systems", () => {
       [true, true, false, false]);
   });
 
+  test("a fan whose air stream is exhaust, or a hood, is exhaust; a relief fan isn't", () => {
+    const p = new Proj({
+      meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
+      zones: [],
+      spaces: [],
+      assets: ([["a.1", "mech.fan", "exhaust"], ["a.2", "mech.fan", "relief"], ["a.3", "mech.fan", undefined],
+        ["a.4", "mech.kitchen_hood", undefined], ["a.5", "mech.ahu", undefined]] as const)
+        .map(([id, type, stream]) => ({ id, name: id, type, parentZoneIds: [], fedByAssetIds: [], sourceIds: [],
+          props: stream === undefined ? {} : { air_stream: stream } as Record<string, string> })),
+      sources: [],
+      sourceMaps: [],
+    });
+    const systems = Systems.of(p);
+    assert.deepEqual(["a.1", "a.2", "a.3", "a.4", "a.5"].map((id) => systems.isExhaust(p.asset(id)!)),
+      [true, false, false, true, false]);
+  });
+
   test("a DOAS feeding an AHU heads it, as it conditions air itself", () => {
     const p = proj([["a.1", "DOAS-1", "mech.doas"], ["a.2", "AHU-1", "mech.ahu", ["a.1"]],
       ["a.3", "VAV-1", "mech.vav", ["a.2"]]]);
