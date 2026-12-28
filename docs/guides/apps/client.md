@@ -290,7 +290,7 @@ These are the modules a client side can import:
 | `@astra-obi/client/icon`        | {@link icon}                                                   |
 | `@astra-obi/client/format-prop` | {@link formatProp}, a prop's value as text to show             |
 | `@astra-obi/client/chart`       | {@link Chart}, {@link ChartOpts}, {@link SeriesOpts}           |
-| `@astra-obi/client/schematic`   | {@link schematic}, a live diagram of a piece of equipment      |
+| `@astra-obi/client/schematic`   | {@link schematic}, {@link plantSchematic}, live diagrams       |
 | `@astra-obi/client/series`      | {@link Series}, {@link SeriesSource}, {@link TimeRange}        |
 | `@astra-obi/client/fetch-json`  | {@link HttpError}, as `cx.fetchJson()` throws                  |
 | `@astra-obi/shared/proj`        | {@link Proj}, the project                                      |

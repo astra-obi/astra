@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 import type { Asset, Point } from "@astra-obi/shared/model";
-import { Chart, type RangePreset } from "@astra-obi/client/chart";
 import { Page } from "@astra-obi/client/page";
 import { schematic } from "@astra-obi/client/schematic";
 import { html, placeUnder } from "@astra-obi/client/dom";
@@ -10,11 +9,13 @@ import { icon } from "@astra-obi/client/icon";
 import { Systems } from "@astra-obi/shared/systems";
 import { assetDetails, sentenceCase } from "../asset-details.ts";
 import { breadcrumb } from "../breadcrumb.ts";
+import { assetLists, cardMore } from "../card-more.ts";
+import { drawsSchematic } from "../draws-schematic.ts";
 import { equipIcon } from "../equip-icon.ts";
+import { equipUrl } from "../equip-url.ts";
 import { liveVals } from "../live-vals.ts";
-import { isPickerRange, rangePicker } from "../range-picker.ts";
 import { schematicPoints } from "../schematic-points.ts";
-import { trendGroups, type TrendGroup } from "../trend-groups.ts";
+import { trendCards } from "../trend-cards.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // AssetPage
@@ -25,10 +26,12 @@ import { trendGroups, type TrendGroup } from "../trend-groups.ts";
  * then its nameplate: its type, with its icon, above its name,
  * and where it is, its make, model, and serial number, which
  * open a popup of all its details. Then cards: its schematic,
- * with what feeds it drawn where it joins, and below it, its
- * connections and every point's live value, each shown on
- * demand; then a chart of the trends of the schematic's points
- * for each unit, over a range picked for them all.
+ * with what feeds it drawn where it joins, or for an asset with
+ * none, as `drawsSchematic` says, the live values a schematic
+ * would show; and below it, its connections and every point's
+ * live value, each shown on demand; then a chart of the trends
+ * of those values for each unit, over a range picked for them
+ * all.
  */
 export default class AssetPage extends Page {
 
@@ -39,8 +42,6 @@ export default class AssetPage extends Page {
       this.notFound();
     }
     this.#asset = asset;
-    const saved = sessionStorage.getItem(RANGE_KEY);
-    this.#range = isPickerRange(saved) ? saved : "today";
     this.setTitle(asset.name);
   }
 
@@ -59,23 +60,25 @@ export default class AssetPage extends Page {
           ${this.#details(asset)}
         </header>
         ${this.#schematic(asset, points)}
-        ${this.#trends(asset, points)}
+        ${trendCards(this.cx, asset.name, points)}
       </div>`;
   }
 
   /**
    * Return "Equipment › AHU-1 › VAV-2", or for an asset in a
-   * plant or outside air group, "Equipment › Hot water › HWP-1".
+   * plant or outside air group, "Equipment › Hot Water › HWP-1",
+   * a plant a link to its page.
    */
   #breadcrumb(asset: Asset): HTMLElement {
     const cx = this.cx;
     const systems = Systems.of(cx.proj());
     const group = systems.groupOf(asset);
+    const plant = systems.plantOf(asset);
     return breadcrumb([
       { label: "Equipment", href: cx.pageUrl() },
       ...group === undefined
         ? systems.path(asset).map((a) => ({ label: a.name, href: cx.pageUrl(a.id) }))
-        : [{ label: group.name }],
+        : [{ label: group.name, ...plant === undefined ? {} : { href: equipUrl(cx, plant.id) } }],
       { label: asset.name },
     ]);
   }
@@ -125,152 +128,44 @@ export default class AssetPage extends Page {
 
   /**
    * Return a card of the asset's schematic, with what feeds it
-   * linked where it joins, then its connections and the live
-   * value of each of its points, each shown on demand. A type
-   * with no schematic yet gets an empty stage saying one is
-   * coming, with the live values of `points`, the ones its
-   * schematic will show.
+   * linked where it joins; or for an asset with none, the live
+   * values of `points`, the ones a schematic would show, and for
+   * one in a plant, a link to the plant's page, which draws it.
+   * Then its connections and the live value of each of its
+   * points, each shown on demand.
    */
   #schematic(asset: Asset, points: readonly Point[]): HTMLElement {
     const cx = this.cx;
-    const drawn = schematic(cx, asset, { href: (a) => cx.pageUrl(a.id) });
-    const stage = drawn ?? html`
-      <div class="asset-schematic-stage">
-        <div class="asset-schematic-icon">${icon(equipIcon(asset.type))}</div>
-        <p class="astra-overline">Schematics coming soon</p>
-      </div>`;
-    return html`
-      <section class="asset-card asset-schematic" aria-label="${drawn?.getAttribute("aria-label") ?? "Equipment"}">
-        ${stage}
-        ${drawn === null && liveVals(cx, asset, points)}
-        ${this.#more(asset)}
-      </section>`;
-  }
-
-  /**
-   * Return a row of toggles, Connections and Points, each with
-   * its count, which show their list below them, one at a time.
-   * Points' live values are only watched once shown.
-   */
-  #more(asset: Asset): HTMLElement {
-    const proj = this.cx.proj();
-    const points = asset.sourceIds.flatMap((id) => proj.points(id));
+    const proj = cx.proj();
+    const plantHref = (p: { id: string }) => equipUrl(cx, p.id);
+    const drawn = drawsSchematic(proj, asset)
+      ? schematic(cx, asset, { href: (a) => cx.pageUrl(a.id), plantHref })
+      : null;
+    const plant = Systems.of(proj).plantOf(asset);
+    const all = asset.sourceIds.flatMap((id) => proj.points(id));
     const feeds = proj.assets().filter((a) => a.fedByAssetIds.includes(asset.id)).toArray();
     const fedBy = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
-    const panels = [
-      { name: "Connections", count: fedBy.length + feeds.length, make: () => this.#connections(fedBy, feeds) },
-      { name: "Points", count: points.length, make: () => liveVals(this.cx, asset, points) },
-    ];
-    const panel = html`<div class="asset-more-panel" hidden></div>`;
-    const made = new Map<string, Node>();
-    const toggles = panels.map((p) => {
-      const button = html`
-        <button type="button" class="asset-more-toggle" aria-expanded="false">
-          ${icon("chevron-right")}${p.name} <span class="asset-more-count">${p.count}</span>
-        </button>` as HTMLButtonElement;
-      button.addEventListener("click", () => {
-        const open = button.getAttribute("aria-expanded") !== "true";
-        for (const b of toggles) b.setAttribute("aria-expanded", "false");
-        button.setAttribute("aria-expanded", String(open));
-        if (!made.has(p.name)) made.set(p.name, p.make());
-        panel.replaceChildren(...open ? [made.get(p.name)!] : []);
-        panel.hidden = !open;
-      });
-      return button;
-    });
+    const more = cardMore([
+      { name: "Connections", count: fedBy.length + feeds.length, make: () => assetLists(cx,
+        [{ title: "Fed by", assets: fedBy }, { title: "Feeds", assets: feeds }],
+        "Nothing feeds this, and it feeds nothing.") },
+      { name: "Points", count: all.length, make: () => liveVals(cx, asset, all) },
+    ]);
     return html`
-      <div class="asset-more">
-        <div class="asset-more-toggles">${toggles}</div>
-        ${panel}
-      </div>`;
-  }
-
-  /**
-   * Return the lists of what feeds the asset, `fedBy`, and what
-   * it feeds, `feeds`, each a link to its page, by its type's
-   * icon.
-   */
-  #connections(fedBy: readonly Asset[], feeds: readonly Asset[]): HTMLElement {
-    const group = (title: string, assets: readonly Asset[]) => assets.length === 0 ? null : html`
-      <div class="asset-connections-group">
-        <h3>${title}</h3>
-        <ul>
-          ${assets.map((a) => html`
-            <li>
-              <a href="${this.cx.pageUrl(a.id)}">${icon(equipIcon(a.type))}${a.name}</a>
-              <span class="asset-connections-type">${this.#typeName(a)}</span>
-            </li>`)}
-        </ul>
-      </div>`;
-    return fedBy.length + feeds.length === 0
-      ? html`<p class="live-vals-none">Nothing feeds this, and it feeds nothing.</p>`
-      : html`<div class="asset-connections">${group("Fed by", fedBy)}${group("Feeds", feeds)}</div>`;
-  }
-
-  /**
-   * Return a card for each chart of the trends of the number
-   * points in `points`, a chart for each unit, headed by what
-   * it shows: "Temperature". The first card's head has the
-   * range picker for them all. Null if there are no number
-   * points.
-   */
-  #trends(asset: Asset, points: readonly Point[]): HTMLElement | null {
-    const groups = trendGroups(points, MAX_SERIES, MAX_CHARTS);
-    if (groups.length === 0) {
-      return null;
-    }
-    this.#charts = groups.map((g) => this.#chart(asset, g));
-    return html`
-      <section class="asset-trends" aria-label="Trends">
-        ${groups.map((g, i) => html`
-          <section class="asset-card">
-            <header class="asset-card-head">
-              <h2>${g.title}</h2>
-              ${i === 0 && rangePicker(this.#range, (r) => this.#pickRange(r))}
-            </header>
-            ${this.#charts[i].elem}
-          </section>`)}
+      <section class="asset-card asset-schematic" aria-label="${drawn?.getAttribute("aria-label") ?? "Values"}">
+        ${plant !== undefined && html`
+          <p class="asset-part-of">
+            ${icon(equipIcon(plant.makers[0]?.type ?? "mech.pump"))}
+            Part of <a href="${plantHref(plant)}">${plant.name}</a>
+          </p>`}
+        ${drawn ?? liveVals(cx, asset, points)}
+        ${more}
       </section>`;
-  }
-
-  /** Return a chart of the trends of `group`'s points. */
-  #chart(asset: Asset, group: TrendGroup): Chart {
-    return new Chart({
-      sources: [this.cx.trends(group.points.map((p) => p.id))],
-      range: this.#range,
-      tz: this.cx.proj().meta.tz,
-      label: `${asset.name} ${group.title.toLowerCase()}`,
-    });
-  }
-
-  /**
-   * Show every chart over range `range`, and remember it for
-   * the next asset shown.
-   */
-  #pickRange(range: RangePreset): void {
-    this.#range = range;
-    sessionStorage.setItem(RANGE_KEY, range);
-    for (const c of this.#charts) c.setRange(range);
   }
 
   /** The asset shown, once loaded. */
   #asset: Asset | undefined;
-
-  /** Time range of the charts. */
-  #range: RangePreset = "today";
-
-  /** Charts of the asset's trends. */
-  #charts: Chart[] = [];
 }
-
-/** Session key of the range last picked, kept across assets. */
-const RANGE_KEY = "astra.equip.range";
-
-/** Most charts on the page. */
-const MAX_CHARTS = 6;
-
-/** Most points in one chart. */
-const MAX_SERIES = 4;
 
 /**
  * Ids of the details a nameplate shows, in order, each with its

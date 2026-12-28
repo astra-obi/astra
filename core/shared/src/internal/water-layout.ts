@@ -3,7 +3,7 @@
 
 import type { Asset, Point } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { Systems } from "../systems.ts";
+import { type Plant, Systems } from "../systems.ts";
 import { type Loop, LOOP_NAMES, LOOP_TONES } from "./feeds.ts";
 import { isAlarm, pickPoint } from "./pick-point.ts";
 import type { PlacedTag, PlacedTile, Schematic } from "./schematic.ts";
@@ -31,7 +31,15 @@ import type { PlacedTag, PlacedTile, Schematic } from "./schematic.ts";
  * pumps, while any of what makes its water runs.
  */
 export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[]): Schematic {
-  const plant = Systems.of(proj).plantOf(asset)!;
+  return drawPlant(proj, Systems.of(proj).plantOf(asset)!, asset);
+}
+
+/**
+ * Return the schematic of `plant`, as `plantLayout` lays it out,
+ * with `marked` marked, or with none marked and every asset in
+ * it a link, as for the plant's own page.
+ */
+export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
   const banks = [plant.makers, plant.pumps].filter((b) => b.length > 0);
   const deep = Math.max(...banks.map((b) => b.length));
   const branch = (i: number) => 1 + 2 * i;
@@ -115,7 +123,7 @@ export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[])
       if (!wide) pipe("pipe", x + 1, row, 0, false, own[i]);
       tiles.push({
         tile, col: wide ? x + 1 : x + 2, row, turn: 0, tone: pump ? "run" : water ?? "run",
-        ...a.id === asset.id ? { mark: true } : {}, slots: run === undefined ? {} : { main: run.id },
+        ...a.id === marked?.id ? { mark: true } : {}, slots: run === undefined ? {} : { main: run.id },
       });
       if (!wide) pipe("pipe", x + 3, row, 0, false, own[i]);
       const alarm = points.find(isAlarm);
@@ -125,7 +133,7 @@ export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[])
       above.push({
         col: x + 2, row: row - 1, label: a.name, align: "bottom",
         ...shown === undefined ? {} : { pointId: shown.id },
-        ...a.id === asset.id ? { mark: true } : { assetId: a.id },
+        ...a.id === marked?.id ? { mark: true } : { assetId: a.id },
       });
     });
   });

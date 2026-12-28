@@ -21,11 +21,11 @@ import type { PlacedLink, SchematicTone } from "./schematic.ts";
  * A loop gets one link, named for its water, however many pumps
  * feed it, as which pump runs is the plant's concern, not the
  * coil's. It goes to what makes the water, such as the boiler
- * the pumps draw from, the first by name if several do, as each
- * one's page shows the whole plant. It takes the tone of
- * its water, and the points that say whether each of its
- * feeders runs, such as their pumps' status, so a page can show
- * the water flowing while any one does.
+ * the pumps draw from, the first by name if several do, so a
+ * page can link to the plant it is in. It takes the tone of its
+ * water, and the points that say whether each of its feeders
+ * runs, such as their pumps' status, so a page can show the
+ * water flowing while any one does.
  *
  * The links under one coil are `LINK_GAP` cells apart, centred
  * under it, but never nearer than that to the links under the

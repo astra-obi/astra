@@ -3,10 +3,11 @@
 
 import type { Asset } from "../model.ts";
 import type { Proj } from "../proj.ts";
+import type { Plant } from "../systems.ts";
 import { handlerLayout, terminalLayout } from "./air-layout.ts";
 import { boardLayout } from "./board-layout.ts";
 import type { Schematic } from "./schematic.ts";
-import { plantLayout } from "./water-layout.ts";
+import { drawPlant, plantLayout } from "./water-layout.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // TileLayout
@@ -24,6 +25,12 @@ export interface TileLayout {
    * there is no layout for its type yet.
    */
   layout(proj: Proj, asset: Asset): Schematic | undefined;
+
+  /**
+   * Return the schematic of `plant` in `proj`, with none of its
+   * assets marked.
+   */
+  layoutPlant(proj: Proj, plant: Plant): Schematic;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -42,6 +49,10 @@ export class BlockTileLayout implements TileLayout {
     const layout = LAYOUTS[asset.type] ?? boardLayout;
     const points = asset.sourceIds.flatMap((id) => proj.points(id));
     return layout(proj, asset, points);
+  }
+
+  layoutPlant(proj: Proj, plant: Plant): Schematic {
+    return drawPlant(proj, plant);
   }
 }
 

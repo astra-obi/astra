@@ -15,9 +15,10 @@ import { equipIcon, equipKind } from "./equip-icon.ts";
  * Return the project's equipment as a tree: a group "Air", then
  * a group for each plant, named for its water, then a group
  * "Exhaust", then a group for each kind of the rest that has
- * one, such as "Sensors", then what is left in a group "Other". Each asset links
- * to `href(id)`, and it and each group have the icon of its type
- * (equipIcon).
+ * one, such as "Sensors", then what is left in a group "Other".
+ * Each asset links to `href(id)`, and each plant to `href` of
+ * its id, as `Plant.id`, "plant:a.34". Each asset and group has
+ * the icon of its type (equipIcon).
  *
  * "Air" holds each outside air group, then each air handler with
  * its system, as `Systems.parent` says: each asset under what
@@ -29,8 +30,8 @@ import { equipIcon, equipKind } from "./equip-icon.ts";
  * `Systems.isExhaust` says, with what hangs under it, such as a
  * hood's fan. Each kind's group, and then "Other", holds, by
  * name, each asset that hangs under nothing, with what hangs
- * under it, and any in a fed-by loop with no top. An asset with others under it notes how
- * many: "8 VAVs".
+ * under it, and any in a fed-by loop with no top. An asset with
+ * others under it notes how many: "8 VAVs".
  */
 export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] {
   const systems = Systems.of(proj);
@@ -76,10 +77,12 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
   const handlers = nodes.filter(([a]) => systems.isHandler(a)).map(([, item]) => item);
   const air = group("air", "Air", equipIcon("mech.ahu"), [...outside, ...handlers]);
 
-  // each plant: what makes its water, its pumps, its terminals
+  // each plant, a link to its page: what makes its water, its
+  // pumps, its terminals
   const plants = systems.plants().flatMap((p) => {
     const members = [...p.makers, ...p.pumps, ...p.terminals];
-    return group(p.id, p.name, equipIcon(members[0].type), members.map(leaf));
+    return group(p.id, p.name, equipIcon(members[0].type), members.map(leaf))
+      .map((item) => ({ ...item, href: href(p.id) }));
   });
 
   // exhaust, then the rest by kind, then what is left

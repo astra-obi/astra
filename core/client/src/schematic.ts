@@ -5,6 +5,7 @@ import { airWarmth, drawSchematic, isOn, type Schematic } from "@astra-obi/share
 import { TILE_CELL, type TileSet } from "@astra-obi/shared/internal/tile";
 import { BlockTileLayout } from "@astra-obi/shared/internal/tile-layout";
 import type { Asset, Point, PointVal } from "@astra-obi/shared/model";
+import { type Plant, Systems } from "@astra-obi/shared/systems";
 import type { AppContext } from "./app-context.ts";
 import { html } from "./dom.ts";
 import { fetchJson } from "./fetch-json.ts";
@@ -35,7 +36,8 @@ import { icon } from "./icon.ts";
  * air at its inlet, and each loop of water under the coil it
  * serves, which takes its water's colour while any of its pumps
  * runs. Each is a link to `opts.href` of the asset it names, if
- * given, or of what makes a loop's water. Only the mouse can
+ * given, or for a loop, to `opts.plantHref` of its plant, or
+ * else `opts.href` of what makes its water. Only the mouse can
  * follow these, so a page should list what feeds the asset
  * apart too.
  *
@@ -46,10 +48,33 @@ import { icon } from "./icon.ts";
  * theme can override.
  */
 export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}): HTMLElement | null {
-  const proj = cx.proj();
-  const laid = LAYOUT.layout(proj, asset);
-  if (laid === undefined) return null;
+  const laid = LAYOUT.layout(cx.proj(), asset);
+  return laid === undefined ? null : live(cx, laid, asset.name, asset.sourceIds, opts);
+}
 
+/**
+ * Return a schematic of `plant`, one loop of water: what makes
+ * the water, then its pumps, each a link to `opts.href` of it,
+ * if given, along the supply to a tile of what it serves, and
+ * back along the return. It is kept live, and fits, as
+ * `schematic` does.
+ *
+ *     const plant = Systems.of(this.cx.proj()).plants()[0];
+ *     this.elem.append(plantSchematic(this.cx, plant));
+ */
+export function plantSchematic(cx: AppContext, plant: Plant, opts: SchematicOpts = {}): HTMLElement {
+  return live(cx, LAYOUT.layoutPlant(cx.proj(), plant), plant.name, [], opts);
+}
+
+/**
+ * Return the drawing of `laid`, named `label` for screen
+ * readers, with its values kept live through `cx`, and those
+ * of sources `own`, so they are read with the rest, and its
+ * links going where `opts` says.
+ */
+function live(cx: AppContext, laid: Schematic, label: string, own: readonly string[],
+  opts: SchematicOpts): HTMLElement {
+  const proj = cx.proj();
   const elem = html`<figure class="astra-schematic-figure" aria-label="${laid.title}"></figure>`;
   let refit = () => {};
 
@@ -80,7 +105,7 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
   // other assets, such as what feeds its water, or the rest of
   // its plant.
   const sources = [...shown].map((id) => id.slice(0, id.lastIndexOf(".")));
-  for (const sourceId of new Set([...asset.sourceIds, ...sources])) {
+  for (const sourceId of new Set([...own, ...sources])) {
     const ids = proj.points(sourceId).filter((p) => shown.has(p.id)).map((p) => {
       points.set(p.id, p);
       return p.id;
@@ -103,12 +128,14 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
 
   loadTiles().then(
     (tiles) => {
-      const href = opts.href;
-      const linkHref = href === undefined ? undefined : (id: string) => {
+      const { href, plantHref } = opts;
+      const linkHref = href === undefined ? undefined : (id: string, feeds?: string) => {
         const to = proj.asset(id);
-        return to === undefined ? undefined : href(to);
+        if (to === undefined) return undefined;
+        const plant = feeds === "water" ? Systems.of(proj).plantOf(to) : undefined;
+        return plant !== undefined && plantHref !== undefined ? plantHref(plant) : href(to);
       };
-      elem.innerHTML = drawSchematic(laid, tiles, { label: asset.name, linkHref });
+      elem.innerHTML = drawSchematic(laid, tiles, { label, linkHref });
       const svg = elem.querySelector("svg")!;
       for (const el of svg.querySelectorAll("[data-icon]")) el.append(...icon(el.getAttribute("data-icon")!).childNodes);
       refit = () => fit(elem, svg, laid);
@@ -136,6 +163,13 @@ export interface SchematicOpts {
    * names only.
    */
   href?: (asset: Asset) => string;
+
+  /**
+   * Return the URL of a plant's page, which a link to a loop of
+   * water goes to. Without one, it goes to `href` of what makes
+   * the water.
+   */
+  plantHref?: (plant: Plant) => string;
 }
 
 /**

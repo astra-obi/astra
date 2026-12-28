@@ -56,9 +56,10 @@ say. Nothing else needs to be set up.
   under its AHU. An air handler says how much is under it, such as 8 VAVs.
 - Outside Air, first in Air, is the fans and heat wheels that bring outside
   air to the air handlers, in the order the air goes through them.
-- Each water loop, such as Hot Water, holds what makes its water, its
-  pumps, then what only it serves, such as unit heaters. If two loops carry
-  the same water, each is named for its first piece too: Hot Water (B-1).
+- Each water loop, such as Hot Water, holds what makes its water, its pumps,
+  then what only it serves, such as unit heaters. Click its name for its page,
+  or its arrow to see what is in it. If two loops carry the same water, each
+  is named for its first piece too: Hot Water (B-1).
 - Exhaust holds the exhaust fans, as the model's air stream for a fan
   says, and kitchen and fume hoods, each with what it feeds under it. A
   relief fan, which balances the outside air, is in Outside Air instead.
@@ -76,8 +77,13 @@ its page. Its make, model, and serial number show beside it, where the model
 has them. Click them for a list of everything the model says about it, such
 as when it was installed and when its warranty ends.
 
-Under that, every point of the piece, from all its sources, shows with its
-value now:
+Under that is its schematic: a live drawing of the piece, with what feeds it
+drawn where it joins, each a link to its page. Some pieces show their main
+points instead, each with its value now: a piece in a water loop, which links
+to its loop's page, where the whole loop is drawn, and sensors, meters,
+controls, and the like, which have nothing flowing through them to draw.
+
+Values stay current:
 
 - Values are read about every 10 seconds while the page is open. A value
   flashes briefly when it changes.
@@ -92,6 +98,17 @@ charts, of 4 points each. A bar above them picks their range: Today,
 Yesterday, Week, or Month, the last 7 or 30 days. It sticks to the top as
 the page scrolls, and the range picked carries over to the next piece you
 open, for the browser tab's session.
+
+## Plant page
+
+Each water loop, or plant, has a page. It draws the loop: what makes its
+water, then its pumps, each named above it with its load or speed, along the
+supply to what the loop serves, and back along the return. The water flows
+while a pump runs, and each piece is a link to its page.
+
+Under the drawing, Equipment lists what is in the loop, and Serves what it
+serves. Charts below show the trends of what makes its water and of its pumps,
+each line named for its piece.
 
 ## Missing equipment
 

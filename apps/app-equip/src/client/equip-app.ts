@@ -7,8 +7,10 @@ import type { AppRoute } from "@astra-obi/client/app-route";
 import { html } from "@astra-obi/client/dom";
 import { Tree, type TreeItem } from "@astra-obi/client/tree";
 import { equipTree } from "./equip-tree.ts";
+import { equipUrl } from "./equip-url.ts";
 import AssetPage from "./pages/asset-page.ts";
 import EquipPage from "./pages/equip-page.ts";
+import PlantPage from "./pages/plant-page.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // EquipApp
@@ -17,20 +19,22 @@ import EquipPage from "./pages/equip-page.ts";
 export default class EquipApp extends App {
   override routes(): AppRoute[] {
     return [
-      { path: "/",     page: EquipPage },
-      { path: "/{id}", page: AssetPage },
+      { path: "/",           page: EquipPage },
+      { path: "/{id}",       page: AssetPage },
+      { path: "/plant/{id}", page: PlantPage },
     ];
   }
 
   /**
-   * Return the equipment tree, by system, each asset a link to
-   * its page. The selected asset is the one whose page is shown:
-   * it follows the URL, however it changes. What is expanded is
-   * kept for the browser tab's session, by project, so it
-   * survives a switch to another app and back, or a reload.
+   * Return the equipment tree, by system, each asset and plant a
+   * link to its page. The selected item is the one whose page is
+   * shown: it follows the URL, however it changes. What is
+   * expanded is kept for the browser tab's session, by project,
+   * so it survives a switch to another app and back, or a
+   * reload.
    */
   override sidebar(cx: AppContext): HTMLElement {
-    const items = equipTree(cx.proj(), (id) => cx.pageUrl(id));
+    const items = equipTree(cx.proj(), (id) => equipUrl(cx, id));
     if (items.length === 0) {
       return html`<p class="sidebar-empty">No equipment</p>`;
     }
@@ -41,7 +45,7 @@ export default class EquipApp extends App {
       onExpand: (ids) => sessionStorage.setItem(key, JSON.stringify([...ids])),
     });
 
-    // select the asset for the URL, now and on each change: a
+    // select the item for the URL, now and on each change: a
     // link, Back or Forward; until the tree leaves the screen
     const byPath = new Map<string, string>();
     const index = (list: readonly TreeItem[]) => {

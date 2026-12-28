@@ -33,7 +33,8 @@ import { icon } from "./icon.ts";
  *   Left          collapse; if collapsed, parent
  *   Home, End     first, last item shown
  *   Enter, Space  follow its link; check or uncheck it; or
- *                 select it; a group expands or collapses
+ *                 select it; a group with no link expands or
+ *                 collapses
  *   a letter      next item whose label starts with what's typed
  *
  * A click on an item does the same, and on its chevron expands
@@ -317,14 +318,15 @@ export class Tree {
   };
 
   /**
-   * Expand or collapse item `id` if it is a group; else follow
-   * its link; check or uncheck it, unless `onCheck` refuses; or
-   * select it, calling `onSelect`. With no `onSelect`, an item
-   * with children expands or collapses instead.
+   * Expand or collapse item `id` if it is a group with no link;
+   * else follow its link; check or uncheck it, unless `onCheck`
+   * refuses; or select it, calling `onSelect`. With no
+   * `onSelect`, an item with children expands or collapses
+   * instead.
    */
   #activate(id: string): void {
     const item = this.#nodes.get(id)!.item;
-    if (item.group) {
+    if (item.group && item.href === undefined) {
       this.expand(id, !this.#expanded.has(id));
     } else if (item.checkable) {
       const checked = !this.#checked.has(id);
@@ -466,9 +468,10 @@ export interface TreeItem {
   label: string;
 
   /**
-   * Whether the item only groups others, so it shows their
-   * count, unless it has a `note`, and a click expands or
-   * collapses it.
+   * Whether the item groups others, so it shows their count,
+   * unless it has a `note`, and a click expands or collapses
+   * it; or with an `href`, follows its link, as for a group
+   * with a page of its own, and only its chevron expands it.
    */
   group?: boolean;
 

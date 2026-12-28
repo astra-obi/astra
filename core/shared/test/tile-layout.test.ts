@@ -9,6 +9,7 @@ import type { TileSet } from "../src/internal/tile.ts";
 import { BlockTileLayout } from "../src/internal/tile-layout.ts";
 import type { SourceMapPoint } from "../src/model.ts";
 import { Proj } from "../src/proj.ts";
+import { Systems } from "../src/systems.ts";
 
 /** Return a point named `name`, of type `type`, with `props`. */
 function pt(name: string, type: string, props: Record<string, string> = {}): Omit<SourceMapPoint, "id"> {
@@ -43,10 +44,11 @@ interface Other {
  * Return the schematic of asset "a.1", a VAV unless `type` says
  * otherwise, with `points`, which serves a space named "Room
  * 101". Its points get ids "s.1.1" on. It is fed by `fedBy`, of
- * the project's `others`, and named `name`.
+ * the project's `others`, and named `name`. If `whole`, return
+ * the schematic of the plant it is in instead.
  */
 function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav", others: Other[] = [],
-  fedBy = others.map((o) => o.id), name = "VAV-1"): Schematic | undefined {
+  fedBy = others.map((o) => o.id), name = "VAV-1", whole = false): Schematic | undefined {
   const proj = new Proj({
     meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
@@ -65,7 +67,9 @@ function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav", others:
       ...others.flatMap((o) => o.points === undefined ? [] : [{ id: `sm.${o.id.slice(2)}`, name: o.name,
         points: o.points.map((p, i) => ({ ...p, id: i + 1 })) }])],
   });
-  return new BlockTileLayout().layout(proj, proj.asset("a.1")!);
+  const a = proj.asset("a.1")!;
+  return whole ? new BlockTileLayout().layoutPlant(proj, Systems.of(proj).plantOf(a)!)
+    : new BlockTileLayout().layout(proj, a);
 }
 
 /** Return the id of the point named `name` among `points`. */
@@ -684,6 +688,15 @@ describe("BlockTileLayout for a plant", () => {
     assert.deepEqual(s.tiles.filter((t) => t.mark).map((t) => [t.tile, t.row]), [["boiler", 1]]);
     assert.deepEqual(s.tags.filter((t) => t.mark || t.assetId).map((t) => [t.label, t.mark ?? t.assetId]), [
       ["B-1", true], ["B-2", "a.2"], ["HWP-1", "a.3"], ["HWP-2", "a.4"],
+    ]);
+  });
+
+  test("the plant's own schematic marks none of it, and names each as a link to its page", () => {
+    const s = layout(BOILER, "mech.boiler", TWO_BOILERS, [], "B-1", true)!;
+    assert.equal(s.title, "Hot Water Loop");
+    assert.deepEqual(s.tiles.filter((t) => t.mark), []);
+    assert.deepEqual(s.tags.filter((t) => t.mark || t.assetId).map((t) => [t.label, t.mark ?? t.assetId]), [
+      ["B-1", "a.1"], ["B-2", "a.2"], ["HWP-1", "a.3"], ["HWP-2", "a.4"],
     ]);
   });
 

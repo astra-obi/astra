@@ -308,10 +308,11 @@ export interface DrawOpts {
   tagVal?: (tag: PlacedTag) => string | undefined;
 
   /**
-   * Return the URL of an asset's page, which a link to it goes
-   * to. Without one, links are drawn as names only.
+   * Return the URL a link to an asset goes to: its page, or for
+   * a water link, which `feeds` says, perhaps its plant's.
+   * Without one, links are drawn as names only.
    */
-  linkHref?: (assetId: string) => string | undefined;
+  linkHref?: (assetId: string, feeds?: PlacedLink["feeds"]) => string | undefined;
 }
 
 /**
@@ -336,7 +337,8 @@ export function drawSchematic(schematic: Schematic, tiles: TileSet, opts: DrawOp
     ...schematic.tiles.map((p) => drawTile(schematic, tiles, p, opts.look?.(p))),
     ...schematic.tags.map((t) => drawTag(t, opts.tagVal?.(t),
       t.assetId === undefined ? undefined : opts.linkHref?.(t.assetId))),
-    ...schematic.links.map((l) => drawLink(l, l.assetId === undefined ? undefined : opts.linkHref?.(l.assetId))),
+    ...schematic.links.map((l) => drawLink(l,
+      l.assetId === undefined ? undefined : opts.linkHref?.(l.assetId, l.feeds))),
   ];
   return `<svg class="astra-schematic" viewBox="0 0 ${w} ${h}" role="img"${label}>${parts.join("")}</svg>`;
 }
