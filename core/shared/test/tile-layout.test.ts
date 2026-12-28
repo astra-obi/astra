@@ -321,7 +321,7 @@ describe("BlockTileLayout for an AHU", () => {
       [9, "filter", "supply"],
       [12, "coil", "heat"],
       [15, "coil", "cool"],
-      [18, "fan", "run"],
+      [18, "fan", "supply"],
     ]);
     const mix = s.tiles.find((t) => t.tile === "mixing-box")!;
     assert.deepEqual([mix.col, mix.row], [5, RET]);
@@ -339,7 +339,7 @@ describe("BlockTileLayout for an AHU", () => {
     const ret = s.tiles.filter((t) => t.row === RET && t.tile !== "mixing-box");
     assert.ok(ret.filter((t) => !["probe", "fan"].includes(t.tile) && t.col !== 23).every((t) => t.reverse));
     const fan = ret.find((t) => t.tile === "fan")!;
-    assert.deepEqual([fan.flip, fan.reverse], [true, undefined]);
+    assert.deepEqual([fan.flip, fan.reverse, fan.tone], [true, undefined, "return"]);
     assert.deepEqual(cells(s, RET).filter(([, t]) => t !== "duct"), [
       [0, "duct-end"], [5, "mixing-box"], [19, "fan"], [22, "probe"], [23, "duct-end"],
     ]);
@@ -786,6 +786,12 @@ describe("BlockTileLayout for a plant", () => {
     const s = plant(TWO_BOILERS.map((o) => o.id === "a.2" ? { ...o, points } : o), points);
     assert.equal(s.tags.find((t) => t.label === "B-1")!.pointId, id(points, "HW Supply Temp"));
     assert.ok(!s.tags.some((t) => t.label === "Supply"));
+  });
+
+  test("its boilers and pumps take the colour of its water", () => {
+    const s = plant(TWO_BOILERS);
+    assert.deepEqual([...new Set(s.tiles.filter((t) => ["boiler", "pump"].includes(t.tile)).map((t) => t.tone))],
+      ["hot"]);
   });
 
   test("what the loop serves is one load on the way down, beside a tile naming it, which lists it all", () => {

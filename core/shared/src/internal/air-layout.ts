@@ -309,7 +309,7 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
     for (let col = 0; col <= outlet; col++) {
       if (col === mix) continue;
       const tone: SchematicTone = col < mix ? "exhaust" : "return";
-      const part: LaneTile = col === fanCol ? { tile: "fan", tone: "run", main: returnFan }
+      const part: LaneTile = col === fanCol ? { tile: "fan", tone: "return", main: returnFan }
         : col === damperCol && exhaustDamper !== undefined ? { tile: "damper", tone, main: exhaustDamper }
         : { tile: col === 0 || col === outlet ? "duct-end" : "duct", tone, main: moving };
       tiles.push({
@@ -510,7 +510,7 @@ interface HandlerPart {
 const PARTS: readonly Part[] = [
   { tile: "damper", tone: "supply", label: "Damper", main: ["damper_sensor", "damper_cmd"],
     below: ["discharge_air_flow_sensor"], belowLabel: "Airflow", belowAfter: true },
-  { tile: "fan", tone: "run", label: "Fan", title: "fan", main: ["fan_run_sensor", "fan_run_cmd"] },
+  { tile: "fan", tone: "supply", label: "Fan", title: "fan", main: ["fan_run_sensor", "fan_run_cmd"] },
   { tile: "coil", tone: "heat", label: "Reheat", title: "reheat",
     main: ["hot_water_valve_sensor", "hot_water_valve_cmd", "reheat_cmd"], warms: true },
 ];
@@ -574,7 +574,7 @@ const HANDLER_PARTS: readonly HandlerPart[] = [
     "cool_cmd", "cool_stage_cmd", "compressor_run_sensor", "compressor_run_cmd"], warms: true },
   { tile: "coil", tone: "heat", label: "Heating", main: ["hot_water_valve_sensor", "hot_water_valve_cmd", "heat_cmd",
     "heat_stage_sensor", "heat_stage_cmd"], warms: true },
-  { tile: "fan", tone: "run", label: "Supply fan", main: [...SUPPLY_FAN, ...SUPPLY_FAN_SPEED],
+  { tile: "fan", tone: "supply", label: "Supply fan", main: [...SUPPLY_FAN, ...SUPPLY_FAN_SPEED],
     tag: SUPPLY_FAN_SPEED },
 ];
 

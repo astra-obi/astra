@@ -48,9 +48,10 @@ the rest flow.
 
 The load is what a loop serves, drawn as one coil on the pipe on
 its way down from the supply: the pipe from top to bottom, its
-`flow` line behind a box with a serpentine coil in `state`. It
-is 1 × 1 with ports at its top and bottom, so it is never
-turned.
+`flow` line behind a box a little wider than the coil's, tinted
+in `state`, with the coil's wave across the flow, as the coil
+tile draws it turned. It is 1 × 1 with ports at its top and
+bottom, so it is never turned.
 
 The loads tile names what a loop serves, beside the load: "Serves"
 above, quiet, and the `label` layer below, bold, such as "AHU-1

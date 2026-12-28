@@ -239,8 +239,10 @@ export const SCHEMATIC_TONES = [
   "chilled", "hot", "condenser",
   "power",
 
-  // What it does: a motor running, such as a fan or pump, or
-  // something heating or cooling, such as a coil.
+  // What it does: running, for a part with no air or water of
+  // its own to take the colour of, as on a board, where a fan or
+  // pump takes its air's or water's; or heating or cooling, as a
+  // coil does.
   "run", "heat", "cool",
 ] as const;
 

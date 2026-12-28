@@ -145,7 +145,7 @@ export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
       const wide = tile !== "pump";
       if (!wide) pipe("pipe", x + 1, row, 0, false, own[i]);
       tiles.push({
-        tile, col: wide ? x + 1 : x + 2, row, turn: 0, tone: pump ? "run" : water ?? "run",
+        tile, col: wide ? x + 1 : x + 2, row, turn: 0, tone: water ?? "run",
         ...a.id === marked?.id ? { mark: true } : {}, slots: run === undefined ? {} : { main: run.id },
       });
       if (!wide) pipe("pipe", x + 3, row, 0, false, own[i]);
