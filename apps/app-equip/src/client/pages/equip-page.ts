@@ -18,8 +18,8 @@ import { equipTree } from "../equip-tree.ts";
  * The Equipment home page: an overview of the project's
  * equipment. Its header counts it, over a bar of its mix by
  * kind; a tile per kind counts that kind and opens a popup
- * listing it by type, with a link to each; then each system,
- * from its top, each outside air group, and each plant, with the
+ * listing it by type, with a link to each; then each outside
+ * air group, each system, from its top, and each plant, with the
  * kinds of equipment it is made of.
  *
  * It will grow into an overview of what needs attention.
@@ -38,7 +38,7 @@ export default class EquipPage extends Page {
     }
 
     const kinds = byKind(assets);
-    const systems = equipTree(this.cx.proj(), this.cx.typeDefs(), (id) => this.cx.pageUrl(id))
+    const systems = equipTree(this.cx.proj(), (id) => this.cx.pageUrl(id))
       .flatMap((item) => item.children).filter((item) => item.group !== true && item.children.length > 0);
     const air = Systems.of(this.cx.proj()).outsideAir();
     const plants = Systems.of(this.cx.proj()).plants();
@@ -61,9 +61,10 @@ export default class EquipPage extends Page {
           <section>
             <h2 class="astra-overline">Systems</h2>
             <ul class="equip-systems">
-              ${systems.map((s) => this.#system(s))}
               ${air.map((g) => this.#group(g.name, g.assets, g.serves))}
-              ${plants.map((p) => this.#group(p.name, [...p.makers, ...p.pumps], p.loads))}
+              ${systems.map((s) => this.#system(s))}
+              ${plants.map((p) => this.#group(p.name, [...p.makers, ...p.pumps, ...p.terminals],
+                p.loads.filter((a) => !p.terminals.includes(a))))}
             </ul>
           </section>`}
       </div>`;

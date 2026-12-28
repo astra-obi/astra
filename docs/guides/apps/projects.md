@@ -118,14 +118,14 @@ override render(): HTMLElement {
 }
 ```
 
-Fed by mixes air and water: a VAV is fed air by its AHU, and hot water by
-a pump. To see how equipment works together, `Systems` from
+Fed by mixes air and water: a VAV is fed air by its AHU, and hot water by a
+pump. To see how equipment works together, `Systems` from
 `@astra-obi/shared/systems` works it out from fed by. Its plants each group
-what makes a loop's water, such as boilers, with the pumps that move it,
-and what the loop serves. Its outside air groups each hold the fans and
-heat wheels that bring air to air handlers. Other equipment hangs under
-what feeds it air, never under a pump, and an air handler heads its own
-system:
+what makes a loop's water, such as boilers, with the pumps that move it, the
+unit heaters and such that only it serves, and what else it serves. Its
+outside air groups each hold the fans and heat wheels that bring air to air
+handlers. Other equipment hangs under what feeds it air, never under a pump,
+and an air handler heads its own system:
 
 ```ts
 import { Systems } from "@astra-obi/shared/systems";
@@ -233,7 +233,15 @@ const maker = asset.props["manufacturer"];   // "Trane", or undefined
 
 The page's `cx.typeDefs()` names the props of spaces and equipment, in
 `spaceProps` and `assetProps`, with the type of each value: text, number,
-date, and so on.
+date, and so on. In a page, `formatProp()` uses that to turn a value into
+text to show:
+
+```ts
+import { formatProp } from "@astra-obi/client/format-prop";
+
+const def = cx.typeDefs().assetProps.find((d) => d.id === "expected_life")!;
+const life = formatProp(def, asset.props[def.id], proj);   // "20 years"
+```
 
 ## The project itself
 

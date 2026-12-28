@@ -207,6 +207,7 @@ export class Tree {
       ? html`<span class="astra-tree-label" title="${item.label}">${item.label}</span>`
       : html`<a class="astra-tree-label" href="${item.href}" tabindex="-1" title="${item.label}">${item.label}</a>`;
     const checked = item.checkable === true && String(this.#checked.has(item.id));
+    const note = item.note ?? (item.group === true ? String(item.children.length) : undefined);
     const li = html`
       <li role="treeitem" tabindex="-1" aria-level="${node.level}"
           aria-expanded="${parent && String(open)}" aria-checked="${checked}" data-id="${item.id}">
@@ -215,7 +216,7 @@ export class Tree {
           ${item.checkable && html`<span class="astra-tree-check" aria-hidden="true">${icon("check")}</span>`}
           ${item.icon !== undefined && icon(item.icon)}
           ${label}
-          ${item.group && html`<span class="astra-tree-count">${item.children.length}</span>`}
+          ${note !== undefined && html`<span class="astra-tree-count">${note}</span>`}
         </div>
       </li>` as HTMLLIElement;
     if (item.group) {
@@ -466,9 +467,16 @@ export interface TreeItem {
 
   /**
    * Whether the item only groups others, so it shows their
-   * count, and a click expands or collapses it.
+   * count, unless it has a `note`, and a click expands or
+   * collapses it.
    */
   group?: boolean;
+
+  /**
+   * Text shown at the end of its row, muted, such as "8 VAVs", or
+   * `undefined` for none, or for a group, its count.
+   */
+  note?: string;
 
   /**
    * Whether the item has a checkbox, so activating it checks or

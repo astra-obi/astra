@@ -30,7 +30,7 @@ export default class EquipApp extends App {
    * survives a switch to another app and back, or a reload.
    */
   override sidebar(cx: AppContext): HTMLElement {
-    const items = equipTree(cx.proj(), cx.typeDefs(), (id) => cx.pageUrl(id));
+    const items = equipTree(cx.proj(), (id) => cx.pageUrl(id));
     if (items.length === 0) {
       return html`<p class="sidebar-empty">No equipment</p>`;
     }

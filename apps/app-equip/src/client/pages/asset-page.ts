@@ -5,9 +5,10 @@ import type { Asset, Point } from "@astra-obi/shared/model";
 import { Chart, type RangePreset } from "@astra-obi/client/chart";
 import { Page } from "@astra-obi/client/page";
 import { schematic } from "@astra-obi/client/schematic";
-import { html } from "@astra-obi/client/dom";
+import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import { Systems } from "@astra-obi/shared/systems";
+import { assetDetails, sentenceCase } from "../asset-details.ts";
 import { breadcrumb } from "../breadcrumb.ts";
 import { equipIcon } from "../equip-icon.ts";
 import { liveVals } from "../live-vals.ts";
@@ -22,12 +23,12 @@ import { trendGroups, type TrendGroup } from "../trend-groups.ts";
 /**
  * The page of one piece of equipment: a breadcrumb of its system,
  * then its nameplate: its type, with its icon, above its name,
- * and where it is, its make, model, and serial number. Then
- * cards: its schematic, with what feeds it drawn where it joins,
- * and below it, its connections and every point's live value,
- * each shown on demand; then a chart of the trends of the
- * schematic's points for each unit, over a range picked for them
- * all.
+ * and where it is, its make, model, and serial number, which
+ * open a popup of all its details. Then cards: its schematic,
+ * with what feeds it drawn where it joins, and below it, its
+ * connections and every point's live value, each shown on
+ * demand; then a chart of the trends of the schematic's points
+ * for each unit, over a range picked for them all.
  */
 export default class AssetPage extends Page {
 
@@ -55,7 +56,7 @@ export default class AssetPage extends Page {
             <p class="nameplate-type">${icon(equipIcon(asset.type))}${this.#typeName(asset)}</p>
             <h1>${asset.name}</h1>
           </div>
-          ${this.#fields(asset)}
+          ${this.#details(asset)}
         </header>
         ${this.#schematic(asset, points)}
         ${this.#trends(asset, points)}
@@ -64,8 +65,7 @@ export default class AssetPage extends Page {
 
   /**
    * Return "Equipment › AHU-1 › VAV-2", or for an asset in a
-   * plant or outside air group, "Equipment › Hot water plant ›
-   * HWP-1".
+   * plant or outside air group, "Equipment › Hot water › HWP-1".
    */
   #breadcrumb(asset: Asset): HTMLElement {
     const cx = this.cx;
@@ -82,34 +82,45 @@ export default class AssetPage extends Page {
 
   /**
    * Return the name of its type, in sentence case: "Variable air
-   * volume unit". A word in capitals, such as "VAV", stays so.
+   * volume unit".
    */
   #typeName(asset: Asset): string {
-    const name = this.cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type;
-    return name.replace(/ ([A-Z][a-z]+)\b/g, (_, word: string) => ` ${word.toLowerCase()}`);
+    return sentenceCase(this.cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type);
   }
 
   /**
-   * Return its nameplate's fields, each its value after an icon,
-   * with its caption only for screen readers: the space it is
-   * in, then the manufacturer, model, and serial number it has;
-   * null if none.
+   * Return its nameplate's fields, a button opening a popup of
+   * all its details: `assetDetails`. Each field is its value
+   * after an icon, with its caption only for screen readers:
+   * where it is, then the manufacturer, model, and serial number
+   * it has, or "Details" if it has none of them. Null if it has
+   * no details.
    */
-  #fields(asset: Asset): HTMLElement | null {
-    const proj = this.cx.proj();
-    const defs = this.cx.typeDefs().assetProps;
-    const space = asset.parentSpaceId === undefined ? undefined : proj.space(asset.parentSpaceId);
-    const fields = [
-      ...space === undefined ? [] : [["map-pin", "Located in", space.name]],
-      ...Object.entries(FIELDS).filter(([id]) => (asset.props[id] ?? "") !== "")
-        .map(([id, iconName]) => [iconName, defs.find((d) => d.id === id)?.name ?? id, asset.props[id]]),
-    ];
-    const rows = fields.map(([iconName, name, val]) => html`
-      <div>
-        <dt>${icon(iconName)}<span class="nameplate-caption">${name}</span></dt>
-        <dd>${val}</dd>
-      </div>`);
-    return rows.length === 0 ? null : html`<dl class="nameplate-fields">${rows}</dl>`;
+  #details(asset: Asset): HTMLElement | null {
+    const details = assetDetails(this.cx.proj(), this.cx.typeDefs().assetProps, asset);
+    if (details.length === 0) {
+      return null;
+    }
+    const fields = Object.entries(FIELDS).flatMap(([id, iconName]) => {
+      const d = details.find((d) => d.id === id);
+      return d === undefined ? [] : [html`
+        <span class="nameplate-field">
+          ${icon(iconName)}<span class="nameplate-caption">${d.name}: </span>${d.val}
+        </span>`];
+    });
+    const button = html`
+      <button type="button" class="nameplate-details" popovertarget="asset-details">
+        <span class="nameplate-fields">
+          ${fields.length === 0 ? html`<span class="nameplate-field">Details</span>` : fields}
+        </span>
+        ${icon("chevron-down")}
+      </button>`;
+    const popup = html`
+      <div id="asset-details" class="equip-popup asset-details" popover>
+        <dl>${details.map((d) => html`<div><dt>${d.name}</dt><dd>${d.val}</dd></div>`)}</dl>
+      </div>`;
+    placeUnder(popup, button, "right");
+    return html`<div>${button}${popup}</div>`;
   }
 
   /**
@@ -262,10 +273,11 @@ const MAX_CHARTS = 6;
 const MAX_SERIES = 4;
 
 /**
- * Ids of the props a nameplate shows, in order, each with the
- * icon of its caption.
+ * Ids of the details a nameplate shows, in order, each with its
+ * icon.
  */
 const FIELDS: Record<string, string> = {
+  location: "map-pin",
   manufacturer: "building-factory-2",
   model: "barcode",
   serial_number: "hash",

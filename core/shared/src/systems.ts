@@ -53,9 +53,21 @@ export class Systems {
       for (const m of [...plant.makers, ...plant.pumps]) this.#plantOf.set(m.id, plant);
     }
 
+    // Each plant's terminals: what feeds nothing and is fed by
+    // nothing but it, and isn't an air handler.
+    const feeds = new Set(proj.assets().toArray().flatMap((a) => a.fedByAssetIds));
+    for (const a of proj.assets().toArray().sort(byName)) {
+      if (this.#plantOf.has(a.id) || HANDLER_TYPES.has(a.type) || feeds.has(a.id)) continue;
+      const plants = new Set(a.fedByAssetIds.map((id) => this.#plantOf.get(id)));
+      const [plant] = plants;
+      if (plants.size !== 1 || plant === undefined) continue;
+      plant.terminals.push(a);
+      this.#plantOf.set(a.id, plant);
+    }
+
     // Name each plant for its water, and for its first asset too
     // if another plant has the same water.
-    const base = (p: Plant) => p.loop === undefined ? "Water plant" : `${LOOP_NAMES[p.loop]} plant`;
+    const base = (p: Plant) => p.loop === undefined ? "Water" : LOOP_NAMES[p.loop];
     for (const p of found) {
       const same = found.filter((q) => base(q) === base(p)).length > 1;
       p.name = same ? `${base(p)} (${(p.makers[0] ?? p.pumps[0]).name})` : base(p);
@@ -85,7 +97,8 @@ export class Systems {
 
   /**
    * Return the plant `asset` is in, as what makes its water, such
-   * as a boiler, or as one of its pumps; undefined if none.
+   * as a boiler, as one of its pumps, or as one of its terminals;
+   * undefined if none.
    */
   plantOf(asset: Asset): Plant | undefined {
     return this.#plantOf.get(asset.id);
@@ -174,8 +187,8 @@ export interface Plant {
   id: string;
 
   /**
-   * Name of the plant, for its water: "Hot water plant", or "Hot
-   * water plant (B-3)" if the project has another.
+   * Name of the plant, for its water: "Hot water", or "Hot water
+   * (B-3)" if the project has another.
    */
   name: string;
 
@@ -188,7 +201,13 @@ export interface Plant {
   /** Its pumps, by name. */
   pumps: Asset[];
 
-  /** What its water serves, by name. */
+  /**
+   * Equipment only its water serves, which feeds nothing and
+   * isn't an air handler, such as unit heaters, by name.
+   */
+  terminals: Asset[];
+
+  /** What its water serves, its terminals too, by name. */
   loads: Asset[];
 }
 
@@ -290,6 +309,7 @@ function gather(proj: Proj, start: Asset): Plant {
     ...loop === undefined ? {} : { loop },
     makers: sorted(makers),
     pumps: sorted(pumps),
+    terminals: [],
     loads: assets.filter((a) => !has(a.id) && a.fedByAssetIds.some(has)).sort(byName),
   };
 }
@@ -321,7 +341,10 @@ function outsideAirParts(proj: Proj): Set<string> {
  *
  * It takes in each of `parts` that feeds or is fed by one that
  * is in, until no more join, then puts them in the order air
- * goes through them, by name where that doesn't say.
+ * goes through them: first the way outside air comes to the
+ * handlers, by each asset's first feed, as fan then heat wheel;
+ * then the rest, such as a relief fan, by name where the order
+ * doesn't say.
  */
 function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): OutsideAir {
   const assets = proj.assets().toArray().filter((a) => parts.has(a.id)).sort(byName);
@@ -339,10 +362,20 @@ function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): Outsid
     }
   }
 
-  // In order: each once all that feed it are; any left, as in a
-  // loop of what feeds what, after
+  // In order: first the way outside air comes, from what feeds a
+  // handler up by each one's first feed; then the rest, each once
+  // all that feed it are, and any left, as in a loop of what
+  // feeds what, after
   const left = assets.filter((a) => ins.has(a.id));
   const ordered: Asset[] = [];
+  const take = (a: Asset) => ordered.unshift(...left.splice(left.indexOf(a), 1));
+  const handlers = proj.assets().toArray().filter((a) => HANDLER_TYPES.has(a.type)).sort(byName);
+  let main = left.find((a) => handlers.some((h) => h.fedByAssetIds.includes(a.id)));
+  while (main !== undefined) {
+    take(main);
+    const up = main.fedByAssetIds[0];
+    main = left.find((a) => a.id === up);
+  }
   while (left.length > 0) {
     const i = left.findIndex((a) => !a.fedByAssetIds.some((id) => left.some((b) => b.id === id)));
     ordered.push(...left.splice(i < 0 ? 0 : i, 1));

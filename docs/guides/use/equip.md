@@ -47,25 +47,29 @@ Other.
 
 ## Systems
 
-A system is the equipment that one piece at its top feeds, as the model's
-fed by lists say: a chiller feeding AHUs, each feeding its VAVs.
+The sidebar groups equipment by what it carries, as the model's fed by lists
+say. Nothing else needs to be set up.
 
-- Each piece sits under the first piece in its fed by list. A VAV fed by an
-  AHU and by the boiler serving its reheat shows once, under whichever is
-  listed first.
-- A top is a piece fed by nothing in the project, that feeds something.
-- A piece that is in no system, such as a top that feeds nothing, shows in
-  the sidebar under its type instead.
+- Air holds the outside air, then each air handler, such as an AHU, RTU, or
+  heat pump, with what it feeds under it. Each piece sits under what feeds
+  it air, so a VAV fed by an AHU and by the pump serving its reheat shows
+  under its AHU. An air handler says how much is under it, such as 8 VAVs.
+- Outside air, first in Air, is the fans and heat wheels that bring outside
+  air to the air handlers, in the order the air goes through them.
+- Each water loop, such as Hot water, holds what makes its water, its
+  pumps, then what only it serves, such as unit heaters. If two loops carry
+  the same water, each is named for its first piece too: Hot water (B-1).
+- Other holds the rest, each with what it feeds under it.
 
-Systems and types are listed by name, as people read them: VAV-2 before
-VAV-10.
+Equipment is listed by name, as people read it: VAV-2 before VAV-10.
 
 ## Equipment page
 
 Each piece's page starts with a breadcrumb of the system above it, then its
 type and name, the space it is in, and what feeds it, each feed a link to
 its page. Its make, model, and serial number show beside it, where the model
-has them.
+has them. Click them for a list of everything the model says about it, such
+as when it was installed and when its warranty ends.
 
 Under that, every point of the piece, from all its sources, shows with its
 value now:
