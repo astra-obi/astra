@@ -301,7 +301,8 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
 
   // The return duct, right to left from above the outlet: in
   // from the space, past the return air probe and return fan,
-  // over the mixing box, and out past the exhaust damper.
+  // flipped to face the way the air goes, over the mixing box,
+  // and out past the exhaust damper.
   if (mix !== undefined) {
     const moving = returnFan ?? supplyFan;
     const fanCol = returnFan === undefined ? undefined : outlet - 4;
@@ -313,7 +314,7 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
         : { tile: col === 0 || col === outlet ? "duct-end" : "duct", tone, main: moving };
       tiles.push({
         tile: part.tile, col, row: row.ret, turn: col === outlet ? 180 : 0, tone: part.tone,
-        ...col === outlet ? {} : { reverse: true },
+        ...col === outlet ? {} : col === fanCol ? { flip: true } : { reverse: true },
         slots: slots({ main: part.main, air: ret }),
       });
     }

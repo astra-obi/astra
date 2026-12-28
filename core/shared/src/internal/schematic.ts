@@ -73,6 +73,15 @@ export interface PlacedTile {
    */
   reverse?: boolean;
 
+  /**
+   * Whether it is drawn mirrored, left for right, as a fan is in
+   * a duct whose air runs right to left, so it faces the way the
+   * air goes and turns that way too. What runs through it then
+   * runs the way it is drawn, so it needs no `reverse`. A tile
+   * with text is never flipped, as its text would be mirrored.
+   */
+  flip?: boolean;
+
   /** Text for its `label` layer, such as the space's name. */
   label?: string;
 
@@ -356,11 +365,12 @@ function drawTile(schematic: Schematic, tiles: TileSet, placed: PlacedTile, look
     throw new Error(`Tile "${placed.tile}" at ${placed.col}, ${placed.row} doesn't fit on the grid`);
   }
 
-  // Turn the tile about its centre, then put its top left corner
-  // on its cell.
+  // Turn the tile about its centre, and mirror it if flipped,
+  // then put its top left corner on its cell.
   const [x, y] = [placed.col * TILE_CELL, placed.row * TILE_CELL];
-  const transform = placed.turn === 0 ? `translate(${x} ${y})`
-    : `translate(${x + cols * TILE_CELL / 2} ${y + rows * TILE_CELL / 2}) rotate(${placed.turn})`
+  const transform = placed.turn === 0 && !placed.flip ? `translate(${x} ${y})`
+    : `translate(${x + cols * TILE_CELL / 2} ${y + rows * TILE_CELL / 2})`
+      + `${placed.turn === 0 ? "" : ` rotate(${placed.turn})`}${placed.flip ? " scale(-1 1)" : ""}`
       + ` translate(${-tile.cols * TILE_CELL / 2} ${-tile.rows * TILE_CELL / 2})`;
 
   const attrs = [
@@ -369,6 +379,7 @@ function drawTile(schematic: Schematic, tiles: TileSet, placed: PlacedTile, look
     placed.tone === undefined ? "" : `data-tone="${placed.tone}"`,
     placed.turn === 0 ? "" : `data-turn="${placed.turn}"`,
     placed.reverse ? "data-reverse" : "",
+    placed.flip ? "data-flip" : "",
     look.alarm ? "data-alarm" : "",
     placed.slots.main === undefined ? "" : `data-point="${esc(placed.slots.main)}"`,
     placed.runs === undefined || placed.runs.length === 0 ? "" : `data-points="${esc(placed.runs.join(" "))}"`,

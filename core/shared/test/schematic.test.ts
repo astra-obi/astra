@@ -42,6 +42,14 @@ describe("drawSchematic", () => {
     assert.match(svg, /transform="translate\(60 40\) rotate\(90\) translate\(-40 -20\)"/);
   });
 
+  test("mirrors a flipped tile about its centre, turned or not", () => {
+    const flat = drawSchematic(schematic({ tile: "elbow", col: 1, row: 0, turn: 0, flip: true, slots: {} }), TILES);
+    assert.match(flat, /data-flip/);
+    assert.match(flat, /transform="translate\(80 20\) scale\(-1 1\) translate\(-40 -20\)"/);
+    const turned = drawSchematic(schematic({ tile: "elbow", col: 1, row: 0, turn: 90, flip: true, slots: {} }), TILES);
+    assert.match(turned, /transform="translate\(60 40\) rotate\(90\) scale\(-1 1\) translate\(-40 -20\)"/);
+  });
+
   test("marks a tile with how it looks", () => {
     const svg = drawSchematic(schematic(
       { tile: "duct", col: 0, row: 0, turn: 180, reverse: true, slots: { main: "s.1.1", air: "s.1.5" } },

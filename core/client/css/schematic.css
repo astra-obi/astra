@@ -165,14 +165,16 @@
 
 /*
  * Flow dashes repeat every 20 units. A tile turned half way
- * round starts its dashes 8 in, so they meet its neighbour's.
+ * round, or flipped, starts its dashes 8 in, so they meet its
+ * neighbour's.
  */
 .astra-schematic [data-role="flow"] {
   opacity: 0;
   --flow-from: 0px;
 }
 
-.astra-schematic [data-turn="180"] [data-role="flow"] {
+.astra-schematic [data-turn="180"] [data-role="flow"],
+.astra-schematic [data-flip] [data-role="flow"] {
   --flow-from: 8px;
 }
 

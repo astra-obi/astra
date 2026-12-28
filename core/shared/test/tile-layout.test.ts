@@ -334,10 +334,12 @@ describe("BlockTileLayout for an AHU", () => {
     assert.deepEqual(tagsIn(s, 5, BUILT_UP), [[6, "mat"], [19, "dat"], [22, "dsp"]]);
   });
 
-  test("runs its return duct right to left above, with its tags above it", () => {
+  test("runs its return duct right to left above, its fan flipped to face that way, with its tags above it", () => {
     const s = layout(BUILT_UP, "mech.ahu")!;
     const ret = s.tiles.filter((t) => t.row === RET && t.tile !== "mixing-box");
-    assert.ok(ret.filter((t) => t.tile !== "probe" && t.col !== 23).every((t) => t.reverse));
+    assert.ok(ret.filter((t) => !["probe", "fan"].includes(t.tile) && t.col !== 23).every((t) => t.reverse));
+    const fan = ret.find((t) => t.tile === "fan")!;
+    assert.deepEqual([fan.flip, fan.reverse], [true, undefined]);
     assert.deepEqual(cells(s, RET).filter(([, t]) => t !== "duct"), [
       [0, "duct-end"], [5, "mixing-box"], [19, "fan"], [22, "probe"], [23, "duct-end"],
     ]);
