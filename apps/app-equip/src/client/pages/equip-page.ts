@@ -39,7 +39,7 @@ export default class EquipPage extends Page {
 
     const kinds = byKind(assets);
     const systems = equipTree(this.cx.proj(), this.cx.typeDefs(), (id) => this.cx.pageUrl(id))
-      .filter((item) => item.group !== true);
+      .flatMap((item) => item.children).filter((item) => item.group !== true && item.children.length > 0);
     const air = Systems.of(this.cx.proj()).outsideAir();
     const plants = Systems.of(this.cx.proj()).plants();
     const total = systems.length + air.length + plants.length;

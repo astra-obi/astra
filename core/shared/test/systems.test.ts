@@ -104,6 +104,13 @@ describe("Systems", () => {
     assert.deepEqual(names(Systems.of(p).outsideAir()[0].assets), ["Z-OAF", "A-ERW"]);
   });
 
+  test("an AHU or heat pump is an air handler, a fan or VAV isn't", () => {
+    const p = proj(STM);
+    const systems = Systems.of(p);
+    assert.deepEqual(["a.3", "a.5", "a.1", "a.4"].map((id) => systems.isHandler(p.asset(id)!)),
+      [true, true, false, false]);
+  });
+
   test("a DOAS feeding an AHU heads it, as it conditions air itself", () => {
     const p = proj([["a.1", "DOAS-1", "mech.doas"], ["a.2", "AHU-1", "mech.ahu", ["a.1"]],
       ["a.3", "VAV-1", "mech.vav", ["a.2"]]]);

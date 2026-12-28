@@ -13,21 +13,19 @@ import { equipIcon } from "./equip-icon.ts";
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return the project's equipment as a tree, by system: each
- * system from its top down, then each outside air group, then
- * each plant, then the rest by type. Each asset links to
- * `href(id)`, and it and each type have the icon of the type
- * (equipIcon).
+ * Return the project's equipment as a tree: a group for each type
+ * of air handler, then each plant, then the rest in a group
+ * "Other". Each asset links to `href(id)`, and it and each group
+ * have the icon of its type (equipIcon).
  *
- * An asset hangs under what feeds it air, or else what first
- * feeds it anything but water, as `Systems.parent` says: a VAV
- * under its AHU, never under the pump feeding its reheat. An
- * outside air group holds the fans and heat wheels that bring
- * air to air handlers, so an AHU is a top; a plant groups what
- * makes its water and its pumps. A top is an asset that hangs
- * under nothing; a top that feeds nothing, or an asset in a
- * fed-by loop with no top, shows under its type's group
- * instead.
+ * Under each air handler is its system, as `Systems.parent`
+ * says: each asset under what feeds it air, or else what first
+ * feeds it anything but water, so a VAV is under its AHU, never
+ * under the pump feeding its reheat. An outside air group goes
+ * in the group of the air handlers it serves, after them. A
+ * plant holds what makes its water, then its pumps. Under
+ * "Other", by name, is each asset that hangs under nothing, with
+ * what hangs under it, and any in a fed-by loop with no top.
  */
 export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => string): TreeItem[] {
   const systems = Systems.of(proj);
@@ -48,42 +46,54 @@ export function equipTree(proj: Proj, typeDefs: TypeDefs, href: (id: string) => 
     }
   }
 
-  // the systems, from their tops; each asset in one place only,
-  // so a loop in a bad model ends
+  // each top's system; each asset in one place only, so a loop
+  // in a bad model ends, and what is left of a loop is a top too
   const placed = new Set<string>();
   const node = (a: Asset): TreeItem => {
     placed.add(a.id);
     const children = (kids.get(a.id) ?? []).filter((d) => !placed.has(d.id));
     return { ...leaf(a), children: children.map(node) };
   };
-  const tree = tops.filter((a) => kids.has(a.id)).map(node);
-
-  // the outside air groups, each in the order air goes; then the
-  // plants, each what makes its water, then its pumps
-  const group = (id: string, label: string, members: Asset[]): TreeItem => {
-    for (const a of members) placed.add(a.id);
-    return { id, label, group: true, icon: equipIcon(members[0].type), children: members.map(leaf) };
-  };
-  const air = systems.outsideAir().map((g) => group(g.id, g.name, g.assets));
-  const plants = systems.plants().map((p) => group(p.id, p.name, [...p.makers, ...p.pumps]));
-
-  // the rest, by type
-  const byType = new Map<string, Asset[]>();
+  const nodes = tops.map((a) => [a, node(a)] as const);
   for (const a of assets) {
-    if (!placed.has(a.id)) {
-      push(byType, a.type, a);
-    }
+    if (!placed.has(a.id) && systems.groupOf(a) === undefined) nodes.push([a, node(a)]);
+  }
+
+  // a group of members
+  const group = (id: string, label: string, members: Asset[]): TreeItem =>
+    ({ id, label, group: true, icon: equipIcon(members[0].type), children: members.map(leaf) });
+
+  // the air handlers by type, each type's outside air after them
+  const handlers = new Map<string, TreeItem[]>();
+  const other: TreeItem[] = [];
+  for (const [a, item] of nodes) {
+    if (systems.isHandler(a)) push(handlers, a.type, item); else other.push(item);
+  }
+  for (const g of systems.outsideAir()) {
+    push(handlers, g.serves[0].type, group(g.id, g.name, g.assets));
   }
   const names = new Map(typeDefs.assetTypes.map((t) => [t.id, t.name]));
-  const groups = [...byType].map(([type, list]): TreeItem => ({
+  const byType = [...handlers].map(([type, list]): TreeItem => ({
     id: `type:${type}`,
-    label: names.get(type) ?? (type === "" ? "Other" : type),
+    label: names.get(type) ?? type,
     group: true,
     icon: equipIcon(type),
-    children: list.map(leaf),
+    children: list,
   }));
 
-  return [...tree, ...air, ...plants, ...groups.sort(byLabel)];
+  // the plants, each what makes its water, then its pumps
+  const plants = systems.plants().map((p) => group(p.id, p.name, [...p.makers, ...p.pumps]));
+
+  // the rest
+  const rest: TreeItem[] = other.length === 0 ? [] : [{
+    id: "other",
+    label: "Other",
+    group: true,
+    icon: equipIcon("generic"),
+    children: other.sort(byLabel),
+  }];
+
+  return [...byType.sort(byLabel), ...plants, ...rest];
 }
 
 //////////////////////////////////////////////////////////////////////////

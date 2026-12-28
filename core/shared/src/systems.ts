@@ -116,6 +116,14 @@ export class Systems {
   }
 
   /**
+   * Return true if `asset` conditions air and so heads a system,
+   * as an AHU, RTU, or heat pump does.
+   */
+  isHandler(asset: Asset): boolean {
+    return HANDLER_TYPES.has(asset.type);
+  }
+
+  /**
    * Return what `asset` hangs under in its system: the first
    * asset that feeds it air, or else the first that feeds it
    * anything but water; undefined if none does, or if it is in a
