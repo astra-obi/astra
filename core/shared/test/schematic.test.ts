@@ -72,10 +72,10 @@ describe("drawSchematic", () => {
 
   test("marks a tile that stands for assets, with a chevron after its label", () => {
     const svg = drawSchematic(schematic(
-      { tile: "loads", col: 0, row: 0, turn: 0, label: "AHU-1 and 1 more", assetIds: ["a.6", "a.7"], slots: {} },
+      { tile: "loads", col: 0, row: 0, turn: 0, label: "Serves (2)", assetIds: ["a.6", "a.7"], slots: {} },
     ), TILES);
     assert.match(svg, /data-assets="a.6 a.7"/);
-    assert.match(svg, /AHU-1 and 1 more<\/text><svg class="astra-icon astra-schematic-more-icon" [^>]*data-icon="chevron-down"\/>/);
+    assert.match(svg, /Serves \(2\)<\/text><svg class="astra-icon astra-schematic-more-icon" [^>]*data-icon="chevron-down"\/>/);
   });
 
   test("fills text layers from their slots, never showing placeholders", () => {

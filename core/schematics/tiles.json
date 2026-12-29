@@ -214,7 +214,7 @@
     "name": "loads",
     "cols": 4,
     "rows": 1,
-    "svg": "<text x=\"8\" y=\"20\" dy=\"-0.7em\" dominant-baseline=\"central\" font-size=\"12\" font-weight=\"500\" class=\"fill-label\">Serves</text><text x=\"8\" y=\"20\" dy=\"0.75em\" dominant-baseline=\"central\" font-size=\"13\" font-weight=\"600\" class=\"fill-line\" data-role=\"label\">AHU-1 and 10 more</text>",
+    "svg": "<text x=\"8\" y=\"20\" dominant-baseline=\"central\" font-size=\"13\" font-weight=\"600\" class=\"fill-line\" data-role=\"label\">Serves (11)</text>",
     "roles": [
       "label"
     ]

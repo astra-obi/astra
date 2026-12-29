@@ -199,7 +199,7 @@ export const TILE_SPECS: readonly TileSpec[] = [
   { name: "space", kind: "overlay", cols: 4, rows: 1, ports: [], roles: ["label", "val"],
     desc: "Space name, temperature and setpoint" },
   { name: "loads", kind: "overlay", cols: 4, rows: 1, ports: [], roles: ["label"],
-    desc: "What a loop serves" },
+    desc: "How many things a loop or duct serves" },
   { name: "probe", kind: "overlay", cols: 1, rows: 1, ports: [], roles: [],
     desc: "Sensor on a duct or pipe, above its value" },
   { name: "alarm", kind: "overlay", cols: 1, rows: 1, ports: [], roles: ["alarm"],

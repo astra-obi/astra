@@ -398,7 +398,7 @@ function addList(figure: HTMLElement, tile: Element, proj: Proj, href?: (asset: 
   const open = () => {
     if (performance.now() - closed > 200) list.togglePopover();
   };
-  Object.entries({ role: "button", tabindex: "0", "aria-expanded": "false", "aria-label": `Serves ${label}` })
+  Object.entries({ role: "button", tabindex: "0", "aria-expanded": "false", "aria-label": label })
     .forEach(([name, val]) => tile.setAttribute(name, val));
   tile.classList.add("astra-schematic-more");
   tile.addEventListener("click", open);

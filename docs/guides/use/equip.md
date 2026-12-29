@@ -85,6 +85,8 @@ Under that is its schematic: a live drawing of the piece, with what feeds it
 drawn where it joins, each a link to its page. Outside air and water loops
 link to their own pages instead. The air coming into an air handler from
 outside air shows the temperature it left the heat wheel at, if it says.
+Past the end of its supply duct, a tile says how many things it serves, such
+as its VAVs; click it for the list.
 
 A return main is a duct whose air stream in the model is return, which
 brings the building's air back to the air handlers and heat wheels it feeds.
@@ -131,7 +133,7 @@ Outside Air has a page too. It draws the air's way in, as what feeds what
 says: past the outdoor temperature, through each piece in turn, such as a heat
 wheel and the outside air fan that pulls air through it, then a branch to each
 air handler it serves, named with how open its outside damper is. With more
-than four, a tile names them instead; click it for the list.
+than four, a tile says how many instead; click it for the list.
 
 A heat wheel spans two ducts. Above the outside air, the building's air comes
 in from the right, through the wheel's other side and out past what pulls it,

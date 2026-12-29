@@ -447,10 +447,26 @@ describe("BlockTileLayout for an AHU", () => {
     }
   });
 
+  test("names what it serves just past its outlet", () => {
+    const vavs: Other[] = ["VAV-3", "VAV-1", "VAV-2"].map((name, i) =>
+      ({ id: `a.${i + 2}`, name, type: "mech.vav", fedBy: ["a.1"] }));
+    const s = layout(BUILT_UP, "mech.ahu", vavs, [], "AHU-1")!;
+    assert.deepEqual(cells(s, SUPPLY).slice(-2), [[20, "duct-end"], [21, "loads"]]);
+    const loads = s.tiles.find((t) => t.tile === "loads")!;
+    assert.deepEqual([loads.label, loads.assetIds, s.cols], ["Serves (3)", ["a.3", "a.4", "a.2"], 25]);
+  });
+
+  test("names nothing past its outlet if nothing hangs under it", () => {
+    const s = layout(BUILT_UP, "mech.ahu")!;
+    assert.equal(s.tiles.some((t) => t.tile === "loads"), false);
+  });
+
   test("every schematic it lays out draws with Astra's tiles", () => {
     const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
+    const vav: Other = { id: "a.2", name: "VAV-1", type: "mech.vav", fedBy: ["a.1"] };
     for (const points of [BUILT_UP, PACKAGED, OUTSIDE_ONLY, []]) {
       assert.doesNotThrow(() => drawSchematic(layout(points, "mech.ahu")!, tiles));
+      assert.doesNotThrow(() => drawSchematic(layout(points, "mech.ahu", [vav], [])!, tiles));
     }
   });
 });
@@ -625,7 +641,7 @@ describe("BlockTileLayout for outside air", () => {
     const s = outsideAir(4);
     assert.deepEqual(cells(s, OA).slice(-2), [[13, "duct-end"], [14, "loads"]]);
     const loads = s.tiles.find((t) => t.tile === "loads")!;
-    assert.deepEqual([loads.label, loads.assetIds?.length], ["AHU-1 and 4 more", 5]);
+    assert.deepEqual([loads.label, loads.assetIds?.length], ["Serves (5)", 5]);
     assert.ok(s.tiles.every((t) => t.row <= OA));
   });
 
@@ -1023,7 +1039,7 @@ describe("BlockTileLayout for a plant", () => {
   test("what the loop serves is one load on the way down, beside a tile naming it, which lists it all", () => {
     const s = plant(TWO_BOILERS);
     const loads = s.tiles.find((t) => t.tile === "loads")!;
-    assert.deepEqual([loads.label, loads.row, loads.col + 4], ["AHU-1 and 2 more", 3, s.cols]);
+    assert.deepEqual([loads.label, loads.row, loads.col + 4], ["Serves (3)", 3, s.cols]);
     assert.deepEqual(loads.assetIds, ["a.6", "a.5", "a.7"]);
     const load = s.tiles.find((t) => t.tile === "load")!;
     assert.deepEqual([load.col, load.row, load.tone, load.runs], [loads.col - 1, 3, "hot", ["s.3.1", "s.4.1"]]);

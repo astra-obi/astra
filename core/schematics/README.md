@@ -58,10 +58,11 @@ in `state`, with the coil's wave across the flow, as the coil
 tile draws it turned. It is 1 × 1 with ports at its top and
 bottom, so it is never turned.
 
-The loads tile names what a loop serves, beside the load: "Serves"
-above, quiet, and the `label` layer below, bold, such as "AHU-1
-and 26 more". Astra puts a chevron after the label, and opens a
-list of all of it from there, so leave room after it. Like the
+The loads tile says how many things a loop serves, beside the
+load, or an air handler or outside air serves, past the duct's
+end: its `label` layer, bold, such as "Serves (27)". Astra puts a
+chevron after the label, and opens a list of all of it from
+there, so leave room after it. Like the
 space summary, it is a 4 × 1 overlay with `viewBox="0 0 160 40"`
 and no ports.
 

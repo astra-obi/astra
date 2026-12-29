@@ -163,7 +163,8 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
  * its outside damper, then a part for each of `HANDLER_PARTS`
  * it has points for, then out past its discharge sensors. It
  * shows no space, as an air handler feeds its terminal units,
- * not a space.
+ * not a space, so what hangs under it in its system is named
+ * past the outlet instead.
  *
  * Outside air that comes through a group of fans and heat
  * wheels, as `outsideAirLayout` draws it, is a link to the
@@ -377,9 +378,18 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
     }],
   ]);
 
+  // What it serves, such as its VAVs, just past the outlet.
+  let cols = lane.length;
+  const serves = served(proj, asset);
+  if (serves.length > 0) {
+    tiles.push({ tile: "loads", col: cols, row: row.lane, turn: 0, label: sayLoads(serves),
+      assetIds: serves.map((a) => a.id), slots: {} });
+    cols += LOADS_COLS;
+  }
+
   return {
     title: hasReturn ? "Supply and return air" : "Supply air",
-    cols: lane.length,
+    cols,
     rows: row.below + 1,
     tiles,
     tags: [
@@ -652,6 +662,16 @@ function sayList(words: readonly string[]): string {
 /** Return the point ids of `points` that it has, by slot. */
 function slots(points: Record<string, Point | undefined>): Record<string, string> {
   return Object.fromEntries(Object.entries(points).flatMap(([slot, p]) => p === undefined ? [] : [[slot, p.id]]));
+}
+
+/**
+ * Return what hangs under `asset` in its system, as
+ * `Systems.parent` says, by name: an air handler's terminal
+ * units.
+ */
+function served(proj: Proj, asset: Asset): Asset[] {
+  const systems = Systems.of(proj);
+  return proj.assets().toArray().filter((a) => systems.parent(a)?.id === asset.id).sort(byName);
 }
 
 /**
