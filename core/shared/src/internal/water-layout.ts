@@ -22,8 +22,9 @@ import { carriedBy, pointsOf, systemParts } from "./system-parts.ts";
  * boilers, say, then a bank of pumps, along the supply, which
  * goes on to what the loop serves and comes back as the return.
  * Each bank is its assets side by side between two headers, each
- * named above it, a link to its page, with its load or speed.
- * The return comes up into the first bank's inlet header.
+ * named above it, a link to its page, with its load or speed. A
+ * bank of one needs no headers, so it sits right on the supply.
+ * The return comes up into the first bank's inlet.
  *
  * The supply has its temperature and differential pressure on
  * it, tagged above, and the return its temperature, tagged
@@ -32,6 +33,10 @@ import { carriedBy, pointsOf, systemParts } from "./system-parts.ts";
  * a page can list it all. Its pipes flow while any of its pumps
  * runs, or with no pumps, while any of what makes its water
  * runs.
+ *
+ * It is as short as it can be, so it is drawn as large as it can
+ * be: one length of pipe comes between a pump or a probe and
+ * what is next to it, and more only where tags need the room.
  */
 export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[]): Schematic | undefined {
   const plant = carriedBy(proj, asset).find((s) => {
@@ -97,45 +102,50 @@ export function drawPlant(proj: Proj, system: System, marked?: Asset): Schematic
   // through a pump's branch only while it runs, and through a
   // length of header only for the branches it feeds. A boiler
   // or chiller that is off may still pass water, so the rest
-  // flow while the loop does.
+  // flow while the loop does. A bank of one has no headers, but
+  // the first bank always has its inlet, for the return. `start`
+  // is the first column past the banks so far.
+  let start = 0;
   banks.forEach((bank, b) => {
-    const x = b * BANK_COLS;
+    const several = bank.length > 1;
+    const inlet = start;
+    const body = b === 0 || several ? inlet + 1 : inlet;
+    const outlet = body + BODY_COLS;
+    start = several ? outlet + 1 : outlet;
     const last = branch(bank.length - 1);
     const own = bank.map((a) => {
       const run = runOf(a);
-      return bank.length > 1 && a.type === "mech.pump" && run !== undefined ? [run.id] : runs;
+      return several && a.type === "mech.pump" && run !== undefined ? [run.id] : runs;
     });
     const feeding = (row: number, up: boolean) =>
       [...new Set(own.filter((_, i) => up ? branch(i) <= row : branch(i) >= row).flat())];
-    for (let row = 1; row <= (b === 0 ? ret : last); row++) {
+    for (let row = 1; body > inlet && row <= (b === 0 ? ret : last); row++) {
       const i = (row - 1) / 2;
       const on = Number.isInteger(i) && i < bank.length;
       if (b === 0) {
         const flows = feeding(row, true);
-        if (row === ret) pipe("pipe-elbow", x, row, 180);
-        else if (row === 1) pipe("pipe-elbow", x, row, 270, false, flows);
-        else if (on) tee(x, row, 270, { s: flows, n: feeding(row - 1, true), e: own[i] }, ["s"]);
-        else pipe("pipe", x, row, 270, false, flows);
+        if (row === ret) pipe("pipe-elbow", inlet, row, 180);
+        else if (row === 1) pipe("pipe-elbow", inlet, row, 270, false, flows);
+        else if (on) tee(inlet, row, 270, { s: flows, n: feeding(row - 1, true), e: own[i] }, ["s"]);
+        else pipe("pipe", inlet, row, 270, false, flows);
       } else if (row === 1) {
-        if (bank.length > 1) tee(x, row, 0, { w: feeding(1, false), e: own[0], s: feeding(2, false) }, ["w"]);
-        else pipe("pipe", x, row);
+        tee(inlet, row, 0, { w: feeding(1, false), e: own[0], s: feeding(2, false) }, ["w"]);
       } else if (row === last) {
-        pipe("pipe-elbow", x, row, 180, true, feeding(row, false));
+        pipe("pipe-elbow", inlet, row, 180, true, feeding(row, false));
       } else if (on) {
-        tee(x, row, 270, { n: feeding(row, false), s: feeding(row + 1, false), e: own[i] }, ["n"]);
+        tee(inlet, row, 270, { n: feeding(row, false), s: feeding(row + 1, false), e: own[i] }, ["n"]);
       } else {
-        pipe("pipe", x, row, 90, false, feeding(row, false));
+        pipe("pipe", inlet, row, 90, false, feeding(row, false));
       }
     }
-    for (let row = 1; row <= last; row++) {
+    for (let row = 1; several && row <= last; row++) {
       const i = (row - 1) / 2;
       const on = Number.isInteger(i) && i < bank.length;
       const flows = feeding(row, false);
-      if (row === 1 && bank.length > 1) tee(x + 4, row, 0, { w: own[0], e: flows, s: feeding(2, false) }, ["w", "s"]);
-      else if (row === 1) pipe("pipe", x + 4, row);
-      else if (row === last) pipe("pipe-elbow", x + 4, row, 90, true, flows);
-      else if (on) tee(x + 4, row, 90, { n: flows, s: feeding(row + 1, false), w: own[i] }, ["s", "w"]);
-      else pipe("pipe", x + 4, row, 270, false, flows);
+      if (row === 1) tee(outlet, row, 0, { w: own[0], e: flows, s: feeding(2, false) }, ["w", "s"]);
+      else if (row === last) pipe("pipe-elbow", outlet, row, 90, true, flows);
+      else if (on) tee(outlet, row, 90, { n: flows, s: feeding(row + 1, false), w: own[i] }, ["s", "w"]);
+      else pipe("pipe", outlet, row, 270, false, flows);
     }
 
     // A pump sits on its branch between two lengths of pipe; a
@@ -150,46 +160,45 @@ export function drawPlant(proj: Proj, system: System, marked?: Asset): Schematic
           ? pickPoint(points, temps(loop).leaving) : undefined);
       const tile = TILES[a.type] ?? "pump";
       const wide = tile !== "pump";
-      if (!wide) pipe("pipe", x + 1, row, 0, false, own[i]);
+      if (!wide) pipe("pipe", body, row, 0, false, own[i]);
       tiles.push({
-        tile, col: wide ? x + 1 : x + 2, row, turn: 0, tone: water ?? "run",
+        tile, col: wide ? body : body + 1, row, turn: 0, tone: water ?? "run",
         ...a.id === marked?.id ? { mark: true } : {}, slots: run === undefined ? {} : { main: run.id },
       });
-      if (!wide) pipe("pipe", x + 3, row, 0, false, own[i]);
+      if (!wide) pipe("pipe", body + 2, row, 0, false, own[i]);
       const alarm = points.find(isAlarm);
       if (alarm !== undefined) {
-        tiles.push({ tile: "alarm", col: wide ? x + 3 : x + 2, row, turn: 0, slots: { main: alarm.id } });
+        tiles.push({ tile: "alarm", col: wide ? body + 2 : body + 1, row, turn: 0, slots: { main: alarm.id } });
       }
       above.push({
-        col: x + 2, row: row - 1, label: a.name, align: "bottom",
+        col: body + 1, row: row - 1, label: a.name, align: "bottom",
         ...shown === undefined ? {} : { pointId: shown.id },
         ...a.id === marked?.id ? { mark: true } : { assetId: a.id },
       });
     });
   });
 
-  // The supply, on to its end past its probes, then down
+  // The supply, on to its end just past its probes, then down
   // through what it serves, as one load half way; the return,
   // back along the bottom to the first bank.
-  const start = banks.length * BANK_COLS;
   const t = loop === undefined ? undefined : temps(loop);
   const one = plant.makers.length === 1 ? plant.makers.flatMap((a) => pointsOf(proj, a)) : [];
   const supplyTemp = t === undefined ? undefined : pickPoint(all, t.supply) ?? pickPoint(one, t.leaving);
   const returnTemp = t === undefined ? undefined : pickPoint(all, t.ret) ?? pickPoint(one, t.entering);
   const dp = t === undefined ? undefined : pickPoint(all, t.dp);
   let col = start + 1;
+  let end = col;
   const probe = (point: Point | undefined, label: string, row: number) => {
     if (point === undefined) return;
     tiles.push({ tile: "probe", col, row, turn: row === 1 ? 180 : 0, slots: { main: point.id } });
     (row === 1 ? above : below).push({ col, row: row === 1 ? 0 : row + 1, pointId: point.id, label,
       align: row === 1 ? "bottom" : "top" });
+    end = col + 2;
   };
   probe(supplyTemp, "Supply", 1);
   probe(returnTemp, "Return", ret);
   if (supplyTemp !== undefined || returnTemp !== undefined) col += PROBE_GAP;
   probe(dp, "Differential Pressure", 1);
-  if (dp !== undefined) col += PROBE_GAP;
-  const end = Math.max(col, start + 2);
   for (let c = start; c < end; c++) pipe("pipe", c, 1);
   pipe("pipe-elbow", end, 1);
   for (let row = 2; row < ret; row++) {
@@ -283,13 +292,17 @@ interface Temps {
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Columns of a bank: its inlet header, a pipe, its assets, a
- * pipe, and its outlet header.
+ * Columns of a bank between its headers: a boiler or the like,
+ * or a pump with a length of pipe on each side.
  */
-const BANK_COLS = 5;
+const BODY_COLS = 3;
 
-/** Columns between probes on the supply, so tags have room. */
-const PROBE_GAP = 4;
+/**
+ * Columns from one probe on the supply to the next: as near as
+ * "Supply" and "Differential Pressure" fit side by side at the
+ * smallest a schematic is drawn.
+ */
+const PROBE_GAP = 3;
 
 /** Width of the `loads` tile, in cells. */
 export const LOADS_COLS = 4;

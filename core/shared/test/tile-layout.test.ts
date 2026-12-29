@@ -972,6 +972,9 @@ const TWO_BOILERS: Other[] = [
   { id: "a.7", name: "CUH-1", type: "mech.unit_heater", fedBySystems: ["sys.1"] },
 ];
 
+/** The same plant with only one boiler, "a.1". */
+const ONE_BOILER = TWO_BOILERS.filter((o) => o.id !== "a.2");
+
 /**
  * A tower as 1100 King has it: a boiler heating a heat pump loop
  * through a heat exchanger, a tank of domestic hot water, and a
@@ -1068,7 +1071,7 @@ describe("BlockTileLayout for a plant", () => {
     ];
     const s = layout(HWP, "mech.pump", others, ["a.2"], "HWP-1", { systems: [HOT(others)] })!;
     assert.equal(s.title, "Hot Water");
-    assert.deepEqual(placed(s, "boiler", "pump"), [["boiler", 1, 1], ["pump", 7, 1]]);
+    assert.deepEqual(placed(s, "boiler", "pump"), [["boiler", 1, 1], ["pump", 5, 1]]);
     assert.deepEqual(s.tiles.filter((t) => t.mark).map((t) => t.tile), ["pump"]);
   });
 
@@ -1116,9 +1119,44 @@ describe("BlockTileLayout for a plant", () => {
     ];
     const s = plant(others);
     assert.deepEqual(s.tags.filter((t) => t.assetId === undefined && !t.mark).map((t) => [t.label, t.col, t.row]), [
-      ["Supply", 11, 0], ["Differential Pressure", 15, 0], ["Return", 11, 4],
+      ["Supply", 8, 0], ["Differential Pressure", 11, 0], ["Return", 8, 4],
     ]);
-    assert.deepEqual(placed(s, "probe"), [["probe", 11, 1], ["probe", 11, 3], ["probe", 15, 1]]);
+    assert.deepEqual(placed(s, "probe"), [["probe", 8, 1], ["probe", 8, 3], ["probe", 11, 1]]);
+  });
+
+  test("a bank of one has no headers, so a sole boiler's pumps branch right after it", () => {
+    const s = plant(ONE_BOILER);
+    assert.deepEqual(line(s).filter(([, t]) => t !== "pipe"), [[0, "pipe-elbow"], [1, "boiler"], [4, "pipe-tee"],
+      [6, "pump"], [8, "pipe-tee"], [10, "probe"], [13, "probe"], [15, "pipe-elbow"]]);
+  });
+
+  test("a length of pipe comes between each pump or probe and what is next to it, and its pipes leave no gap", () => {
+    const pumps = TWO_BOILERS.filter((o) => o.type !== "mech.boiler");
+    for (const others of [TWO_BOILERS, ONE_BOILER, TWO_BOILERS.filter((o) => o.id !== "a.4"),
+      pumps.filter((o) => o.id !== "a.4"), []]) {
+      const s = plant(others);
+      const supply = s.tiles.filter((t) => t.row === 1 && !["alarm", "loads"].includes(t.tile));
+      const end = Math.max(...supply.map((t) => t.col));
+      const pipes = supply.filter((t) => t.tile === "pipe").map((t) => t.col);
+      const probes = supply.filter((t) => t.tile === "probe").map((t) => t.col);
+      for (const col of [...probes, ...supply.filter((t) => t.tile === "pump").map((t) => t.col)]) {
+        for (const c of [col - 1, col + 1]) assert.ok(pipes.includes(c) && !probes.includes(c), `${col} of ${end}`);
+      }
+      const taken = supply.filter((t) => t.tile !== "probe")
+        .flatMap((t) => t.tile === "boiler" ? [t.col, t.col + 1, t.col + 2] : [t.col]).sort((a, b) => a - b);
+      assert.deepEqual(taken, Array.from({ length: end + 1 }, (_, i) => i));
+    }
+  });
+
+  test("tags in a row of a plant are at least three cells apart", () => {
+    for (const others of [TWO_BOILERS, ONE_BOILER, TWO_BOILERS.filter((o) => o.id !== "a.4"), []]) {
+      const { tags } = plant(others);
+      for (const a of tags) {
+        for (const b of tags) {
+          if (a !== b && a.row === b.row) assert.ok(Math.abs(a.col - b.col) >= 3, JSON.stringify([a, b]));
+        }
+      }
+    }
   });
 
   test("with several boilers, each shows its own supply temperature only if it has no firing rate", () => {
@@ -1147,7 +1185,7 @@ describe("BlockTileLayout for a plant", () => {
 
   test("a name with no reading is a tag with no point", () => {
     const s = plant([{ id: "a.3", name: "HWP-1", type: "mech.pump", fedBy: ["a.1"] }]);
-    assert.deepEqual(s.tags.find((t) => t.label === "HWP-1"), { col: 7, row: 0, label: "HWP-1", align: "bottom",
+    assert.deepEqual(s.tags.find((t) => t.label === "HWP-1"), { col: 5, row: 0, label: "HWP-1", align: "bottom",
       assetId: "a.3" });
   });
 

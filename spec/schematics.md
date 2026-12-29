@@ -151,7 +151,12 @@ system gets a board.
   things the other serves.
 - What makes the water is one bank, and the pumps another, each its
   assets side by side between two headers, in the order the water
-  goes. The return comes up into the first bank's inlet header.
+  goes. A bank of one needs no headers, so it sits right on the
+  supply. The return comes up into the first bank's inlet.
+- It is as short as it can be, so it is drawn as large as it can be: one
+  length of pipe comes between a pump or a probe and what is next to it,
+  and more only where tags need the room. The supply turns down one
+  length past its last probe.
 - A boiler, chiller, cooler, heat exchanger, or water heater is three
   cells wide and spans its branch; a pump is an inline pump on its branch. Each is
   named above it, a link to its page, with a boiler's firing rate or a
