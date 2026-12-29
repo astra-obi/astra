@@ -186,11 +186,18 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
  * by name, named for its group if it is in one. The main itself
  * isn't drawn, as it is only there to say where the air goes.
  *
- * Supply parts are tagged above the supply duct, and its sensors
- * below it. Return parts and sensors are tagged above the return
- * duct, so its probes are turned to point up. Tags in a row are
- * at least three cells apart, so their text has room, but the
- * return damper's sits beside the mixing box, a little nearer.
+ * Every part and probe on the supply duct has a length of duct
+ * between it and the next. Supply parts are tagged above the
+ * supply duct, and its sensors below it. Return parts and
+ * sensors are tagged above the return duct, so its probes are
+ * turned to point up. Tags in a row are at least three cells
+ * apart, so their text has room, but two parts with short
+ * captions, such as Cooling and Heating, are as near as their
+ * tags allow, and so is the duct static to the discharge air.
+ * The mixed air probe is under the mixing box's riser, where
+ * the two streams meet. The return damper, in the riser, is
+ * tagged beside it, in the row between the ducts, which holds
+ * nothing else.
  */
 export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]): Schematic {
   const pick = (types: readonly string[]) => pickPoint(points, types);
@@ -198,6 +205,7 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   const band: Tag[] = [];
   const below: Tag[] = [];
   const top: Tag[] = [];
+  const beside: Tag[] = [];
   const overlays: Overlay[] = [];
 
   const supplyFan = pick(SUPPLY_FAN) ?? pick(SUPPLY_FAN_SPEED);
@@ -221,74 +229,102 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
     if (found !== undefined) overlays.push({ tile: "alarm", col, row: r, point: found });
   };
 
-  // Probe column `col` of the supply duct for `point`, or else
+  // Every part and probe on the supply duct has a length of
+  // duct between it and the next, so none crowds another: the
+  // next goes at least two cells past the last, whose column is
+  // `last`. Parts bring the duct after them, and a probe sits on
+  // its own.
+  let last = 0;
+  const next = (col = 0) => Math.max(col, lane.length, last + 2);
+  const fill = (col: number) => {
+    while (lane.length < col) lane.push({ tile: "duct" });
+  };
+
+  // Probe the supply duct at column `col` for `point`, or else
   // the first of `types` it has, tagged below it as `label`.
   const probe = (col: number, types: readonly string[], label: string, point = pick(types)) => {
     if (point === undefined) return;
+    fill(col + 1);
+    last = col;
     overlays.push({ tile: "probe", col, point });
     below.push({ col, point, label });
     alarm(col, types);
   };
 
-  // Outside air in, past its probe, then the outside damper,
-  // right beside it, as the probe is tagged below and the damper
-  // above. Its column holds the exhaust damper on the return
-  // duct, so there is one if either damper is.
-  lane.push({ tile: "duct-end" }, { tile: "duct" });
+  // Outside air in, past its probe, then the outside damper. Its
+  // column holds the exhaust damper on the return duct, so there
+  // is one if either damper is.
+  lane.push({ tile: "duct-end" });
   probe(1, OUTSIDE_TEMP, "Outside Air", outside);
+  fill(2);
   let damperCol: number | undefined;
   if (outsideDamper !== undefined || (hasReturn && exhaustDamper !== undefined)) {
-    damperCol = lane.length;
+    damperCol = next();
+    fill(damperCol);
+    last = damperCol;
     const damper = outsideDamper === undefined ? { tile: "duct" }
       : { tile: "damper", tone: "outside" as const, main: outsideDamper };
     lane.push(damper, { tile: "duct" });
-    if (outsideDamper !== undefined) band.push({ col: damperCol, point: outsideDamper, label: "Outside Damper" });
+    if (outsideDamper !== undefined) {
+      band.push({ col: damperCol, point: outsideDamper, label: "Outside Damper", cells: TAG_CELLS });
+    }
     alarm(damperCol, OUTSIDE_DAMPER);
   }
 
-  // The mixing box, then the mixed air probe on the duct just
-  // past it, which is the first part's, as the probe is tagged
-  // below and the part above. But with a return damper, whose
-  // tag goes beside the box, above, or a coil first, whose
-  // water's link hangs below it, two lengths of duct come
-  // between, so neither crowds the tag beside it.
+  // The mixing box, with the mixed air probe on the supply duct
+  // under its riser, where the two streams meet. A coil first,
+  // whose water's link hangs below it, goes three cells past the
+  // probe, so the link doesn't crowd the probe's tag. The return
+  // damper is in the box's riser, between the ducts, in the row
+  // above the supply duct's tags, and is tagged beside it there,
+  // so its tag crowds nothing.
   let mix: number | undefined;
+  let firstCol = 0;
   if (hasReturn) {
-    mix = lane.length;
+    mix = next();
+    fill(mix);
+    last = mix;
     const first = HANDLER_PARTS.find((part) => [...part.main ?? [], ...part.tag ?? []].some((t) => pick([t])));
     lane.push({ tile: "mixing-box" });
-    if (returnDamper !== undefined || first?.tile === "coil") lane.push({ tile: "duct" }, { tile: "duct" });
-    probe(mix + 1, MIXED_TEMP, "Mixed Air");
-    if (returnDamper !== undefined) band.push({ col: mix + 1.5, point: returnDamper, label: "Return Damper" });
+    probe(mix, MIXED_TEMP, "Mixed Air");
+    if (mixed !== undefined && first?.tile === "coil") firstCol = last + 3;
+    if (returnDamper !== undefined) beside.push({ col: mix + 1, point: returnDamper, label: "Return Damper" });
   }
 
   // Each part it has a point for, with a length of duct on each
-  // side, as for a VAV. A part with no state of its own, like a
-  // filter, flows while the supply fan runs.
+  // side, as for a VAV. The next part is as far on as their two
+  // tags need between them, but at least two cells, so a length
+  // of duct comes between. A part with no state of its own, like
+  // a filter, flows while the supply fan runs.
   let warmed: number | undefined;
   const coils: { heat?: number; cool?: number } = {};
+  let prev: { col: number; cells: number } | undefined;
   for (const part of HANDLER_PARTS) {
     const own = part.main === undefined ? undefined : pick(part.main);
     const tagged = (part.tag === undefined ? undefined : pick(part.tag)) ?? own;
     if (tagged === undefined) continue;
-    const col = lane.length + 1;
+    const cells = part.tagCells ?? TAG_CELLS;
+    const col = next(prev === undefined ? firstCol : prev.col + Math.ceil((prev.cells + cells) / 2));
+    prev = { col, cells };
+    last = col;
     if (part.warms) warmed ??= col;
     if (part.tile === "coil") coils[part.tone === "cool" ? "cool" : "heat"] = col;
-    lane.push({ tile: "duct" }, { tile: part.tile, tone: part.tone, main: part.main === undefined ? supplyFan : own },
-      { tile: "duct" });
-    band.push({ col, point: tagged, label: part.label });
+    fill(col);
+    lane.push({ tile: part.tile, tone: part.tone, main: part.main === undefined ? supplyFan : own }, { tile: "duct" });
+    band.push({ col, point: tagged, label: part.label, cells });
     alarm(col, [...part.main ?? [], ...part.tag ?? []]);
   }
 
-  // The discharge sensors, the first on the duct just past the
-  // last part, each three cells from the last tag below. Then
-  // room on the return duct for its fan and probe past the
-  // mixing box, and the outlet.
+  // The discharge sensors past the last part, the first three
+  // cells from the last tag below, and the next just two past
+  // it, as their captions are short. Then room on the return
+  // duct for its fan and probe past the mixing box, and the
+  // outlet.
+  let discharging = false;
   for (const [types, label] of DISCHARGE_PROBES) {
     if (pick(types) === undefined) continue;
-    const col = Math.max(lane.length - 1, (below.at(-1)?.col ?? -3) + 3);
-    while (lane.length <= col) lane.push({ tile: "duct" });
-    probe(col, types, label);
+    probe(discharging ? next() : next((below.at(-1)?.col ?? -3) + 3), types, label);
+    discharging = true;
   }
   while (mix !== undefined && lane.length < mix + (returnFan === undefined ? 3 : 6)) lane.push({ tile: "duct" });
   const outlet = lane.length;
@@ -359,7 +395,8 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   }
 
   const place = (tags: Tag[], r: number, align: PlacedTag["align"]) =>
-    tags.map((t) => ({ col: t.col, row: r, pointId: t.point.id, label: t.label, align }));
+    tags.map((t) => ({ col: t.col, row: r, pointId: t.point.id, label: t.label, align,
+      ...t.cells === undefined ? {} : { cells: t.cells } }));
   // What feeds it: air at the outside air inlet, hot water to
   // the last heating coil, which is the preheat coil only if it
   // has no other, and chilled or condenser water to the cooling
@@ -395,6 +432,7 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
     tags: [
       ...hasReturn ? place(top, row.top, "bottom") : [],
       ...place(band, row.band, "bottom"),
+      ...place(beside, row.ret + 1, "left"),
       ...place(below, row.below, "top"),
     ],
     links,
@@ -712,6 +750,9 @@ interface Tag {
 
   /** Caption above its value. */
   label: string;
+
+  /** Cells its text is given, centred on it, if any are kept. */
+  cells?: number;
 }
 
 /** An overlay on a duct, before it is placed. */
@@ -804,6 +845,12 @@ interface HandlerPart {
   label: string;
 
   /**
+   * Cells its tag needs, centred on it, if not `TAG_CELLS`: 2
+   * for a short caption, such as "Cooling".
+   */
+  tagCells?: number;
+
+  /**
    * Point types for its state, the first the asset has. A part
    * with none flows while the supply fan runs.
    */
@@ -886,16 +933,23 @@ const DISCHARGE_PROBES: readonly [readonly string[], string][] = [
   [DUCT_STATIC, "Duct Static"],
 ];
 
+/**
+ * Cells a tag needs, centred on its part, unless the part says:
+ * enough for the longest caption, such as "Outside Damper", at
+ * the smallest a schematic is drawn.
+ */
+const TAG_CELLS = 3;
+
 /** Parts of an air handler, in the order air reaches them. */
 const HANDLER_PARTS: readonly HandlerPart[] = [
-  { tile: "filter", label: "Filter", tag: ["filter_pressure_sensor", "supply_air_filter_sensor", "filter_sensor"] },
-  { tile: "coil", tone: "heat", label: "Preheat", main: ["preheat_valve_sensor", "preheat_valve_cmd", "preheat_cmd"],
+  { tile: "filter", label: "Filter", tagCells: 2, tag: ["filter_pressure_sensor", "supply_air_filter_sensor", "filter_sensor"] },
+  { tile: "coil", tone: "heat", label: "Preheat", tagCells: 2, main: ["preheat_valve_sensor", "preheat_valve_cmd", "preheat_cmd"],
     warms: true },
-  { tile: "coil", tone: "cool", label: "Cooling", main: ["chilled_water_valve_sensor", "chilled_water_valve_cmd",
+  { tile: "coil", tone: "cool", label: "Cooling", tagCells: 2, main: ["chilled_water_valve_sensor", "chilled_water_valve_cmd",
     "cool_cmd", "cool_stage_cmd", "compressor_run_sensor", "compressor_run_cmd"], warms: true },
-  { tile: "coil", tone: "heat", label: "Heating", main: ["hot_water_valve_sensor", "hot_water_valve_cmd", "heat_cmd",
+  { tile: "coil", tone: "heat", label: "Heating", tagCells: 2, main: ["hot_water_valve_sensor", "hot_water_valve_cmd", "heat_cmd",
     "heat_stage_sensor", "heat_stage_cmd"], warms: true },
-  { tile: "fan", tone: "supply", label: "Supply Fan", main: [...SUPPLY_FAN, ...SUPPLY_FAN_SPEED],
+  { tile: "fan", tone: "supply", label: "Supply Fan", tagCells: 2, main: [...SUPPLY_FAN, ...SUPPLY_FAN_SPEED],
     tag: SUPPLY_FAN_SPEED },
 ];
 

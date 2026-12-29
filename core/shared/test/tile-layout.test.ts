@@ -328,32 +328,32 @@ describe("BlockTileLayout for an AHU", () => {
     assert.deepEqual(parts.map((t) => [t.col, t.tile, t.tone]), [
       [2, "damper", "outside"],
       [6, "filter", "supply"],
-      [9, "coil", "heat"],
-      [12, "coil", "cool"],
-      [15, "fan", "supply"],
+      [8, "coil", "heat"],
+      [10, "coil", "cool"],
+      [12, "fan", "supply"],
     ]);
     const mix = s.tiles.find((t) => t.tile === "mixing-box")!;
     assert.deepEqual([mix.col, mix.row], [4, RET]);
-    assert.deepEqual([s.title, s.cols, s.rows], ["Supply and return air", 21, 6]);
+    assert.deepEqual([s.title, s.cols, s.rows], ["Supply and return air", 18, 6]);
   });
 
   test("tags its supply parts above the supply duct, and its sensors below", () => {
     const s = layout(BUILT_UP, "mech.ahu")!;
-    assert.deepEqual(tagsIn(s, 3, BUILT_UP), [[2, "oad"], [6, "filter"], [9, "preheat"], [12, "chw"], [15, "sf-speed"]]);
-    assert.deepEqual(tagsIn(s, 5, BUILT_UP), [[5, "mat"], [16, "dat"], [19, "dsp"]]);
+    assert.deepEqual(tagsIn(s, 3, BUILT_UP), [[2, "oad"], [6, "filter"], [8, "preheat"], [10, "chw"], [12, "sf-speed"]]);
+    assert.deepEqual(tagsIn(s, 5, BUILT_UP), [[4, "mat"], [14, "dat"], [16, "dsp"]]);
   });
 
   test("runs its return duct right to left above, its fan flipped to face that way, with its tags above it", () => {
     const s = layout(BUILT_UP, "mech.ahu")!;
     const ret = s.tiles.filter((t) => t.row === RET && t.tile !== "mixing-box");
-    assert.ok(ret.filter((t) => !["probe", "fan"].includes(t.tile) && t.col !== 20).every((t) => t.reverse));
+    assert.ok(ret.filter((t) => !["probe", "fan"].includes(t.tile) && t.col !== 17).every((t) => t.reverse));
     const fan = ret.find((t) => t.tile === "fan")!;
     assert.deepEqual([fan.flip, fan.reverse, fan.tone], [true, undefined, "return"]);
     assert.deepEqual(cells(s, RET).filter(([, t]) => t !== "duct"), [
-      [0, "duct-end"], [4, "mixing-box"], [16, "fan"], [19, "probe"], [20, "duct-end"],
+      [0, "duct-end"], [4, "mixing-box"], [13, "fan"], [16, "probe"], [17, "duct-end"],
     ]);
     assert.equal(s.tiles.find((t) => t.tile === "probe" && t.row === RET)?.turn, 180);
-    assert.deepEqual(tagsIn(s, 0, BUILT_UP), [[16, "rf-speed"], [19, "rat"]]);
+    assert.deepEqual(tagsIn(s, 0, BUILT_UP), [[13, "rf-speed"], [16, "rat"]]);
   });
 
   test("air takes the outside, return, mixed, then discharge temperature", () => {
@@ -370,31 +370,34 @@ describe("BlockTileLayout for an AHU", () => {
 
   test("draws a packaged unit's DX cooling and heating as coils", () => {
     const s = layout(PACKAGED, "mech.ahu")!;
-    assert.deepEqual(tagsIn(s, 3, PACKAGED), [[2, "oad"], [6, "filter"], [9, "cool"], [12, "heat"], [15, "sf-speed"]]);
+    assert.deepEqual(tagsIn(s, 3, PACKAGED), [[3, "oad"], [7, "filter"], [9, "cool"], [11, "heat"], [13, "sf-speed"]]);
   });
 
   test("shows no space, even with a zone temperature, as it feeds none", () => {
     const s = layout(PACKAGED, "mech.ahu")!;
     assert.equal(s.tiles.find((t) => t.tile === "space"), undefined);
-    assert.equal(s.cols, 21);
+    assert.equal(s.cols, 19);
   });
 
   test("badges the filter, the fan, and the duct static for their alarms", () => {
     const s = layout(PACKAGED, "mech.ahu")!;
     const alarms = s.tiles.filter((t) => t.tile === "alarm").map((t) => [t.col, t.slots.main]);
     assert.deepEqual(alarms, [
-      [6, id(PACKAGED, "filter-alarm")],
-      [15, id(PACKAGED, "sf-alarm")],
-      [19, id(PACKAGED, "dsp-high")],
+      [7, id(PACKAGED, "filter-alarm")],
+      [13, id(PACKAGED, "sf-alarm")],
+      [17, id(PACKAGED, "dsp-high")],
     ]);
   });
 
-  test("a mixing box shows its return damper only if it has one, tagged beside it", () => {
+  test("a mixing box shows its return damper only if it has one, tagged beside it between the ducts", () => {
     const points = [...BUILT_UP, pt("rad", "return_damper_cmd")];
     const s = layout(points, "mech.ahu")!;
     assert.deepEqual(s.tiles.find((t) => t.tile === "mixing-box")!.slots,
       { main: id(points, "sf"), damper: id(points, "rad"), air: id(points, "rat") });
-    assert.deepEqual(tagsIn(s, 3, points).filter(([, n]) => n === "rad" || n === "filter"), [[5.5, "rad"], [8, "filter"]]);
+    const rad = s.tags.find((t) => t.label === "Return Damper")!;
+    assert.deepEqual([rad.col, rad.row, rad.align], [5, 2, "left"]);
+    assert.deepEqual(tagsIn(s, 2, points), [[5, "rad"]]);
+    assert.deepEqual(tagsIn(s, 3, points).map(([c]) => c), tagsIn(layout(BUILT_UP, "mech.ahu")!, 3, BUILT_UP).map(([c]) => c));
     assert.equal(layout(BUILT_UP, "mech.ahu")!.tiles.find((t) => t.tile === "mixing-box")!.slots.damper, undefined);
   });
 
@@ -405,19 +408,25 @@ describe("BlockTileLayout for an AHU", () => {
     assert.deepEqual(tagsIn(s, 0, points)[0], [2, "ead"]);
   });
 
-  test("the outside damper sits beside the outside air probe, and the first part just past the mixed air's", () => {
+  test("a length of duct comes between each part and probe on the supply duct, but mixed air is under the riser", () => {
     const s = layout(PACKAGED, "mech.ahu")!;
-    assert.deepEqual(row(s, SUPPLY, (t) => !isOverlay(t)).slice(0, 6),
-      ["duct-end", "duct", "damper", "duct", "duct", "filter"]);
-    assert.deepEqual(tagsIn(s, 5, PACKAGED).slice(0, 2), [[1, "oat"], [5, "mat"]]);
+    assert.deepEqual(tagsIn(s, 5, PACKAGED), [[1, "oat"], [5, "mat"], [15, "dat"], [17, "dsp"]]);
+    assert.deepEqual(tagsIn(s, 3, PACKAGED).slice(0, 2), [[3, "oad"], [7, "filter"]]);
+    for (const [points, type] of [[BUILT_UP, "mech.ahu"], [PACKAGED, "mech.ahu"], [OUTSIDE_ONLY, "mech.doas"]] as const) {
+      const laid = layout(points, type)!;
+      const lane = laid.rows === 3 ? LANE : SUPPLY;
+      const used = [...new Set(laid.tiles.filter((t) => (t.row === lane || t.tile === "mixing-box")
+        && !["duct", "duct-end", "alarm"].includes(t.tile)).map((t) => t.col))].sort((a, b) => a - b);
+      for (let i = 1; i < used.length; i++) assert.ok(used[i] - used[i - 1] >= 2, `${type} ${used}`);
+    }
   });
 
-  test("with a coil first, two lengths of duct come between it and the mixing box, so its link has room", () => {
+  test("with a coil first, it goes three cells past the mixed air probe, so its link has room", () => {
     const points = [pt("rat", "return_air_temp_sensor"), pt("mat", "mixed_air_temp_sensor"),
       pt("hw", "hot_water_valve_cmd")];
     const s = layout(points, "mech.ahu")!;
     assert.deepEqual([s.tiles.find((t) => t.tile === "mixing-box")!.col, s.tiles.find((t) => t.tile === "coil")!.col],
-      [2, 6]);
+      [2, 5]);
   });
 
   test("one with only outside air has no return duct or mixing box", () => {
@@ -426,34 +435,44 @@ describe("BlockTileLayout for an AHU", () => {
     assert.deepEqual(row(s, LANE, (t) => !isOverlay(t)), [
       "duct-end", "duct",
       "duct", "coil", "duct",
-      "duct", "coil", "duct",
-      "duct", "fan", "duct",
-      "duct-end",
+      "coil", "duct",
+      "fan", "duct",
+      "duct", "duct-end",
     ]);
     assert.ok(s.tiles.every((t) => t.row === LANE));
   });
 
-  test("tags in a row are three cells apart, but the return damper's is nearer", () => {
+  test("tags in a row are as far apart as their captions need, but the return damper's is nearer", () => {
     const cases = [BUILT_UP, PACKAGED, OUTSIDE_ONLY, [...BUILT_UP, pt("rad", "return_damper_cmd"),
       pt("ead", "exhaust_damper_cmd")], [pt("rat", "return_air_temp_sensor"), pt("rf", "return_fan_run_cmd")]];
+    const short = ["Filter", "Preheat", "Cooling", "Heating", "Supply Fan", "Discharge Air", "Duct Static"];
+    const need = (label: string) => short.includes(label) ? 2 : 3;
     for (const points of cases) {
       const s = layout(points, "mech.ahu")!;
       for (const a of s.tags) {
         for (const b of s.tags) {
-          const near = a.label === "Return Damper" || b.label === "Return Damper" ? 2 : 3;
+          const near = a.label === "Return Damper" || b.label === "Return Damper" ? 2
+            : Math.ceil((need(a.label) + need(b.label)) / 2);
           if (a !== b && a.row === b.row) assert.ok(Math.abs(a.col - b.col) >= near, JSON.stringify([a, b]));
         }
       }
     }
   });
 
+  test("puts parts with short captions two cells apart, and the duct static two past the discharge air", () => {
+    const s = layout(PACKAGED, "mech.ahu")!;
+    const at = (label: string) => s.tags.find((t) => t.label === label)!.col;
+    assert.deepEqual([at("Cooling") - at("Filter"), at("Heating") - at("Cooling"), at("Supply Fan") - at("Heating"),
+      at("Duct Static") - at("Discharge Air")], [2, 2, 2, 2]);
+  });
+
   test("names what it serves just past its outlet", () => {
     const vavs: Other[] = ["VAV-3", "VAV-1", "VAV-2"].map((name, i) =>
       ({ id: `a.${i + 2}`, name, type: "mech.vav", fedBy: ["a.1"] }));
     const s = layout(BUILT_UP, "mech.ahu", vavs, [], "AHU-1")!;
-    assert.deepEqual(cells(s, SUPPLY).slice(-2), [[20, "duct-end"], [21, "loads"]]);
+    assert.deepEqual(cells(s, SUPPLY).slice(-2), [[17, "duct-end"], [18, "loads"]]);
     const loads = s.tiles.find((t) => t.tile === "loads")!;
-    assert.deepEqual([loads.label, loads.assetIds, s.cols], ["Serves (3)", ["a.3", "a.4", "a.2"], 25]);
+    assert.deepEqual([loads.label, loads.assetIds, s.cols], ["Serves (3)", ["a.3", "a.4", "a.2"], 22]);
   });
 
   test("names nothing past its outlet if nothing hangs under it", () => {
@@ -846,7 +865,7 @@ describe("BlockTileLayout links what feeds an asset", () => {
   test("links an AHU's hot water to its heating coil, and chilled and condenser water to its cooling coil", () => {
     const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.6", "a.8"])!;
     assert.deepEqual(links(s), [["Chilled Water", "water", 9, 8], ["Condenser Water", "water", 9, 10],
-      ["Hot Water", "water", 12, 12]]);
+      ["Hot Water", "water", 11, 12]]);
   });
 
   test("keeps the links under one coil apart from those under the coil before it", () => {

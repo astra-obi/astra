@@ -140,8 +140,9 @@ export interface PlacedTile {
 /** A value tag: a point's name and value, beside its tile. */
 export interface PlacedTag {
   /**
-   * Column of the cell it is centred in. It may be half way
-   * between two, such as 4.5, to centre it on a length of duct.
+   * Column of the cell it is centred in, or starts at, if it
+   * keeps to its left edge. It may be half way between two, such
+   * as 4.5, to centre it on a length of duct.
    */
   col: number;
 
@@ -168,11 +169,20 @@ export interface PlacedTag {
 
   /**
    * Edge of its cell it keeps to: "bottom" for a tag above the
-   * tile it belongs to, "top" for one below. Text is always
-   * drawn at the page's size, however large the schematic, so
-   * a tag grows away from its tile, never toward it.
+   * tile it belongs to, "top" for one below, and "left" for one
+   * beside it, on its right, centred top to bottom in its row.
+   * Text is always drawn at the page's size, however large the
+   * schematic, so a tag grows away from its tile, never toward
+   * it.
    */
-  align: "top" | "bottom";
+  align: "top" | "bottom" | "left";
+
+  /**
+   * Cells the layout keeps for its text, centred on it, if it
+   * keeps any, such as for a part's tag, so the next is far
+   * enough away.
+   */
+  cells?: number;
 }
 
 /**
@@ -474,13 +484,15 @@ function fillRoles(svg: string, placed: PlacedTile, look: TileLook): string {
  * its value would be.
  */
 function drawTag(tag: PlacedTag, val?: string, href?: string): string {
-  const x = (tag.col + 0.5) * TILE_CELL;
+  const side = tag.align === "left";
+  const x = side ? tag.col * TILE_CELL + 4 : (tag.col + 0.5) * TILE_CELL;
   const top = tag.align === "top";
-  const y = top ? tag.row * TILE_CELL + 2 : (tag.row + 1) * TILE_CELL - 4;
-  const first = top ? "1.35em" : tag.pointId === undefined ? "-0.5em" : "-1.75em";
+  const y = side ? (tag.row + 0.5) * TILE_CELL : top ? tag.row * TILE_CELL + 2 : (tag.row + 1) * TILE_CELL - 4;
+  const first = side ? (tag.pointId === undefined ? "0.35em" : "-0.3em")
+    : top ? "1.35em" : tag.pointId === undefined ? "-0.5em" : "-1.75em";
   const name = `<tspan class="astra-schematic-tag-name" x="0" dy="${first}">${esc(tag.label)}</tspan>`;
   const attrs = [
-    `class="astra-schematic-tag${tag.mark ? " is-mark" : ""}"`,
+    `class="astra-schematic-tag${side ? " is-beside" : ""}${tag.mark ? " is-mark" : ""}"`,
     tag.pointId === undefined ? "" : `data-point="${esc(tag.pointId)}"`,
     `transform="translate(${x} ${y})"`,
   ].filter((a) => a !== "");

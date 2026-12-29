@@ -17,6 +17,10 @@ checked against their specs, including any tile an ext provides to
 replace one of Astra's. After changing a tile, run `npm run schematics`
 and commit the result.
 
+To see how a schematic lines up on its grid, add `?debug` to the page's
+URL. The cells are drawn in blue with their column and row numbers, each
+tile's outline in orange, and each tag's place as a pink dot.
+
 ## Precision style
 
 Use thin slate duct walls and a single dashed flow line. The
@@ -60,11 +64,11 @@ bottom, so it is never turned.
 
 The loads tile says how many things a loop serves, beside the
 load, or an air handler or outside air serves, past the duct's
-end: its `label` layer, bold, such as "Serves (27)". Astra puts a
-chevron after the label, and opens a list of all of it from
-there, so leave room after it. Like the
-space summary, it is a 4 × 1 overlay with `viewBox="0 0 160 40"`
-and no ports.
+end: its `label` layer, such as "Serves (27)", at a link's size
+and weight, as it refers to other equipment as a link does.
+Astra puts a chevron after the label, and opens a list of all of
+it from there, so leave room after it. Like the space summary,
+it is a 4 × 1 overlay with `viewBox="0 0 160 40"` and no ports.
 
 A board's wire is a single 2 wide line in `conduit`, along the
 middle of its cells. The device, lamps, gauges, and readings sit

@@ -233,6 +233,11 @@
   text-anchor: middle;
 }
 
+/* A tag beside its tile starts just past it. */
+.astra-schematic-tag.is-beside {
+  text-anchor: start;
+}
+
 .astra-schematic-tag-name {
   font-weight: 500;
   fill: var(--astra-schematic-label);
@@ -442,6 +447,49 @@
 .astra-schematic-link[data-state="on"] .astra-schematic-link-icon {
   color: var(--tone);
   fill: var(--tone);
+}
+
+/*
+ * The grid a page draws over a schematic when its URL has
+ * `?debug`: the cells in blue, each tile's outline in orange,
+ * each tag's place as a pink dot, each label's text outlined in
+ * pink, and the cells kept for a tag's text as a faint pink
+ * band, all at a hairline however large the drawing.
+ */
+.astra-schematic-grid {
+  pointer-events: none;
+}
+
+.astra-schematic-grid-lines line {
+  stroke: color-mix(in srgb, var(--astra-chart-1) 45%, transparent);
+  stroke-width: calc(1px / var(--k));
+}
+
+.astra-schematic-grid-nums text {
+  fill: var(--astra-chart-1);
+  font-size: calc(9px / var(--k));
+  dominant-baseline: hanging;
+}
+
+.astra-schematic-grid-tiles rect {
+  fill: none;
+  stroke: var(--astra-chart-2);
+  stroke-width: calc(1px / var(--k));
+}
+
+.astra-schematic-grid-kept rect {
+  fill: color-mix(in srgb, var(--astra-chart-5) 14%, transparent);
+}
+
+.astra-schematic-grid-labels rect {
+  fill: none;
+  stroke: var(--astra-chart-5);
+  stroke-width: calc(1px / var(--k));
+}
+
+.astra-schematic-grid-tags circle {
+  fill: var(--astra-chart-5);
+  r: calc(3px / var(--k));
 }
 
 @media (prefers-reduced-motion: reduce) {

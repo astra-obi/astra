@@ -170,6 +170,7 @@ function live(cx: AppContext, laid: Schematic, label: string, own: readonly stri
       };
       elem.innerHTML = drawSchematic(laid, tiles, { label, linkHref });
       const svg = elem.querySelector("svg")!;
+      if (new URLSearchParams(location.search).has("debug")) drawGrid(svg, laid, tiles);
       for (const el of svg.querySelectorAll("[data-icon]")) el.append(...icon(el.getAttribute("data-icon")!).childNodes);
       refit = () => fit(elem, svg, laid);
       new ResizeObserver(refit).observe(elem);
@@ -222,6 +223,22 @@ export interface SchematicOpts {
  * whose text hangs past either end.
  */
 function fit(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
+  const grid = svg.querySelector(".astra-schematic-grid");
+  grid?.setAttribute("display", "none");
+  try {
+    fitDrawn(figure, svg, laid);
+  } finally {
+    grid?.removeAttribute("display");
+  }
+  if (grid !== null) outlineLabels(svg, grid);
+}
+
+/**
+ * Fit `svg`, the drawing of `laid`, to `figure`, as `fit` says,
+ * from what is drawn, which leaves out the grid `drawGrid`
+ * draws.
+ */
+function fitDrawn(figure: HTMLElement, svg: SVGSVGElement, laid: Schematic): void {
   const tail = laid.tiles.find((t) => END_TILES.includes(t.tile));
   const before = (tail?.col ?? laid.cols) * TILE_CELL;
   const height = laid.rows * TILE_CELL;
@@ -337,6 +354,72 @@ function placeLinks(svg: SVGSVGElement, k: number): void {
     stem.dataset.y2 ??= stem.getAttribute("y2")!;
     stem.setAttribute("y2", String(Number(stem.dataset.y2) + lower / scale));
   }
+}
+
+/**
+ * Draw the grid `laid` is laid out on over `svg`, its drawing
+ * with `tiles`, to see how the layout lines up: a line between
+ * each cell, with each column's and row's number in its first
+ * cell, an outline round the cells each tile takes, a dot where
+ * each tag is placed, and a band under the cells the layout
+ * keeps for a tag's text, if it keeps any. Each label's text is
+ * outlined too, as `outlineLabels` says. A page draws it when
+ * its URL has `?debug`. It is left out when the drawing is
+ * fitted, so it never changes its size.
+ */
+function drawGrid(svg: SVGSVGElement, laid: Schematic, tiles: TileSet): void {
+  const c = TILE_CELL;
+  const w = laid.cols * c;
+  const h = laid.rows * c;
+  const lines = [
+    ...Array.from({ length: laid.cols + 1 }, (_, i) => `<line x1="${i * c}" y1="0" x2="${i * c}" y2="${h}"/>`),
+    ...Array.from({ length: laid.rows + 1 }, (_, i) => `<line x1="0" y1="${i * c}" x2="${w}" y2="${i * c}"/>`),
+  ];
+  const nums = [
+    ...Array.from({ length: laid.cols }, (_, i) => `<text x="${i * c + 2}" y="2">${i}</text>`),
+    ...Array.from({ length: laid.rows - 1 }, (_, i) => `<text x="2" y="${(i + 1) * c + 2}">${i + 1}</text>`),
+  ];
+  const boxes = laid.tiles.flatMap((t) => {
+    const tile = tiles[t.tile];
+    if (tile === undefined) return [];
+    const across = t.turn === 90 || t.turn === 270;
+    return [`<rect x="${t.col * c}" y="${t.row * c}" width="${(across ? tile.rows : tile.cols) * c}"`
+      + ` height="${(across ? tile.cols : tile.rows) * c}"/>`];
+  });
+  const dots = laid.tags.map((t) => {
+    const x = t.align === "left" ? t.col * c + 4 : (t.col + 0.5) * c;
+    return `<circle cx="${x}" cy="${(t.row + 0.5) * c}" r="3"/>`;
+  });
+  const kept = laid.tags.flatMap((t) => t.cells === undefined ? []
+    : [`<rect x="${(t.col + 0.5 - t.cells / 2) * c}" y="${t.row * c}" width="${t.cells * c}" height="${c}"/>`]);
+  svg.insertAdjacentHTML("beforeend", `<g class="astra-schematic-grid" aria-hidden="true">`
+    + `<g class="astra-schematic-grid-kept">${kept.join("")}</g>`
+    + `<g class="astra-schematic-grid-lines">${lines.join("")}</g>`
+    + `<g class="astra-schematic-grid-nums">${nums.join("")}</g>`
+    + `<g class="astra-schematic-grid-tiles">${boxes.join("")}</g>`
+    + `<g class="astra-schematic-grid-labels"></g>`
+    + `<g class="astra-schematic-grid-tags">${dots.join("")}</g></g>`);
+}
+
+/**
+ * Outline, in `grid`, the text of each label in `svg` where it
+ * is drawn now: each tag's caption and value, each link's name,
+ * and a tile's label, such as what a loop serves. Text is drawn
+ * at the page's size, so they are outlined again each time the
+ * drawing is fitted.
+ */
+function outlineLabels(svg: SVGSVGElement, grid: Element): void {
+  const toSvg = svg.getScreenCTM()?.inverse();
+  const labels = grid.querySelector(".astra-schematic-grid-labels")!;
+  if (toSvg === undefined) return;
+  const texts = svg.querySelectorAll(
+    ".astra-schematic-tag text, .astra-schematic-link-name, [data-tile] text[data-role=\"label\"]");
+  labels.innerHTML = [...texts].map((el) => {
+    const r = el.getBoundingClientRect();
+    const a = new DOMPoint(r.left, r.top).matrixTransform(toSvg);
+    const b = new DOMPoint(r.right, r.bottom).matrixTransform(toSvg);
+    return `<rect x="${a.x}" y="${a.y}" width="${b.x - a.x}" height="${b.y - a.y}"/>`;
+  }).join("");
 }
 
 /**
