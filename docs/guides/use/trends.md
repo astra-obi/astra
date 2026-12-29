@@ -15,9 +15,18 @@ Trends changes nothing in the building.
 The sidebar lists the project's equipment by system, then the rest by kind,
 in the same places as the sidebar in {@link guides/use/equip}.
 
-Open a piece to see its points, from all its sources, then the equipment
-under it. Check a point to chart it; uncheck it to take it off. A piece in two
-systems is in both, and checking a point in one checks it in the other.
+Open a piece to see its points, from all its sources, by name. If it has
+other equipment under it, its points are in a folder of their own, Points,
+above that equipment. Check a point to chart it; uncheck it to take it off. A
+piece in two systems is in both, and checking a point in one checks it in the
+other.
+
+To find points by name, type in the search above the tree. Every word has to
+be in the name of the point or of its equipment, so "vav-2 temp" finds the
+Zone Temp of VAV-2, and "zone temp" finds the one of every VAV. Equipment
+whose own name matches is listed too; open it to see all its points. A search
+shows its first 200 matches. Clear it, or press Escape, to go back to the
+whole tree.
 
 - At most 50 points can be checked at once. Past that, a point won't check
   until you uncheck another.
@@ -38,8 +47,11 @@ Temp". Hover over a chart to see every point's value at that time.
 
 A bar above the charts picks their range: Today, Yesterday, Week, or Month,
 the last 7 or 30 days. It sticks to the top as the page scrolls, and the
-range picked is kept for the browser tab's session. Beside it, a count of
-the points checked, and Clear, which unchecks them all.
+range picked is kept for the browser tab's session.
+
+The button at the other end of the bar says how many points are checked. Click
+it to list them, by equipment. The × beside a point takes it off its chart,
+and Clear All takes off every point.
 
 ## Missing points
 

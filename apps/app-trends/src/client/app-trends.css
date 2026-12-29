@@ -11,14 +11,15 @@
 
   /* the page (trends-page.ts): the bar, then the charts */
 
-  .trends {
+  .trends,
+  .trends-body {
     display: flex;
     flex-direction: column;
     gap: var(--astra-space-6);
   }
 
   /* each chart a card on the page */
-  .trends > .astra-chart {
+  .trends-body > .astra-chart {
     padding: var(--astra-space-5);
     border: 1px solid var(--astra-color-border);
     border-radius: var(--astra-radius-md);
@@ -39,18 +40,21 @@
     background: var(--astra-color-bg);
   }
 
-  .trends-count {
+  .trends-bar[hidden] {
+    display: none;
+  }
+
+  /* the menu of points picked (picked-menu.ts): its button, at
+     the end of the bar */
+
+  .picked {
     margin-left: auto;
-    color: var(--astra-color-fg-muted);
-    font-size: var(--astra-text-sm);
-    font-variant-numeric: tabular-nums;
   }
 
-  .trends-count.is-full {
-    color: var(--astra-color-warn);
-  }
-
-  .trends-clear {
+  .picked-button {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-3);
     box-sizing: border-box;
     height: var(--astra-control-height);
     padding: 0 var(--astra-space-4);
@@ -61,16 +65,121 @@
     font: inherit;
     font-size: var(--astra-text-control);
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
   }
 
-  .trends-clear:hover {
+  .picked-button:hover,
+  .picked-button:has(+ :popover-open) {
     background: var(--astra-color-surface);
   }
 
-  .trends-clear:focus-visible {
+  .picked-button.is-full {
+    color: var(--astra-color-warn);
+  }
+
+  .picked-button .astra-icon {
+    color: var(--astra-color-fg-muted);
+  }
+
+  .picked button:focus-visible {
     outline: 2px solid var(--astra-color-accent);
     outline-offset: 1px;
+  }
+
+  /* its popup: a row for each point, scrolling if there are
+     many, over a button that clears them */
+
+  .picked-popup {
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    width: 340px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+    color: var(--astra-color-fg);
+    box-shadow: var(--astra-shadow);
+  }
+
+  .picked-list {
+    max-height: min(400px, 60vh);
+    margin: 0;
+    padding: var(--astra-space-3);
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .picked-list li {
+    display: flex;
+    align-items: center;
+    gap: var(--astra-space-3);
+    height: var(--astra-row-height-compact);
+    padding: 0 var(--astra-space-2) 0 var(--astra-space-3);
+    border-radius: var(--astra-radius-sm);
+    font-size: var(--astra-text-sm);
+  }
+
+  .picked-list li:hover {
+    background: var(--astra-color-hover);
+  }
+
+  .picked-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .picked-list button {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--astra-radius-sm);
+    background: none;
+    color: var(--astra-color-fg-muted);
+    cursor: pointer;
+  }
+
+  .picked-list button:hover {
+    background: var(--astra-color-border);
+    color: var(--astra-color-fg);
+  }
+
+  .picked-list .astra-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .picked-foot {
+    padding: var(--astra-space-3);
+    border-top: 1px solid var(--astra-color-border);
+  }
+
+  .picked-clear {
+    width: 100%;
+    height: var(--astra-row-height-compact);
+    padding: 0 var(--astra-space-3);
+    border: 0;
+    border-radius: var(--astra-radius-sm);
+    background: none;
+    color: var(--astra-color-fg);
+    font: inherit;
+    font-size: var(--astra-text-control);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .picked-clear:hover {
+    background: var(--astra-color-hover);
   }
 
   /* with no points picked */
@@ -143,7 +252,59 @@
     outline-offset: -2px;
   }
 
-  /* sidebar */
+  /* sidebar (point-picker.ts) */
+
+  /* the search sticks to the top as the tree scrolls under it;
+     it covers the sidebar's padding, so no row shows around it */
+  .picker-search {
+    position: sticky;
+    top: calc(-1 * var(--astra-space-5));
+    z-index: 1;
+    margin: calc(-1 * var(--astra-space-5)) calc(-1 * var(--astra-space-5)) 0;
+    padding: var(--astra-space-5) var(--astra-space-5) var(--astra-space-4);
+    background: var(--astra-color-surface);
+  }
+
+  .picker-search .astra-icon {
+    position: absolute;
+    top: calc(var(--astra-space-5) + (var(--astra-control-height) - 16px) / 2);
+    left: calc(var(--astra-space-5) + var(--astra-space-3));
+    color: var(--astra-color-fg-muted);
+    pointer-events: none;
+  }
+
+  .picker-search input {
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--astra-control-height);
+    padding: 0 var(--astra-space-3) 0 var(--astra-space-7);
+    border: 1px solid var(--astra-color-border);
+    border-radius: var(--astra-radius-md);
+    background: var(--astra-color-surface);
+    color: var(--astra-color-fg);
+    font: inherit;
+    font-size: var(--astra-text-control);
+  }
+
+  .picker-search input::placeholder {
+    color: var(--astra-color-fg-muted);
+    opacity: 1;
+  }
+
+  .picker-search input:focus-visible {
+    outline: 2px solid var(--astra-color-accent);
+    outline-offset: -1px;
+  }
+
+  .picker-note {
+    margin: 0 0 var(--astra-space-3);
+    color: var(--astra-color-fg-muted);
+    font-size: var(--astra-text-sm);
+  }
+
+  .picker-note:empty {
+    display: none;
+  }
 
   .sidebar-empty {
     color: var(--astra-color-fg-muted);

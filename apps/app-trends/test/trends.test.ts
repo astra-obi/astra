@@ -7,7 +7,8 @@ import type { Asset, Point, System } from "@astra-obi/shared/model";
 import { Proj } from "@astra-obi/shared/proj";
 import { chartGroups } from "../src/client/chart-groups.ts";
 import { MAX_POINTS, Picked } from "../src/client/picked.ts";
-import { itemPoints, type PointItem, pointTree } from "../src/client/point-tree.ts";
+import { searchPoints } from "../src/client/point-search.ts";
+import { byAsset, itemPoints, type PointItem, pointTree } from "../src/client/point-tree.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Fixtures
@@ -88,12 +89,12 @@ function elem(isConnected = true): { isConnected: boolean } {
 //////////////////////////////////////////////////////////////////////////
 
 describe("pointTree", () => {
-  test("each asset shows its points, then the assets under it, by system and then by kind", () => {
+  test("each asset shows its points by name, in a folder if it has assets under it", () => {
     assert.deepEqual(labels(pointTree(proj())), [
-      ["Air", [["AHU-1", ["Temp", "Fan", ["VAV-2", ["Temp", "Fan"]], ["VAV-10", ["Temp", "Fan"]]]]]],
-      ["Hot Water", [["B-1", ["Temp", "Fan"]], ["HX-1", ["Temp", "Fan"]]]],
-      ["Loop", [["HX-1", ["Temp", "Fan"]]]],
-      ["Meters", [["Main Meter", ["Temp", "Fan"]]]],
+      ["Air", [["AHU-1", [["Points", ["Fan", "Temp"]], ["VAV-2", ["Fan", "Temp"]], ["VAV-10", ["Fan", "Temp"]]]]]],
+      ["Hot Water", [["B-1", ["Fan", "Temp"]], ["HX-1", ["Fan", "Temp"]]]],
+      ["Loop", [["HX-1", ["Fan", "Temp"]]]],
+      ["Meters", [["Main Meter", ["Fan", "Temp"]]]],
     ]);
   });
 
@@ -102,8 +103,10 @@ describe("pointTree", () => {
     const [ahu] = air.children;
     assert.deepEqual([air.id, air.group, air.checkable], ["air", true, undefined]);
     assert.deepEqual([ahu.id, ahu.group, ahu.checkable], ["ahu", false, undefined]);
-    assert.deepEqual(ahu.children.slice(0, 2).map((c) => [c.id, c.point, c.checkable]),
-      [["s.ahu.1", "s.ahu.1", true], ["s.ahu.2", "s.ahu.2", true]]);
+    const [folder] = ahu.children;
+    assert.deepEqual([folder.id, folder.note, folder.checkable], ["ahu/points", "2", undefined]);
+    assert.deepEqual(folder.children.map((c) => [c.id, c.point, c.checkable]),
+      [["s.ahu.2", "s.ahu.2", true], ["s.ahu.1", "s.ahu.1", true]]);
   });
 
   test("the points of an asset in two systems are in both, each item with its own id", () => {
@@ -111,6 +114,57 @@ describe("pointTree", () => {
     assert.deepEqual([...points].filter(([, point]) => point === "s.hx.1").map(([id]) => id),
       ["sys.1/hx/s.hx.1", "s.hx.1"]);
     assert.equal(points.size, 14);
+  });
+});
+
+describe("byAsset", () => {
+  test("points sort by the name of their asset, then their own", () => {
+    const of = (name: string, id: string) => ({ asset: asset(name, name, "mech.vav"), point: point(id) });
+    const points = [of("VAV-10", "a"), of("VAV-2", "Zone 10"), of("VAV-2", "Zone 2")];
+    assert.deepEqual(points.sort(byAsset).map((p) => `${p.asset.name} ${p.point.name}`),
+      ["VAV-2 Zone 2", "VAV-2 Zone 10", "VAV-10 a"]);
+  });
+});
+
+describe("searchPoints", () => {
+  const items = pointTree(proj());
+
+  test("finds points by the words in their name and their asset's, in any case", () => {
+    const { items: found, expanded, more } = searchPoints(items, "  TEMP vav-2 ", 100);
+    assert.deepEqual(labels(found), [["Air", [["AHU-1", [["VAV-2", ["Temp"]]]]]]]);
+    assert.deepEqual(expanded.toSorted(), ["ahu", "air", "vav2"]);
+    assert.equal(more, false);
+  });
+
+  test("points found above other equipment are in an open folder that counts them", () => {
+    const { items: [air], expanded } = searchPoints(items, "fan", 100);
+    const [folder] = air.children[0].children;
+    assert.deepEqual([folder.label, folder.note], ["Points", "1"]);
+    assert.ok(expanded.includes("ahu/points"));
+  });
+
+  test("an asset found by its own name keeps all its points, collapsed", () => {
+    const { items: found, expanded } = searchPoints(items, "ahu", 100);
+    assert.deepEqual(labels(found), [["Air", [["AHU-1", ["Fan", "Temp"]]]]]);
+    assert.deepEqual(expanded, ["air"]);
+  });
+
+  test("a group found by its own name keeps everything in it, collapsed", () => {
+    const { items: found, expanded } = searchPoints(items, "hot water", 100);
+    assert.deepEqual(found, [items[1]]);
+    assert.deepEqual(expanded, []);
+  });
+
+  test("only the first matches are kept, from the top down", () => {
+    const { items: found, more } = searchPoints(items, "temp", 2);
+    assert.deepEqual(labels(found), [["Air", [["AHU-1", [["Points", ["Temp"]], ["VAV-2", ["Temp"]]]]]]]);
+    assert.equal(more, true);
+    assert.equal(searchPoints(items, "temp", 7).more, false);
+  });
+
+  test("nothing is found for no words, or words nothing has", () => {
+    assert.deepEqual(searchPoints(items, "  ", 100).items, []);
+    assert.deepEqual(searchPoints(items, "temp chiller", 100).items, []);
   });
 });
 

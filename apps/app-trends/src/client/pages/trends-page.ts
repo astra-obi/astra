@@ -1,14 +1,15 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset, Point } from "@astra-obi/shared/model";
+import type { Point } from "@astra-obi/shared/model";
 import { Chart, type RangePreset } from "@astra-obi/client/chart";
 import { Page } from "@astra-obi/client/page";
 import { html } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import { chartGroups } from "../chart-groups.ts";
+import { PickedMenu } from "../picked-menu.ts";
 import { Picked } from "../picked.ts";
-import { assetPoints } from "../point-tree.ts";
+import { type AssetPoint, assetPoints } from "../point-tree.ts";
 import { isPickerRange, rangePicker } from "../range-picker.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -20,9 +21,9 @@ import { isPickerRange, rangePicker } from "../range-picker.ts";
  * the sidebar, one chart per unit, so each has a single axis,
  * of up to 8 points; on/off points share one, as do state
  * points. A bar above them, which sticks to the top as the
- * page scrolls, picks the range for them all, counts the
- * points, and clears them. The charts follow the points as
- * they are picked.
+ * page scrolls, picks the range for them all, and has a menu of
+ * the points, to remove some or clear them all. The charts
+ * follow the points as they are picked.
  */
 export default class TrendsPage extends Page {
 
@@ -40,30 +41,42 @@ export default class TrendsPage extends Page {
   }
 
   render(): HTMLElement {
-    const elem = html`<div class="trends"></div>`;
-    this.#elem = elem;
-    this.#show();
-    this.#picked!.watch(elem, () => this.#show());
+    const menu = new PickedMenu(this.#picked!);
+    const bar = html`
+      <div class="trends-bar" role="toolbar" aria-label="Trends">
+        ${rangePicker(this.#range, (r) => this.#pickRange(r))}
+        ${menu.elem}
+      </div>`;
+    const body = html`<div class="trends-body"></div>`;
+    const elem = html`<div class="trends">${bar}${body}</div>`;
+
+    // the bar stays in place as the points change, so its menu
+    // stays open
+    const show = () => {
+      const points = this.#picked!.ids.flatMap((id) => this.#points.get(id) ?? []);
+      menu.show(points);
+      bar.hidden = points.length === 0;
+      body.replaceChildren(...this.#content(points.map((p) => p.point)));
+    };
+    show();
+    this.#picked!.watch(elem, show);
     return elem;
   }
 
   /**
-   * Show the points picked: the bar and their charts, keeping
-   * those whose points are the same; or a note on picking some
-   * if none are.
+   * Return the charts of `points`, keeping those shown whose
+   * points are the same; or a note on picking some if there are
+   * none.
    */
-  #show(): void {
-    const picked = this.#picked!;
-    const points = picked.ids.flatMap((id) => this.#points.get(id)?.point ?? []);
+  #content(points: readonly Point[]): HTMLElement[] {
     if (points.length === 0) {
       this.#charts.clear();
-      this.#elem!.replaceChildren(html`
+      return [html`
         <div class="trends-empty">
           ${icon("chart-line")}
           <h1>No points picked</h1>
           <p>Check points in the sidebar to chart their trends.</p>
-        </div>`);
-      return;
+        </div>`];
     }
 
     const charts = new Map<string, Chart>();
@@ -73,19 +86,7 @@ export default class TrendsPage extends Page {
       charts.set(key, this.#charts.get(key) ?? this.#chart(group));
     }
     this.#charts = charts;
-
-    const clear = html`<button type="button" class="trends-clear">Clear</button>`;
-    clear.addEventListener("click", () => picked.clear());
-    this.#elem!.replaceChildren(html`
-      <div class="trends-bar" role="toolbar" aria-label="Trends">
-        ${rangePicker(this.#range, (r) => this.#pickRange(r))}
-        <span class="trends-count ${picked.isFull && "is-full"}"
-          title="${picked.isFull && "Uncheck a point to add another"}">
-          ${points.length} ${points.length === 1 ? "point" : "points"}
-        </span>
-        ${clear}
-      </div>`,
-      ...[...charts.values()].map((c) => c.elem));
+    return [...charts.values()].map((c) => c.elem);
   }
 
   /**
@@ -116,14 +117,11 @@ export default class TrendsPage extends Page {
     for (const c of this.#charts.values()) c.setRange(range);
   }
 
-  /** The page's element, once rendered. */
-  #elem: HTMLElement | undefined;
-
   /** The points picked, once loaded. */
   #picked: Picked | undefined;
 
   /** Every point of an asset, with its asset, by id. */
-  readonly #points = new Map<string, { point: Point; asset: Asset }>();
+  readonly #points = new Map<string, AssetPoint>();
 
   /** Time range of the charts. */
   #range: RangePreset = "today";
