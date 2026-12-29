@@ -1,9 +1,11 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import { byName, LOOP_NAMES, loopOf, makersOf, makesWater } from "./internal/feeds.ts";
+import { byName } from "./internal/by-name.ts";
 import type { Asset } from "./model.ts";
 import type { Proj } from "./proj.ts";
+
+export { systemParts, type SystemParts } from "./internal/system-parts.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Systems
@@ -469,3 +471,78 @@ function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): Derive
     .filter((a) => HANDLER_TYPES.has(a.type) && a.fedByAssetIds.some((id) => ins.has(id))).sort(byName);
   return { id: `air:${ordered[0].id}`, name: "Outside Air", kind: "air", assets: ordered, serves };
 }
+
+/**
+ * Return what makes the water asset `a` carries: `a` itself if
+ * it is a boiler, chiller, or the like, or else what makes the
+ * water of what feeds it, as for a pump.
+ */
+function makersOf(proj: Proj, a: Asset, seen: ReadonlySet<string> = new Set()): Asset[] {
+  if (makesWater(a)) return [a];
+  if (seen.has(a.id)) return [];
+  return a.fedByAssetIds.flatMap((id) => {
+    const feeder = proj.asset(id);
+    return feeder === undefined ? [] : makersOf(proj, feeder, new Set([...seen, a.id]));
+  });
+}
+
+/**
+ * Return true if asset `a` makes the water it feeds, as a
+ * boiler, chiller, dry cooler, or cooling tower does.
+ */
+function makesWater(a: Asset): boolean {
+  return WATER_TYPES[a.type] !== undefined;
+}
+
+/**
+ * Return what asset `a` carries to what it feeds: air, or hot,
+ * chilled, or condenser water; undefined if it isn't known. A
+ * pump carries what its `fluid_loop` says, or else what the
+ * asset that feeds it does, such as hot water from a boiler.
+ */
+function loopOf(proj: Proj, a: Asset, seen: ReadonlySet<string> = new Set()): Loop | undefined {
+  if (AIR_TYPES.includes(a.type)) return "air";
+  const own = WATER_TYPES[a.type];
+  if (own !== undefined) return own;
+  if (a.type !== "mech.pump" || seen.has(a.id)) return undefined;
+  const fluid = a.props.fluid_loop ?? "";
+  const named = FLUIDS.find(([re]) => re.test(fluid))?.[1];
+  if (named !== undefined) return named;
+  for (const id of a.fedByAssetIds) {
+    const feeder = proj.asset(id);
+    const loop = feeder === undefined ? undefined : loopOf(proj, feeder, new Set([...seen, a.id]));
+    if (loop !== undefined && loop !== "air") return loop;
+  }
+  return undefined;
+}
+
+/** What an asset carries to what it feeds. */
+type Loop = "air" | "hot" | "chilled" | "condenser";
+
+/** Asset types that feed what they feed air. */
+const AIR_TYPES = [
+  "mech.ahu", "mech.rtu", "mech.doas", "mech.mau", "mech.erv", "mech.hrv", "mech.heat_wheel", "mech.hp",
+  "mech.fan",
+];
+
+/** Asset types that make the water they feed, by its loop. */
+const WATER_TYPES: Readonly<Record<string, Loop>> = {
+  "mech.boiler": "hot",
+  "mech.chiller": "chilled",
+  "mech.ct": "condenser",
+  "mech.dry_cooler": "condenser",
+};
+
+/** Name of the water of each loop of water. */
+const LOOP_NAMES: Readonly<Record<Exclude<Loop, "air">, string>> = {
+  hot: "Hot Water",
+  chilled: "Chilled Water",
+  condenser: "Condenser Water",
+};
+
+/** Patterns of a pump's `fluid_loop`, and the loop each is. */
+const FLUIDS: readonly [RegExp, Loop][] = [
+  [/hot|heat/, "hot"],
+  [/chill/, "chilled"],
+  [/condens/, "condenser"],
+];

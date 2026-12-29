@@ -12,7 +12,7 @@ import { equipIcon } from "../equip-icon.ts";
 import { equipTree, treePath } from "../equip-tree.ts";
 import { equipUrl, OUTSIDE_AIR } from "../equip-url.ts";
 import { schematicPoints } from "../schematic-points.ts";
-import { outsideAir } from "../system-group.ts";
+import { modelSystem, outsideAir, servedBy } from "../system-group.ts";
 import { trendCards } from "../trend-cards.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -49,11 +49,13 @@ export default class OutsideAirPage extends Page {
     const cx = this.cx;
     const proj = cx.proj();
     const system = this.#system!;
-    const drawn = systemSchematic(cx, system, { href: (a) => cx.pageUrl(a.id) });
+    const serves = servedBy(proj, system);
+    const model = modelSystem(proj, system);
+    const drawn = model === undefined ? null : systemSchematic(cx, model, { href: (a) => cx.pageUrl(a.id) });
     const more = cardMore([
       { name: "Equipment", icon: "box-multiple", count: system.assets.length, make: () => assetLists(cx, [{ assets: system.assets }],
         "No equipment") },
-      { name: "Serves", icon: "arrows-split-2", count: system.serves.length, make: () => assetLists(cx, [{ assets: system.serves }],
+      { name: "Serves", icon: "arrows-split-2", count: serves.length, make: () => assetLists(cx, [{ assets: serves }],
         "It serves nothing.") },
     ]);
     const owner = new Map<string, string>();
@@ -76,7 +78,7 @@ export default class OutsideAirPage extends Page {
             <h1>${system.name}</h1>
           </div>
         </header>
-        <section class="asset-card asset-schematic" aria-label="${drawn.getAttribute("aria-label")}">
+        <section class="asset-card asset-schematic" aria-label="${system.name}">
           ${drawn}
           ${more}
         </section>

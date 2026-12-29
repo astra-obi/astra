@@ -12,7 +12,7 @@ import { assetLists, cardMore } from "../card-more.ts";
 import { drawsSchematic } from "../draws-schematic.ts";
 import { equipIcon } from "../equip-icon.ts";
 import { equipTree, treePath } from "../equip-tree.ts";
-import { equipUrl } from "../equip-url.ts";
+import { equipUrl, systemUrl } from "../equip-url.ts";
 import { liveVals } from "../live-vals.ts";
 import { schematicPoints } from "../schematic-points.ts";
 import { systemGroup } from "../system-group.ts";
@@ -132,7 +132,7 @@ export default class AssetPage extends Page {
     const cx = this.cx;
     const proj = cx.proj();
     const drawn = drawsSchematic(proj, asset)
-      ? schematic(cx, asset, { href: (a) => cx.pageUrl(a.id), systemHref: (s) => equipUrl(cx, s.id) })
+      ? schematic(cx, asset, { href: (a) => cx.pageUrl(a.id), systemHref: (s) => systemUrl(cx, s) })
       : null;
     const group = systemGroup(proj, asset);
     const all = asset.sourceIds.flatMap((id) => proj.points(id))

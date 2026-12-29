@@ -3,9 +3,9 @@
 How Astra draws equipment: a schematic, a diagram of an asset with its
 live values in place, its parts moving and coloured by state. Status:
 being built. A VAV, CAV, AHU, RTU, DOAS, or MAU shows a live schematic
-on its asset page, a boiler, chiller, dry cooler, cooling tower, or pump
-shows its plant, and every other type shows a board until its own
-layout is built.
+on its asset page, a boiler, chiller, dry cooler, cooling tower, heat
+exchanger, water heater, or pump shows its plant, and every other type
+shows a board until its own layout is built.
 
 A schematic is not drawn by hand for each asset. Astra assembles it from
 tiles, small SVG drawings of parts, such as a damper, a fan, a coil, or a
@@ -65,7 +65,7 @@ the grid:
 | Layout   | For                                                              | Lays out                                                |
 |----------|------------------------------------------------------------------|---------------------------------------------------------|
 | Air      | VAV, CAV, AHU, RTU, DOAS, MAU, FCU, heat pump, ERV, HRV          | sections along a duct, left to right                    |
-| Water    | chiller, boiler, pump, cooling tower, dry cooler, heat exchanger | a plant's loop: supply and return pipes                 |
+| Water    | chiller, boiler, pump, cooler, heat exchanger, water heater      | a plant's loop: supply and return pipes                 |
 | One-line | switchboard, panel, meter, breaker, ATS, generator, PV, UPS      | a bus from its source, down                             |
 | Board    | lighting, sensors, IAQ, fire, security, and every other type     | a row of tiles: the device, then each output or reading |
 
@@ -103,18 +103,17 @@ outside air → OA damper → mixing box → filter → preheat → heat wheel
   temperature and setpoint, if it has points for them. An air handler's
   shows no space, as it feeds terminal units, not a space.
 - What feeds the asset is drawn where it joins. What feeds it air, such
-  as its AHU, is named before its inlet, a link to its page. Each loop
-  of water it takes is one link, named for its water, such as "Hot
-  water", under the coil the water serves, on a line down from it: hot
-  water the heating coil, or else the preheat coil, and chilled or
-  condenser water the cooling coil. A pump's water is what its
-  `fluid_loop` says, or else what feeds the pump, such as hot water from
-  a boiler.
-- A loop's link is one however many pumps feed the coil, as which pump
-  runs is the plant's concern, and pump state alone can mislead in a
-  plant of any size. It goes to what makes the water, past the pumps,
-  such as the boiler, if just one asset does; otherwise it is a name
-  only, until there is a page for the plant. While any of its pumps
+  as its AHU, is named before its inlet, a link to its page, or for
+  outside air, to its system's. Each system of water that feeds it is
+  one link, named for the system, such as "Hot Water", under the coil
+  the water serves, on a line down from it: hot water the heating coil,
+  or else the preheat coil, and chilled or condenser water the cooling
+  coil, as the system's `fluid_loop` says. What feeds it but is in no
+  system could carry anything, so it isn't drawn.
+- A system's link is one however many pumps it has, as which pump runs
+  is the plant's concern, and pump state alone can mislead in a plant of
+  any size. It goes to the system's page, or in an app with none, to
+  the first by name of what makes the water. While any of its pumps
   runs, its line takes the colour of its water and its icon fills. What
   has nowhere to join, such as a pump feeding a VAV with no coil, is
   only in the asset page's list of its connections, as are the pumps.
@@ -128,11 +127,11 @@ space.
 
 ### Water
 
-A water layout draws a plant, not only one asset: the loop the asset is
-in, found from what feeds what. Novant has no plant or loop entity, so
-the page of each boiler, chiller, dry cooler, cooling tower, or pump
-on the loop shows the whole loop, the asset itself marked. A coil's
-link to its water goes to the first by name of what makes the water.
+A water layout draws a plant, not only one asset: a system of water, as
+set up in Novant. The schematic of each boiler, chiller, dry cooler,
+cooling tower, heat exchanger, water heater, or pump that makes or moves
+its water shows the whole system, the asset itself marked. One in no
+system gets a board.
 
 ```
      B-1          HWP-1      Supply   Differential pressure
@@ -146,15 +145,15 @@ link to its water goes to the first by name of what makes the water.
                      141 °F
 ```
 
-- The plant is what makes the water and the pumps it feeds: starting
-  from the asset, or what makes a pump's water, it takes in each pump
-  that draws from what is in, and what makes the water of each pump
-  that is in, until no more join.
+- What makes the water is each boiler, chiller, or the like in the
+  system that nothing else in it feeds. A heat exchanger is in two
+  systems: it makes the water of the one it heats, and is one of the
+  things the other serves.
 - What makes the water is one bank, and the pumps another, each its
   assets side by side between two headers, in the order the water
   goes. The return comes up into the first bank's inlet header.
-- A boiler, chiller, or cooler is a cabinet three cells wide that
-  spans its branch; a pump is an inline pump on its branch. Each is
+- A boiler, chiller, cooler, heat exchanger, or water heater is three
+  cells wide and spans its branch; a pump is an inline pump on its branch. Each is
   named above it, a link to its page, with a boiler's firing rate or a
   chiller's load, or a pump's speed. It lights while it runs, and takes
   its first alarm or fault as a badge. The page's own asset is drawn
@@ -166,13 +165,15 @@ link to its water goes to the first by name of what makes the water.
   shows each one's leaving temperature in its tag, if it has no
   firing rate or load.
 - Its pipes flow, in the colour of their water, while any of its pumps
-  runs, or with no pumps, while any of what makes its water runs. In a
+  runs. With no pumps, they flow while a pump that what makes the water
+  has a point for runs, but not a cooling tower's, which may only spray
+  it; or else while any of what makes the water runs. In a
   bank of pumps, a pump's branch flows only while it runs, and a length
   of header only for the branches it feeds. A boiler or chiller that is
   off may still pass water, so its branch flows while the loop does.
 - What the loop serves is one tile past the end of the supply, said
-  briefly: "AHU-1 and 26 more". The page's list of connections names
-  them all.
+  briefly: "Serves (27)", which opens a list of it all. It is all that
+  the system feeds, its own unit heaters and valves too.
 
 Not yet drawn: a water-cooled chiller joining its chilled water loop to
 its condenser water loop and cooling tower; flow; bypass valves; a lead
@@ -561,6 +562,7 @@ The layout picks a tile's tone by these rules:
 | A bus                            | `power`                                             |
 | A fan, pump, or compressor       | `run`                                               |
 | A boiler, chiller, or cooler     | the water it makes: `hot`, `chilled`, `condenser`   |
+| An exchanger, or water heater    | the water it makes: `hot`, `condenser`              |
 | A coil                           | `heat` or `cool`, by the type of its valve's point  |
 | A board's device, lamp, or gauge | `run`                                               |
 | A board's wire, or a reading     | none                                                |

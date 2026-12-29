@@ -4,9 +4,9 @@
 import { airWarmth, drawSchematic, isOn, type Schematic } from "@astra-obi/shared/internal/schematic";
 import { TILE_CELL, type TileSet } from "@astra-obi/shared/internal/tile";
 import { BlockTileLayout, type TileLayout } from "@astra-obi/shared/internal/tile-layout";
-import type { Asset, Point, PointVal } from "@astra-obi/shared/model";
+import type { Asset, Point, PointVal, System } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
-import { type DerivedSystem, Systems } from "@astra-obi/shared/systems";
+import { systemParts } from "@astra-obi/shared/systems";
 import type { AppContext } from "./app-context.ts";
 import { html, placeUnder } from "./dom.ts";
 import { fetchJson } from "./fetch-json.ts";
@@ -39,9 +39,9 @@ import { icon } from "./icon.ts";
  * air at its inlet, and each loop of water under the coil it
  * serves, which takes its water's colour while any of its pumps
  * runs. Each is a link to `opts.href` of the asset it names, if
- * given, or for a loop or outside air, to `opts.systemHref` of
- * its system, if given. Only the mouse can follow these, so a
- * page should list what feeds the asset apart too.
+ * given, or for a system of water or outside air, to
+ * `opts.systemHref` of it, if given. Only the mouse can follow
+ * these, so a page should list what feeds the asset apart too.
  *
  * The drawing is centred in its container, as large as fits up
  * to twice its own size, while its text stays the page's size.
@@ -56,23 +56,29 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
 
 /**
  * Return a schematic of `system`, kept live, and sized to fit,
- * as `schematic` does.
+ * as `schematic` does; null if there is no drawing for it, such
+ * as one of exhaust air or lighting.
  *
- *     const system = Systems.of(this.cx.proj()).systemOf(asset);
+ *     const system = this.cx.proj().system("sys.6");
  *     if (system !== undefined) {
- *       this.elem.append(systemSchematic(this.cx, system));
+ *       const drawn = systemSchematic(this.cx, system);
+ *       if (drawn !== null) this.elem.append(drawn);
  *     }
  *
- * A system with a head, such as an AHU, is drawn as `schematic`
- * draws its head. A plant is drawn whole: what makes the water,
- * then its pumps, along the supply to a tile of what it serves,
- * and back along the return. Outside air comes in through each
- * of its fans and heat wheels in turn, then branches to each air
- * handler it serves. Each asset named is a link to `opts.href`
- * of it, if given.
+ * A system of water is drawn whole: what makes the water, then
+ * its pumps, along the supply to a tile of what it serves, and
+ * back along the return. Outside air comes in through each of
+ * its fans and heat wheels in turn, then branches to each air
+ * handler it serves. Any other system of air with a head, as
+ * `systemParts` says, such as an AHU, is drawn as `schematic`
+ * draws its head. Each asset named is a link to `opts.href` of
+ * it, if given.
  */
-export function systemSchematic(cx: AppContext, system: DerivedSystem, opts: SchematicOpts = {}): HTMLElement {
-  return live(cx, LAYOUT.layoutSystem(cx.proj(), system), system.name, system.head?.sourceIds ?? [], opts);
+export function systemSchematic(cx: AppContext, system: System, opts: SchematicOpts = {}): HTMLElement | null {
+  const proj = cx.proj();
+  const laid = LAYOUT.layoutSystem(proj, system);
+  return laid === undefined ? null
+    : live(cx, laid, system.name, systemParts(proj, system).head?.sourceIds ?? [], opts);
 }
 
 /**
@@ -154,14 +160,17 @@ function live(cx: AppContext, laid: Schematic, label: string, own: readonly stri
   loadTiles().then(
     (tiles) => {
       const { href, systemHref } = opts;
-      const linkHref = href === undefined ? undefined : (id: string, feeds?: string) => {
-        const to = proj.asset(id);
-        if (to === undefined) return undefined;
-        const system = feeds === undefined ? undefined : Systems.of(proj).systemOf(to);
-        const whole = system !== undefined && system.head === undefined;
-        return whole && systemHref !== undefined ? systemHref(system) : href(to);
-      };
-      elem.innerHTML = drawSchematic(laid, tiles, { label, linkHref });
+      elem.innerHTML = drawSchematic(laid, tiles, {
+        label,
+        linkHref: (id) => {
+          const to = proj.asset(id);
+          return to === undefined ? undefined : href?.(to);
+        },
+        systemHref: (id) => {
+          const to = proj.system(id);
+          return to === undefined ? undefined : systemHref?.(to);
+        },
+      });
       const svg = elem.querySelector("svg")!;
       if (new URLSearchParams(location.search).has("debug")) drawGrid(svg, laid, tiles);
       for (const el of svg.querySelectorAll("[data-icon]")) el.append(...icon(el.getAttribute("data-icon")!).childNodes);
@@ -194,12 +203,12 @@ export interface SchematicOpts {
   href?: (asset: Asset) => string;
 
   /**
-   * Return the URL of the page of a system with no head, which
-   * a link to a loop of water or to outside air goes to. Without
-   * one, a loop's goes to `href` of what makes its water, and
-   * outside air's to `href` of what feeds the air.
+   * Return the URL of a system's page, which a link to a system
+   * of water or of outside air goes to. Without one, water's
+   * goes to `href` of what makes it, and outside air's to `href`
+   * of what feeds the air.
    */
-  systemHref?: (system: DerivedSystem) => string;
+  systemHref?: (system: System) => string;
 }
 
 /**

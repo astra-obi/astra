@@ -44,9 +44,10 @@ Pipes are drawn as ducts are, thinner: 10 units wide, centred
 in their cell, from 15 to 25, with one dashed flow line. A pump
 is an inline pump on its pipe: flanges either side, its casing
 with the impeller that spins, and its motor on top. A boiler,
-chiller, or cooler is a cabinet 3 × 1, its pipe ending either
-side of it, with what makes it one inside: a burner window and
-its flame, two shells and a compressor, or two fans. Astra
+chiller, cooler, heat exchanger, or water heater is 3 × 1, its
+pipe ending either side of it, with what makes it one inside: a
+burner window and its flame, two shells and a compressor, two
+fans, plates with what crosses them, or a coil in a tank. Astra
 draws the asset a plant's page is of on a box just larger than
 its cells, so leave its edges clear.
 

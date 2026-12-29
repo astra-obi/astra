@@ -1,12 +1,14 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset, Point, Space } from "../model.ts";
+import type { Asset, Point, Space, System } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { type DerivedSystem, Systems } from "../systems.ts";
-import { byName, feederLinks } from "./feeds.ts";
+import { byName } from "./by-name.ts";
+import { airLink, feederLinks } from "./feeds.ts";
+import { outsideAirIn, outsideAirTo, returnAirTo } from "./outside-air.ts";
 import { alarmPoints, isAlarm, pickPoint } from "./pick-point.ts";
 import type { PlacedLink, PlacedTag, PlacedTile, Schematic, SchematicTone } from "./schematic.ts";
+import { assetsOf, systemParts } from "./system-parts.ts";
 import { sayLoads } from "./water-layout.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -144,10 +146,10 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
     ...above.map((t) => ({ col: t.col, row: row.above, pointId: t.point.id, label: t.label, align: "bottom" as const })),
     ...below.map((t) => ({ col: t.col, row: row.below, pointId: t.point.id, label: t.label, align: "top" as const })),
   ];
-  const links = systemLinks(proj, feederLinks(proj, asset, {
+  const links = feederLinks(proj, asset, {
     inlet: { col: 0, row: row.lane },
     ...coil === undefined ? {} : { heat: { col: coil, row: row.lane } },
-  }));
+  });
   return { title: sayList(named), cols, rows: 3, tiles, tags, links };
 }
 
@@ -179,7 +181,7 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
  * the return fan, to the mixing box, and out past the exhaust
  * damper. The mixing box joins the two, with the return damper
  * between them. If its return air comes from a return main, as
- * `Systems.returnAirTo` says, and it has no exhaust damper, what
+ * `returnAirTo` says, and it has no exhaust damper, what
  * it doesn't take goes on along the main, to what else the main
  * feeds that isn't an air handler, such as a heat wheel's other
  * side. Its return duct's outlet is a link to that, the first
@@ -214,7 +216,7 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   const outsideDamper = pick(OUTSIDE_DAMPER);
   const returnDamper = pick(RETURN_DAMPER);
   const exhaustDamper = pick(EXHAUST_DAMPER);
-  const outside = leavingAir(proj, Systems.of(proj).outsideAirTo(asset)) ?? pick(OUTSIDE_TEMP);
+  const outside = leavingAir(proj, outsideAirTo(proj, asset)) ?? pick(OUTSIDE_TEMP);
   const mixed = pick(MIXED_TEMP);
   const ret = pick(RETURN_TEMP);
   const discharge = pick(DISCHARGE_TEMP);
@@ -404,21 +406,20 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   // coil. Then where the return air goes on to, at the return
   // duct's outlet.
   const cell = (col: number | undefined) => col === undefined ? undefined : { col, row: row.lane };
-  const links = systemLinks(proj, [
+  const links: PlacedLink[] = [
     ...feederLinks(proj, asset, {
       inlet: cell(0),
       heat: cell(coils.heat),
       cool: cell(coils.cool),
     }),
     ...mix === undefined || onward === undefined ? [] : [{
-      assetId: onward.id, label: onward.name, feeds: "air" as const, col: 0, row: row.ret, labelCol: 0,
-      pointIds: [],
+      ...airLink(proj, onward), feeds: "air" as const, col: 0, row: row.ret, labelCol: 0, pointIds: [],
     }],
-  ]);
+  ];
 
   // What it serves, such as its VAVs, just past the outlet.
   let cols = lane.length;
-  const serves = served(proj, asset);
+  const serves = proj.assets().filter((a) => a.fedByAssetIds.includes(asset.id)).toArray().sort(byName);
   if (serves.length > 0) {
     tiles.push({ tile: "loads", col: cols, row: row.lane, turn: 0, label: sayLoads(serves),
       assetIds: serves.map((a) => a.id), slots: {} });
@@ -446,7 +447,8 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
 
 /**
  * Return the schematic of outside air `system`, with every asset
- * in it a link, as for the system's own page.
+ * in it a link, as for the system's own page; undefined if
+ * nothing in it brings outside air in.
  *
  * Its supply duct runs left to right: outside air in, past the
  * outdoor temperature, then through each asset the air goes
@@ -476,10 +478,11 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
  * handler's supply fan runs. The outdoor temperature is its
  * assets', or else the first handler's that has one.
  */
-export function outsideAirLayout(proj: Proj, system: DerivedSystem): Schematic {
+export function outsideAirLayout(proj: Proj, system: System): Schematic | undefined {
   const pointsOf = (a: Asset) => a.sourceIds.flatMap((id) => proj.points(id));
-  const first = system.serves[0];
-  const chain = first === undefined ? system.assets : Systems.of(proj).outsideAirTo(first);
+  const { serves } = systemParts(proj, system);
+  const chain = serves[0] === undefined ? outsideAirIn(proj, system) : outsideAirTo(proj, serves[0]);
+  if (chain.length === 0) return undefined;
   const on = new Set(chain.map((a) => a.id));
   const wheel = chain.find((a) => OUTSIDE_PARTS[a.type]?.tile === "wheel");
 
@@ -488,7 +491,7 @@ export function outsideAirLayout(proj: Proj, system: DerivedSystem): Schematic {
   const away: Asset[] = [];
   for (let up = wheel; up !== undefined;) {
     const from: Asset = up;
-    up = system.assets.find((a) => !on.has(a.id) && !away.includes(a) && a.fedByAssetIds.includes(from.id));
+    up = assetsOf(proj, system).find((a) => !on.has(a.id) && !away.includes(a) && a.fedByAssetIds.includes(from.id));
     if (up !== undefined) away.push(up);
   }
   const relief = away.filter(drawn);
@@ -499,11 +502,11 @@ export function outsideAirLayout(proj: Proj, system: DerivedSystem): Schematic {
   };
   const fanRuns = (assets: readonly Asset[]) =>
     assets.flatMap((a) => OUTSIDE_PARTS[a.type]?.tile === "fan" ? runOf(a)?.id ?? [] : []);
-  const handlerRuns = system.serves.flatMap((h) => pickPoint(pointsOf(h), SUPPLY_FAN)?.id ?? []);
+  const handlerRuns = serves.flatMap((h) => pickPoint(pointsOf(h), SUPPLY_FAN)?.id ?? []);
   const supplyRuns = fanRuns(chain).length > 0 ? fanRuns(chain) : handlerRuns;
   const reliefRuns = fanRuns(relief).length > 0 ? fanRuns(relief) : supplyRuns;
   const outside = pickPoint(chain.flatMap(pointsOf), OUTSIDE_TEMP)
-    ?? system.serves.map((h) => pickPoint(pointsOf(h), OUTSIDE_TEMP)).find((p) => p !== undefined);
+    ?? serves.map((h) => pickPoint(pointsOf(h), OUTSIDE_TEMP)).find((p) => p !== undefined);
   const wheelPoints = wheel === undefined ? [] : pointsOf(wheel);
   const leaving = leavingAir(proj, chain);
   const ret = pickPoint(wheelPoints, RETURN_TEMP);
@@ -615,13 +618,13 @@ export function outsideAirLayout(proj: Proj, system: DerivedSystem): Schematic {
   // or with too many, an outlet beside a tile naming them.
   duct("duct", next);
   const start = next + 1;
-  const n = system.serves.length;
+  const n = serves.length;
   const width = (cols: number) => Math.max(cols, at === undefined ? 0 : at + 5);
   if (n === 0 || n > MAX_BRANCHES) {
     duct("duct-end", start, row.lane, 180, true);
     if (n > 0) {
-      tiles.push({ tile: "loads", col: start + 1, row: row.lane, turn: 0, label: sayLoads(system.serves),
-        assetIds: system.serves.map((h) => h.id), slots: {} });
+      tiles.push({ tile: "loads", col: start + 1, row: row.lane, turn: 0, label: sayLoads(serves),
+        assetIds: serves.map((h) => h.id), slots: {} });
     }
     return { title: system.name, cols: width(start + 1 + (n > 0 ? LOADS_COLS : 0)), rows: row.below + 1, tiles,
       tags, links: [] };
@@ -631,7 +634,7 @@ export function outsideAirLayout(proj: Proj, system: DerivedSystem): Schematic {
     const branch = (col - start) % BRANCH_GAP === 0;
     duct(col === last ? "duct-elbow" : branch ? "duct-tee" : "duct", col);
   }
-  system.serves.forEach((h, i) => {
+  serves.forEach((h, i) => {
     const col = start + i * BRANCH_GAP;
     const damper = pickPoint(pointsOf(h), OUTSIDE_DAMPER);
     duct("duct", col, row.below, 90);
@@ -673,24 +676,12 @@ function drawn(a: Asset): boolean {
  * no return main feeds it, or the main feeds only air handlers.
  */
 function returnOnward(proj: Proj, asset: Asset): Asset | undefined {
-  const systems = Systems.of(proj);
-  const main = systems.returnAirTo(asset);
+  const main = returnAirTo(proj, asset);
   if (main === undefined) return undefined;
-  return proj.assets().toArray().filter((a) => a.fedByAssetIds.includes(main.id) && systems.systemOf(a)?.head?.id !== a.id)
+  const heads = (a: Asset) => a.parentSystemIds.flatMap((id) => proj.system(id) ?? [])
+    .some((s) => systemParts(proj, s).head === a);
+  return proj.assets().filter((a) => a !== asset && a.fedByAssetIds.includes(main.id) && !heads(a)).toArray()
     .sort(byName)[0];
-}
-
-/**
- * Return `links` with each link to outside air named for its
- * system, as it goes to the system's page.
- */
-function systemLinks(proj: Proj, links: PlacedLink[]): PlacedLink[] {
-  const systems = Systems.of(proj);
-  return links.map((l) => {
-    const to = l.feeds === "air" && l.assetId !== undefined ? proj.asset(l.assetId) : undefined;
-    const system = to === undefined ? undefined : systems.systemOf(to);
-    return system === undefined || system.head !== undefined ? l : { ...l, label: system.name };
-  });
 }
 
 /** Return `words` as a list: "Airflow, fan and reheat". */
@@ -701,16 +692,6 @@ function sayList(words: readonly string[]): string {
 /** Return the point ids of `points` that it has, by slot. */
 function slots(points: Record<string, Point | undefined>): Record<string, string> {
   return Object.fromEntries(Object.entries(points).flatMap(([slot, p]) => p === undefined ? [] : [[slot, p.id]]));
-}
-
-/**
- * Return what hangs under `asset` in its system, as
- * `Systems.parent` says, by name: an air handler's terminal
- * units.
- */
-function served(proj: Proj, asset: Asset): Asset[] {
-  const systems = Systems.of(proj);
-  return proj.assets().toArray().filter((a) => systems.parent(a)?.id === asset.id).sort(byName);
 }
 
 /**

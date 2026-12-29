@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 import type { AppContext } from "@astra-obi/client/app-context";
+import type { System } from "@astra-obi/shared/model";
+import { systemParts, Systems } from "@astra-obi/shared/systems";
+import { modelSystem } from "./system-group.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // equipUrl
@@ -20,6 +23,18 @@ export function equipUrl(cx: AppContext, id: string): string {
   if (id.startsWith(OUTSIDE_AIR)) return cx.pageUrl("air", id.slice(OUTSIDE_AIR.length));
   if (cx.proj().asset(id) !== undefined) return cx.pageUrl(id);
   return cx.pageUrl("group", groupSlug(id));
+}
+
+/**
+ * Return the URL of the page for `system` of the model: that of
+ * the plant or outside air that stands for it, or else of its
+ * head, or the first asset in it.
+ */
+export function systemUrl(cx: AppContext, system: System): string {
+  const proj = cx.proj();
+  const group = Systems.of(proj).all().find((g) => g.head === undefined && modelSystem(proj, g) === system);
+  const { head } = systemParts(proj, system);
+  return equipUrl(cx, group?.id ?? head?.id ?? system.assetIds[0] ?? "");
 }
 
 /**

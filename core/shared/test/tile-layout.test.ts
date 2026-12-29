@@ -7,9 +7,8 @@ import { describe, test } from "node:test";
 import { drawSchematic, type Schematic } from "../src/internal/schematic.ts";
 import type { TileSet } from "../src/internal/tile.ts";
 import { BlockTileLayout } from "../src/internal/tile-layout.ts";
-import type { SourceMapPoint } from "../src/model.ts";
+import type { SourceMapPoint, System } from "../src/model.ts";
 import { Proj } from "../src/proj.ts";
-import { Systems } from "../src/systems.ts";
 
 /** Return a point named `name`, of type `type`, with `props`. */
 function pt(name: string, type: string, props: Record<string, string> = {}): Omit<SourceMapPoint, "id"> {
@@ -30,6 +29,9 @@ interface Other {
   /** Ids of the assets that feed it. */
   fedBy?: string[];
 
+  /** Ids of the systems that feed it as a whole. */
+  fedBySystems?: string[];
+
   /** Its props, such as `fluid_loop`. */
   props?: Record<string, string>;
 
@@ -40,19 +42,40 @@ interface Other {
   points?: Omit<SourceMapPoint, "id">[];
 }
 
+/** The systems of the test project, and which feed "a.1". */
+interface SystemOpts {
+  /** Its systems. */
+  systems?: System[];
+
+  /** Ids of the systems that feed "a.1" as a whole. */
+  fedBySystems?: string[];
+}
+
+/**
+ * Return system `id`, named `name`, of `assetIds`: one of water
+ * whose loop is `prop`, or of air whose stream is `prop`.
+ */
+function sys(id: string, name: string, type: "air" | "water", assetIds: string[], prop?: string): System {
+  const props = prop === undefined ? {} : { [type === "water" ? "fluid_loop" : "air_stream"]: prop };
+  return { id, name, type, assetIds, fedBySystemIds: [], feedsSystemIds: [], feedsSpaceIds: [], props };
+}
+
 /**
  * Return the schematic of asset "a.1", a VAV unless `type` says
  * otherwise, with `points`, which serves a space named "Room
  * 101". Its points get ids "s.1.1" on. It is fed by `fedBy`, of
- * the project's `others`, and named `name`. If `whole`, return
- * the schematic of the plant it is in instead.
+ * the project's `others`, and named `name`. The project has the
+ * systems `opts` says.
  */
 function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav", others: Other[] = [],
-  fedBy = others.map((o) => o.id), name = "VAV-1", whole = false): Schematic | undefined {
-  const proj = testProj(points, type, others, fedBy, name);
-  const a = proj.asset("a.1")!;
-  return whole ? new BlockTileLayout().layoutSystem(proj, Systems.of(proj).systemOf(a)!)
-    : new BlockTileLayout().layout(proj, a);
+  fedBy = others.map((o) => o.id), name = "VAV-1", opts: SystemOpts = {}): Schematic | undefined {
+  const proj = testProj(points, type, others, fedBy, name, opts);
+  return new BlockTileLayout().layout(proj, proj.asset("a.1")!);
+}
+
+/** Return the schematic of system `id` of `proj`. */
+function systemLayout(proj: Proj, id: string): Schematic | undefined {
+  return new BlockTileLayout().layoutSystem(proj, proj.system(id)!);
 }
 
 /**
@@ -60,19 +83,21 @@ function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav", others:
  * as it says.
  */
 function testProj(points: Omit<SourceMapPoint, "id">[], type: string, others: Other[], fedBy: string[],
-  name: string): Proj {
+  name: string, { systems = [], fedBySystems = [] }: SystemOpts = {}): Proj {
+  const inSystems = (id: string) => systems.filter((s) => s.assetIds.includes(id)).map((s) => s.id);
   return new Proj({
     meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [{ id: "sp.1", name: "Room 101", type: "room", parentZoneIds: [], containsAssetIds: [],
       fedByAssetIds: ["a.1"], fedBySystemIds: [], props: {} }],
-    systems: [],
+    systems,
     assets: [
       { id: "a.1", name, type,
-        parentZoneIds: [], parentSystemIds: [], fedByAssetIds: fedBy, fedBySystemIds: [],
+        parentZoneIds: [], parentSystemIds: inSystems("a.1"), fedByAssetIds: fedBy, fedBySystemIds: fedBySystems,
         sourceIds: ["s.1"], props: {} },
       ...others.map((o) => ({ id: o.id, name: o.name, type: o.type,
-        parentZoneIds: [], parentSystemIds: [], fedByAssetIds: o.fedBy ?? [], fedBySystemIds: [],
+        parentZoneIds: [], parentSystemIds: inSystems(o.id), fedByAssetIds: o.fedBy ?? [],
+        fedBySystemIds: o.fedBySystems ?? [],
         sourceIds: o.points === undefined ? [] : [`s.${o.id.slice(2)}`], props: o.props ?? {} })),
     ],
     sources: [{ id: "s.1", name: "VAV-1", type: "bacnet", addr: "", enabled: true, bound: true,
@@ -523,15 +548,26 @@ const RETURN_MAIN: Other = { id: "a.9", name: "RA-1", type: "mech.duct", props: 
 const WITH_RETURN: Other[] = [...OUTSIDE_AIR.map((o) => o.id === "a.3" ? { ...o, fedBy: ["a.9"] } : o),
   RETURN_MAIN];
 
+/** The outside air system of `OUTSIDE_AIR` and `WITH_RETURN`. */
+const OA_SYSTEM = sys("sys.1", "Outside Air", "air", ["a.2", "a.3", "a.4", "a.9", "a.10"], "outside");
+
 describe("BlockTileLayout for an AHU fed outside air", () => {
   /**
    * Return the schematic of an AHU with `PACKAGED`'s points,
    * fed by the heat wheel.
    */
-  const fed = () => layout(PACKAGED, "mech.ahu", OUTSIDE_AIR, ["a.2"], "AHU-1")!;
+  const fed = () => layout(PACKAGED, "mech.ahu", OUTSIDE_AIR, ["a.2"], "AHU-1", { systems: [OA_SYSTEM] })!;
 
-  test("links the outside air at its inlet, named for its group", () => {
-    assert.deepEqual(fed().links.map((l) => [l.label, l.feeds, l.assetId, l.col]), [["Outside Air", "air", "a.2", 0]]);
+  test("links the outside air at its inlet, named for its system", () => {
+    assert.deepEqual(fed().links.map((l) => [l.label, l.feeds, l.systemId, l.assetId, l.col]),
+      [["Outside Air", "air", "sys.1", "a.2", 0]]);
+  });
+
+  test("fed by the outside air system as a whole, it is drawn the same but for its link", () => {
+    const s = layout(PACKAGED, "mech.ahu", OUTSIDE_AIR, [], "AHU-1",
+      { systems: [OA_SYSTEM], fedBySystems: ["sys.1"] })!;
+    assert.deepEqual([s.tiles, s.tags], [fed().tiles, fed().tags]);
+    assert.deepEqual(s.links.map((l) => [l.label, l.systemId]), [["Outside Air", "sys.1"]]);
   });
 
   test("the air coming in takes the temperature it leaves the heat wheel at", () => {
@@ -549,15 +585,17 @@ describe("BlockTileLayout for an AHU fed outside air", () => {
   });
 
   test("links where the main's air goes on to at its return duct's outlet, never the main itself", () => {
-    const s = layout(PACKAGED, "mech.ahu", WITH_RETURN, ["a.9", "a.2"], "AHU-1")!;
-    assert.deepEqual(s.links.map((l) => [l.label, l.assetId, l.col, l.row]), [
-      ["Outside Air", "a.2", 0, SUPPLY], ["Outside Air", "a.3", 0, RET],
+    const s = layout(PACKAGED, "mech.ahu", WITH_RETURN, ["a.9", "a.2"], "AHU-1", { systems: [OA_SYSTEM] })!;
+    assert.deepEqual(s.links.map((l) => [l.label, l.systemId, l.assetId, l.col, l.row]), [
+      ["Outside Air", "sys.1", "a.2", 0, SUPPLY], ["Outside Air", "sys.1", "a.3", 0, RET],
     ]);
     assert.deepEqual(cells(s, RET), cells(layout(PACKAGED, "mech.ahu")!, RET));
   });
 
   test("a main that feeds only air handlers goes on to nothing past the outlet", () => {
-    assert.deepEqual(layout(PACKAGED, "mech.ahu", [RETURN_MAIN])!.links, []);
+    const both = { systems: [sys("sys.2", "AHU-1", "air", ["a.1"]), sys("sys.3", "AHU-2", "air", ["a.5"])] };
+    const ahu: Other = { id: "a.5", name: "AHU-2", type: "mech.ahu", fedBy: ["a.9"] };
+    assert.deepEqual(layout(PACKAGED, "mech.ahu", [RETURN_MAIN, ahu], ["a.9"], "AHU-1", both)!.links, []);
   });
 
   test("with an exhaust damper, its return air goes out past it, not on along the main", () => {
@@ -581,8 +619,8 @@ describe("BlockTileLayout for an AHU fed outside air", () => {
 function outsideAir(more = 1, others = OUTSIDE_AIR): Schematic {
   const ahus: Other[] = Array.from({ length: more }, (_, i) => ({ id: `a.${5 + i}`, name: `AHU-${2 + i}`,
     type: "mech.ahu", fedBy: ["a.2"], points: [pt("oad", "outside_damper_cmd")] }));
-  const proj = testProj(PACKAGED, "mech.ahu", [...others, ...ahus], ["a.2"], "AHU-1");
-  return new BlockTileLayout().layoutSystem(proj, Systems.of(proj).systemOf(proj.asset("a.2")!)!);
+  const proj = testProj(PACKAGED, "mech.ahu", [...others, ...ahus], ["a.2"], "AHU-1", { systems: [OA_SYSTEM] });
+  return systemLayout(proj, "sys.1")!;
 }
 
 /** Rows of outside air with a heat wheel. */
@@ -652,8 +690,8 @@ describe("BlockTileLayout for outside air", () => {
   });
 
   test("draws no duct, though the air is followed through it, and no return main", () => {
-    const ducted: Other[] = [...WITH_RETURN.map((o) => o.id === "a.2" ? { ...o, fedBy: ["a.8"] } : o),
-      { id: "a.8", name: "OAD-1", type: "mech.duct", fedBy: ["a.3"], props: { air_stream: "outside" } }];
+    const ducted: Other[] = [...WITH_RETURN.map((o) => o.id === "a.2" ? { ...o, fedBy: ["a.10"] } : o),
+      { id: "a.10", name: "OAD-1", type: "mech.duct", fedBy: ["a.3"], props: { air_stream: "outside" } }];
     const plain = outsideAir();
     for (const s of [outsideAir(1, WITH_RETURN), outsideAir(1, ducted)]) {
       assert.deepEqual([s.tiles, s.tags, s.links], [plain.tiles, plain.tags, []]);
@@ -807,22 +845,38 @@ describe("BlockTileLayout for a board", () => {
 });
 
 /**
- * A plant: an AHU, then pumps, named for their loops or not, and
- * what makes their water.
+ * What can feed an asset: an AHU, then plants of hot, chilled,
+ * and condenser water, and an IAQ sensor.
  */
 const PLANT: Other[] = [
   { id: "a.2", name: "AHU-1", type: "mech.ahu" },
-  { id: "a.3", name: "HWP-1", type: "mech.pump", props: { fluid_loop: "hot_water" }, fedBy: ["a.4"],
+  { id: "a.3", name: "HWP-1", type: "mech.pump", fedBy: ["a.4", "a.10"],
     points: [onOff("Pump Status", "pump_run_sensor")] },
   { id: "a.4", name: "B-1", type: "mech.boiler" },
   { id: "a.5", name: "HWP-2", type: "mech.pump", fedBy: ["a.4"], points: [onOff("Pump Cmd", "pump_run_cmd")] },
-  { id: "a.6", name: "CHWP-1", type: "mech.pump", props: { fluid_loop: "chilled_water" } },
-  { id: "a.7", name: "DC-1", type: "mech.dry_cooler" },
-  { id: "a.8", name: "CWP-1", type: "mech.pump", fedBy: ["a.7"] },
+  { id: "a.6", name: "CHWP-1", type: "mech.pump" },
+  { id: "a.7", name: "DC-1", type: "mech.dry_cooler", points: [onOff("Loop Pump A", "pump_run_sensor"),
+    onOff("Loop Pump B", "pump_run_sensor"), onOff("Cooler Status", "run_sensor")] },
   { id: "a.9", name: "IAQ-1", type: "mech.iaq" },
   { id: "a.10", name: "B-2", type: "mech.boiler" },
-  { id: "a.11", name: "HWP-3", type: "mech.pump", fedBy: ["a.10"] },
 ];
+
+/** The systems of `PLANT`. */
+const PLANT_SYSTEMS = [
+  sys("sys.1", "Floor 1 Air", "air", ["a.1", "a.2"]),
+  sys("sys.2", "Hot Water", "water", ["a.10", "a.3", "a.4", "a.5"], "hot_water"),
+  sys("sys.3", "Chilled Water", "water", ["a.6"], "chilled_water"),
+  sys("sys.4", "Condenser Water", "water", ["a.7"], "condenser_water"),
+];
+
+/**
+ * Return the schematic of a VAV, or an AHU if `ahu`, fed by
+ * `fedBy` and by the systems `fedBySystems`, of `PLANT`.
+ */
+function fedFrom(fedBy: string[], fedBySystems: string[], ahu = false): Schematic {
+  return layout(ahu ? PACKAGED : TRANE, ahu ? "mech.ahu" : "mech.vav", PLANT, fedBy, "VAV-1",
+    { systems: PLANT_SYSTEMS, fedBySystems })!;
+}
 
 /** Return the links of `s` as [name, feeds, col, label col]. */
 function links(s: Schematic): [string, string, number, number][] {
@@ -831,58 +885,47 @@ function links(s: Schematic): [string, string, number, number][] {
 
 describe("BlockTileLayout links what feeds an asset", () => {
   test("links what feeds a VAV air at its inlet, and its hot water under its reheat coil", () => {
-    const s = layout(TRANE, "mech.vav", PLANT, ["a.2", "a.3", "a.5"])!;
+    const s = fedFrom(["a.2"], ["sys.2"]);
     const coil = s.tiles.find((t) => t.tile === "coil")!.col;
     assert.deepEqual(links(s), [["AHU-1", "air", 0, 0], ["Hot Water", "water", coil, coil]]);
   });
 
-  test("an air link goes to what feeds the air", () => {
-    const s = layout(TRANE, "mech.vav", PLANT, ["a.2"])!;
-    assert.equal(s.links[0].assetId, "a.2");
+  test("an air link goes to the asset that feeds the air, not to its system", () => {
+    const [link] = fedFrom(["a.2"], []).links;
+    assert.deepEqual([link.assetId, link.systemId], ["a.2", undefined]);
   });
 
-  test("a loop's link goes to what makes its water, past its pumps", () => {
-    const s = layout(TRANE, "mech.vav", PLANT, ["a.3", "a.5"])!;
-    assert.equal(s.links[0].assetId, "a.4");
+  test("a water link goes to its system, and to the first by name of what makes its water", () => {
+    const [link] = fedFrom([], ["sys.2"]).links;
+    assert.deepEqual([link.systemId, link.assetId], ["sys.2", "a.4"]);
   });
 
-  test("a loop's link goes to the first by name of what makes its water, if several do", () => {
-    const s = layout(TRANE, "mech.vav", PLANT, ["a.11", "a.3"])!;
-    assert.deepEqual([s.links.length, s.links[0].assetId], [1, "a.4"]);
+  test("an asset fed by one in a system of water, such as its sole boiler, links that system, once", () => {
+    assert.deepEqual(fedFrom(["a.4"], []).links.map((l) => l.systemId), ["sys.2"]);
+    assert.deepEqual(fedFrom(["a.3", "a.5"], ["sys.2"]).links.map((l) => l.systemId), ["sys.2"]);
   });
 
-  test("a loop's link has the point that says whether each pump runs", () => {
-    const s = layout(TRANE, "mech.vav", PLANT, ["a.3", "a.5", "a.11"])!;
-    assert.deepEqual(s.links[0].pointIds, ["s.3.1", "s.5.1"]);
+  test("a water link has the point that says whether each of its system's pumps runs", () => {
+    assert.deepEqual(fedFrom([], ["sys.2"]).links[0].pointIds, ["s.3.1", "s.5.1"]);
   });
 
-  test("a pump carries what its loop says, or else what feeds it", () => {
-    const s = layout(TRANE, "mech.vav", PLANT, ["a.5"])!;
-    assert.deepEqual(links(s).map(([name]) => name), ["Hot Water"]);
+  test("with no pumps, a water link has those of the pumps what makes its water has points for", () => {
+    assert.deepEqual(fedFrom([], ["sys.4"], true).links[0].pointIds, ["s.7.1", "s.7.2"]);
   });
 
-  test("leaves out what has nowhere to join", () => {
-    const s = layout(TRANE, "mech.vav", PLANT, ["a.6", "a.8", "a.9"])!;
-    assert.deepEqual(s.links, []);
+  test("leaves out what has nowhere to join, and what is in no system", () => {
+    assert.deepEqual(fedFrom(["a.9"], ["sys.3", "sys.4"]).links, []);
+    assert.deepEqual(layout(TRANE, "mech.vav", PLANT, ["a.2", "a.4"])!.links, []);
   });
 
   test("links an AHU's hot water to its heating coil, and chilled and condenser water to its cooling coil", () => {
-    const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.6", "a.8"])!;
-    assert.deepEqual(links(s), [["Chilled Water", "water", 9, 8], ["Condenser Water", "water", 9, 10],
-      ["Hot Water", "water", 11, 12]]);
-  });
-
-  test("keeps the links under one coil apart from those under the coil before it", () => {
-    const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.5", "a.6", "a.8"])!;
-    assert.deepEqual(links(s).map(([name, , , at]) => [name, at]), [
-      ["Chilled Water", 8], ["Condenser Water", 10], ["Hot Water", 12],
-    ]);
+    assert.deepEqual(links(fedFrom([], ["sys.2", "sys.4", "sys.3"], true)), [["Chilled Water", "water", 9, 8],
+      ["Condenser Water", "water", 9, 10], ["Hot Water", "water", 11, 12]]);
   });
 
   test("a water link takes the tone of its water", () => {
-    const s = layout(PACKAGED, "mech.ahu", PLANT, ["a.3", "a.6", "a.8"])!;
-    assert.deepEqual(s.links.map((l) => [l.label, l.tone]), [["Chilled Water", "chilled"],
-      ["Condenser Water", "condenser"], ["Hot Water", "hot"]]);
+    assert.deepEqual(fedFrom([], ["sys.2", "sys.3", "sys.4"], true).links.map((l) => [l.label, l.tone]),
+      [["Chilled Water", "chilled"], ["Condenser Water", "condenser"], ["Hot Water", "hot"]]);
   });
 
   test("a board links nothing", () => {
@@ -890,9 +933,14 @@ describe("BlockTileLayout links what feeds an asset", () => {
   });
 });
 
+/** The hot water system of a plant: its boilers and pumps. */
+const HOT = (others: Other[]) => sys("sys.1", "Hot Water", "water",
+  ["a.1", ...others.filter((o) => ["mech.boiler", "mech.pump", "mech.unit_heater"].includes(o.type)).map((o) => o.id)],
+  "hot_water");
+
 /** Return a hot water plant laid out from asset "a.1", B-1. */
 function plant(others: Other[], points = BOILER): Schematic {
-  return layout(points, "mech.boiler", others, [], "B-1")!;
+  return layout(points, "mech.boiler", others, [], "B-1", { systems: [HOT(others)] })!;
 }
 
 /** A boiler's points, as Lumon has them. */
@@ -913,17 +961,43 @@ const HWP = [
 
 /**
  * A hot water plant with two boilers, "a.1" and B-2, and two
- * pumps, serving an AHU and two VAVs.
+ * pumps, serving an AHU, a VAV, and a unit heater of its own.
  */
 const TWO_BOILERS: Other[] = [
   { id: "a.2", name: "B-2", type: "mech.boiler", points: BOILER },
-  { id: "a.3", name: "HWP-1", type: "mech.pump", fedBy: ["a.1", "a.2"], props: { fluid_loop: "hot_water" },
-    points: HWP },
+  { id: "a.3", name: "HWP-1", type: "mech.pump", fedBy: ["a.1", "a.2"], points: HWP },
   { id: "a.4", name: "HWP-2", type: "mech.pump", fedBy: ["a.1", "a.2"], points: HWP },
-  { id: "a.5", name: "VAV-1-01", type: "mech.vav", fedBy: ["a.3", "a.4"] },
-  { id: "a.6", name: "AHU-1", type: "mech.ahu", fedBy: ["a.3", "a.4"] },
-  { id: "a.7", name: "VAV-1-02", type: "mech.vav", fedBy: ["a.3"] },
+  { id: "a.5", name: "VAV-1-01", type: "mech.vav", fedBySystems: ["sys.1"] },
+  { id: "a.6", name: "AHU-1", type: "mech.ahu", fedBySystems: ["sys.1"] },
+  { id: "a.7", name: "CUH-1", type: "mech.unit_heater", fedBySystems: ["sys.1"] },
 ];
+
+/**
+ * A tower as 1100 King has it: a boiler heating a heat pump loop
+ * through a heat exchanger, a tank of domestic hot water, and a
+ * make-up air unit, with systems nothing draws besides.
+ */
+const TOWER = testProj([onOff("Primary Pump", "pump_run_sensor")], "mech.boiler", [
+  { id: "a.2", name: "FC-1", type: "mech.ct", points: [onOff("Spray Pump", "pump_run_sensor"),
+    onOff("Fan 1", "fan_run_sensor")] },
+  { id: "a.3", name: "HX-1", type: "mech.hx", fedBy: ["a.1"], points: [onOff("Loop Pump", "pump_run_sensor"),
+    num("Loop Supply", "leaving_water_temp_sensor", "°F")] },
+  { id: "a.4", name: "V-1", type: "mech.valve", fedBy: ["a.1"] },
+  { id: "a.5", name: "DHW-1", type: "mech.water_heater", fedBySystems: ["sys.1"], points: [
+    num("Bldg Supply", "domestic_hot_water_supply_temp_sensor", "°F"),
+    num("Recirc", "domestic_hot_water_return_temp_sensor", "°F"),
+  ] },
+  { id: "a.6", name: "E-10", type: "mech.mau", fedBySystems: ["sys.1"] },
+  { id: "a.7", name: "EF-1", type: "mech.fan", props: { air_stream: "exhaust" } },
+  { id: "a.8", name: "LP-1", type: "light.panel" },
+], [], "B-1", { systems: [
+  sys("sys.1", "Hot Water", "water", ["a.1", "a.3", "a.4"], "hot_water"),
+  sys("sys.2", "HP Loop", "water", ["a.3", "a.2"], "condenser_water"),
+  sys("sys.3", "Domestic Hot Water", "water", ["a.5"], "domestic_hot_water"),
+  sys("sys.4", "Exhaust", "air", ["a.7"], "exhaust"),
+  sys("sys.5", "Water", "water", ["a.8"]),
+  sys("sys.6", "Air", "air", ["a.7", "a.8"]),
+] });
 
 /**
  * Return what makes the pipe at `col`, `row` of `s` flow: its
@@ -943,7 +1017,7 @@ function placed(s: Schematic, ...names: string[]): [string, number, number][] {
 describe("BlockTileLayout for a plant", () => {
   test("a boiler's page shows its loop: its boilers, then its pumps, each a bank between headers", () => {
     const s = plant(TWO_BOILERS);
-    assert.equal(s.title, "Hot Water Loop");
+    assert.equal(s.title, "Hot Water");
     assert.deepEqual(placed(s, "boiler", "pump"), [["boiler", 1, 1], ["boiler", 1, 3], ["pump", 7, 1], ["pump", 7, 3]]);
     assert.deepEqual(placed(s, "pipe-tee", "pipe-elbow").filter(([, col]) => col < 10), [
       ["pipe-elbow", 0, 1], ["pipe-tee", 0, 3], ["pipe-elbow", 0, 5], ["pipe-tee", 4, 1], ["pipe-elbow", 4, 3],
@@ -969,8 +1043,9 @@ describe("BlockTileLayout for a plant", () => {
   });
 
   test("the plant's own schematic marks none of it, and names each as a link to its page", () => {
-    const s = layout(BOILER, "mech.boiler", TWO_BOILERS, [], "B-1", true)!;
-    assert.equal(s.title, "Hot Water Loop");
+    const proj = testProj(BOILER, "mech.boiler", TWO_BOILERS, [], "B-1", { systems: [HOT(TWO_BOILERS)] });
+    const s = systemLayout(proj, "sys.1")!;
+    assert.equal(s.title, "Hot Water");
     assert.deepEqual(s.tiles.filter((t) => t.mark), []);
     assert.deepEqual(s.tags.filter((t) => t.mark || t.assetId).map((t) => [t.label, t.mark ?? t.assetId]), [
       ["B-1", "a.1"], ["B-2", "a.2"], ["HWP-1", "a.3"], ["HWP-2", "a.4"],
@@ -991,8 +1066,8 @@ describe("BlockTileLayout for a plant", () => {
       { id: "a.2", name: "B-1", type: "mech.boiler", points: BOILER },
       { id: "a.5", name: "AHU-1", type: "mech.ahu", fedBy: ["a.1"] },
     ];
-    const s = layout(HWP, "mech.pump", others, ["a.2"], "HWP-1")!;
-    assert.equal(s.title, "Hot Water Loop");
+    const s = layout(HWP, "mech.pump", others, ["a.2"], "HWP-1", { systems: [HOT(others)] })!;
+    assert.equal(s.title, "Hot Water");
     assert.deepEqual(placed(s, "boiler", "pump"), [["boiler", 1, 1], ["pump", 7, 1]]);
     assert.deepEqual(s.tiles.filter((t) => t.mark).map((t) => t.tile), ["pump"]);
   });
@@ -1063,7 +1138,7 @@ describe("BlockTileLayout for a plant", () => {
     const s = plant(TWO_BOILERS);
     const loads = s.tiles.find((t) => t.tile === "loads")!;
     assert.deepEqual([loads.label, loads.row, loads.col + 4], ["Serves (3)", 3, s.cols]);
-    assert.deepEqual(loads.assetIds, ["a.6", "a.5", "a.7"]);
+    assert.deepEqual(loads.assetIds, ["a.6", "a.7", "a.5"]);
     const load = s.tiles.find((t) => t.tile === "load")!;
     assert.deepEqual([load.col, load.row, load.tone, load.runs], [loads.col - 1, 3, "hot", ["s.3.1", "s.4.1"]]);
     const none = plant(TWO_BOILERS.slice(0, 2));
@@ -1080,6 +1155,38 @@ describe("BlockTileLayout for a plant", () => {
     const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
     assert.doesNotThrow(() => drawSchematic(plant(TWO_BOILERS), tiles));
     assert.doesNotThrow(() => drawSchematic(plant([]), tiles));
-    assert.doesNotThrow(() => drawSchematic(layout(HWP, "mech.pump")!, tiles));
+    for (const id of ["sys.1", "sys.2", "sys.3"]) {
+      assert.doesNotThrow(() => drawSchematic(systemLayout(TOWER, id)!, tiles));
+    }
+  });
+
+  test("a boiler or pump in no system gets a board", () => {
+    assert.ok(layout(HWP, "mech.pump")!.tiles.some((t) => t.tile === "device"));
+  });
+
+  test("a heat exchanger makes the water of the loop it heats, and is a load on the one heating it", () => {
+    const hot = systemLayout(TOWER, "sys.1")!;
+    assert.deepEqual([placed(hot, "boiler", "exchanger"), hot.tiles.find((t) => t.tile === "loads")!.assetIds],
+      [[["boiler", 1, 1]], ["a.5", "a.6", "a.3", "a.4"]]);
+    const loop = systemLayout(TOWER, "sys.2")!;
+    assert.deepEqual(placed(loop, "cooler", "exchanger"), [["cooler", 1, 1], ["exchanger", 1, 3]]);
+    assert.deepEqual(new BlockTileLayout().layout(TOWER, TOWER.asset("a.3")!).title, "HP Loop");
+  });
+
+  test("a system of only a water heater draws its tank and its temperatures", () => {
+    const s = systemLayout(TOWER, "sys.3")!;
+    assert.deepEqual(placed(s, "heater").length, 1);
+    assert.deepEqual(s.tags.filter((t) => t.pointId).map((t) => [t.label, t.pointId]),
+      [["Supply", "s.5.1"], ["Return", "s.5.2"]]);
+  });
+
+  test("with no pumps, it flows while a pump its boiler has a point for runs, but not a tower's spray pump", () => {
+    const runs = (id: string) => new Set(systemLayout(TOWER, id)!.tiles.filter((t) => t.tile === "pipe")
+      .map((t) => t.runs?.join()));
+    assert.deepEqual([[...runs("sys.1")], [...runs("sys.2")]], [["s.1.1"], ["s.3.1"]]);
+  });
+
+  test("a system with nothing to draw has no schematic", () => {
+    for (const id of ["sys.4", "sys.5", "sys.6"]) assert.equal(systemLayout(TOWER, id), undefined);
   });
 });

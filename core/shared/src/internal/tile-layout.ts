@@ -1,12 +1,13 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset } from "../model.ts";
+import type { Asset, Point, System } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { type DerivedSystem, Systems } from "../systems.ts";
 import { handlerLayout, outsideAirLayout, terminalLayout } from "./air-layout.ts";
 import { boardLayout } from "./board-layout.ts";
+import { isOutsideAir } from "./outside-air.ts";
 import type { Schematic } from "./schematic.ts";
+import { systemParts } from "./system-parts.ts";
 import { drawPlant, plantLayout } from "./water-layout.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -27,11 +28,13 @@ export interface TileLayout {
   layout(proj: Proj, asset: Asset): Schematic | undefined;
 
   /**
-   * Return the schematic of `system` in `proj`: its head's, if
-   * it has one; or a plant's whole loop, with none of its assets
-   * marked; or outside air, out to the air handlers it serves.
+   * Return the schematic of `system` in `proj`: for water, the
+   * whole loop, with none of its assets marked; for outside air,
+   * its way in, out to the air handlers it serves; or else that
+   * of its head. Undefined if it is none of these, such as
+   * exhaust or lighting.
    */
-  layoutSystem(proj: Proj, system: DerivedSystem): Schematic;
+  layoutSystem(proj: Proj, system: System): Schematic | undefined;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -49,18 +52,19 @@ export class BlockTileLayout implements TileLayout {
   layout(proj: Proj, asset: Asset): Schematic {
     const layout = LAYOUTS[asset.type] ?? boardLayout;
     const points = asset.sourceIds.flatMap((id) => proj.points(id));
-    return layout(proj, asset, points);
+    return layout(proj, asset, points) ?? boardLayout(proj, asset, points);
   }
 
-  layoutSystem(proj: Proj, system: DerivedSystem): Schematic {
-    if (system.head !== undefined) return this.layout(proj, system.head);
-    const plant = Systems.of(proj).plants().find((p) => p.id === system.id);
-    return plant === undefined ? outsideAirLayout(proj, system) : drawPlant(proj, plant);
+  layoutSystem(proj: Proj, system: System): Schematic | undefined {
+    if (system.type === "water") return drawPlant(proj, system);
+    if (isOutsideAir(system)) return outsideAirLayout(proj, system);
+    const { head } = systemParts(proj, system);
+    return head === undefined ? undefined : this.layout(proj, head);
   }
 }
 
 /** Layout of each asset type that has one, by Novant type. */
-const LAYOUTS: Readonly<Record<string, typeof terminalLayout>> = {
+const LAYOUTS: Readonly<Record<string, Layout>> = {
   "mech.vav": terminalLayout,
   "mech.cav": terminalLayout,
   "mech.ahu": handlerLayout,
@@ -71,5 +75,13 @@ const LAYOUTS: Readonly<Record<string, typeof terminalLayout>> = {
   "mech.chiller": plantLayout,
   "mech.dry_cooler": plantLayout,
   "mech.ct": plantLayout,
+  "mech.hx": plantLayout,
+  "mech.water_heater": plantLayout,
   "mech.pump": plantLayout,
 };
+
+/**
+ * Lays out an asset from its points, or returns undefined if it
+ * can't, such as a boiler in no system.
+ */
+type Layout = (proj: Proj, asset: Asset, points: readonly Point[]) => Schematic | undefined;

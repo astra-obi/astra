@@ -19,6 +19,7 @@ import {
   airWarmth, drawSchematic, type PlacedTile, type Schematic, type SchematicTone, type TileLook,
 } from "@astra-obi/shared/internal/schematic";
 import { BlockTileLayout } from "@astra-obi/shared/internal/tile-layout";
+import type { System } from "@astra-obi/shared/model";
 import { Proj } from "@astra-obi/shared/proj";
 import { TILE_CELL, TILE_SPECS, type Tile, type TileSet, type TileSpec } from "@astra-obi/shared/internal/tile";
 import { escapeXml } from "../../icons/src/xml.ts";
@@ -80,6 +81,9 @@ interface Sample {
    * values are the sample's.
    */
   others?: SampleAsset[];
+
+  /** The system of water it is in, if any, as "sys.1". */
+  system?: Pick<System, "name" | "assetIds" | "props">;
 
   /** States it is drawn in. */
   states: SampleState[];
@@ -205,7 +209,7 @@ const SAMPLES: Sample[] = [
     ],
   },
   {
-    title: "Hot Water Loop",
+    title: "Hot Water",
     type: "mech.boiler",
     points: [
       { name: "Boiler Status", type: "run_sensor", kind: "bool", on: "On", off: "Off" },
@@ -223,6 +227,7 @@ const SAMPLES: Sample[] = [
       { name: "AHU-1", type: "mech.ahu", fedBy: ["a.2", "a.3"] },
       { name: "VAV-1-01", type: "mech.vav", fedBy: ["a.2"] },
     ],
+    system: { name: "Hot Water", props: { fluid_loop: "hot_water" }, assetIds: ["a.1", "a.2", "a.3"] },
     states: [
       { name: "Off", on: false, faults: [] },
       { name: "Running", on: true, faults: [] },
@@ -237,17 +242,20 @@ const SAMPLES: Sample[] = [
  */
 function sampleProj(sample: Sample): Proj {
   const others = sample.others ?? [];
+  const inSystem = (id: string) => sample.system?.assetIds.includes(id) ? ["sys.1"] : [];
   return new Proj({
     meta: { id: 1, name: "Sample", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [{ id: "sp.1", name: "Room 101", type: "room", parentZoneIds: [], containsAssetIds: [],
       fedByAssetIds: ["a.1"], fedBySystemIds: [], props: {} }],
-    systems: [],
+    systems: sample.system === undefined ? [] : [{ ...sample.system, id: "sys.1", type: "water",
+      fedBySystemIds: [], feedsSystemIds: [], feedsSpaceIds: [] }],
     assets: [
       { id: "a.1", name: sample.title, type: sample.type,
-        parentZoneIds: [], parentSystemIds: [], fedByAssetIds: [], fedBySystemIds: [],
+        parentZoneIds: [], parentSystemIds: inSystem("a.1"), fedByAssetIds: [], fedBySystemIds: [],
         sourceIds: ["s.1"], props: {} },
-      ...others.map((o, i) => ({ id: `a.${i + 2}`, name: o.name, type: o.type, parentZoneIds: [], parentSystemIds: [],
+      ...others.map((o, i) => ({ id: `a.${i + 2}`, name: o.name, type: o.type,
+        parentZoneIds: [], parentSystemIds: inSystem(`a.${i + 2}`),
         fedByAssetIds: o.fedBy, fedBySystemIds: [], sourceIds: [`s.${i + 2}`], props: {} })),
     ],
     sources: [sample.title, ...others.map((o) => o.name)].map((name, i) => ({ id: `s.${i + 1}`, name,
@@ -296,7 +304,8 @@ function drawSample(tiles: TileSet, sample: Sample, state: SampleState): string 
 /** Tones the tile rows show each tile in while on. */
 const TONES: Record<string, SchematicTone> = {
   fan: "run", coil: "heat", "mixing-box": "return", device: "run", lamp: "run", gauge: "run", pump: "run",
-  boiler: "hot", chiller: "chilled", cooler: "condenser", pipe: "hot", "pipe-elbow": "hot", "pipe-tee": "hot",
+  boiler: "hot", chiller: "chilled", cooler: "condenser",
+  exchanger: "hot", heater: "hot", pipe: "hot", "pipe-elbow": "hot", "pipe-tee": "hot",
 };
 
 /** Return a row showing `tile` in each state and turn. */

@@ -11,6 +11,7 @@ import { assetLists, cardMore } from "../card-more.ts";
 import { equipIcon } from "../equip-icon.ts";
 import { PLANT } from "../equip-url.ts";
 import { schematicPoints } from "../schematic-points.ts";
+import { modelSystem, servedBy } from "../system-group.ts";
 import { trendCards } from "../trend-cards.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -43,8 +44,10 @@ export default class PlantPage extends Page {
     const cx = this.cx;
     const proj = cx.proj();
     const plant = this.#plant!;
-    const { assets, serves } = plant;
-    const drawn = systemSchematic(cx, plant, { href: (a) => cx.pageUrl(a.id) });
+    const { assets } = plant;
+    const serves = servedBy(proj, plant);
+    const model = modelSystem(proj, plant);
+    const drawn = model === undefined ? null : systemSchematic(cx, model, { href: (a) => cx.pageUrl(a.id) });
     const more = cardMore([
       { name: "Equipment", icon: "box-multiple", count: assets.length, make: () => assetLists(cx, [
         { title: "Makes the water", assets: plant.makers },
@@ -69,7 +72,7 @@ export default class PlantPage extends Page {
             <h1>${plant.name}</h1>
           </div>
         </header>
-        <section class="asset-card asset-schematic" aria-label="${drawn.getAttribute("aria-label")}">
+        <section class="asset-card asset-schematic" aria-label="${plant.name}">
           ${drawn}
           ${more}
         </section>

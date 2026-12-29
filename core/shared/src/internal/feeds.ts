@@ -1,10 +1,12 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset } from "../model.ts";
+import type { Asset, Point, System } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { pickPoint } from "./pick-point.ts";
+import { outsideAirOf } from "./outside-air.ts";
+import { isAlarm, pickPoint } from "./pick-point.ts";
 import type { PlacedLink, SchematicTone } from "./schematic.ts";
+import { carriedBy, feedersOf, isAway, systemParts, type SystemParts } from "./system-parts.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // feederLinks
@@ -13,56 +15,49 @@ import type { PlacedLink, SchematicTone } from "./schematic.ts";
 /**
  * Return links to what feeds `asset`, each placed where it
  * joins the drawing, at the cells in `at`: what feeds it air at
- * its inlet, but never return air, whose `air_stream` is
- * "return", as a return main's is; and each loop of water it
- * takes under the coil the water serves. Hot water serves the
- * heating coil, and chilled or condenser water the cooling
- * coil. What has nowhere to join gets no link, and a page lists
- * it apart.
+ * its inlet, but never return air, as a return main's is; and
+ * each system of water that feeds it under the coil the water
+ * serves. Hot water serves the heating coil, and chilled or
+ * condenser water the cooling coil. What has nowhere to join, or
+ * is in no system, so may carry anything, gets no link, and a
+ * page lists it apart.
  *
- * A loop gets one link, named for its water, however many pumps
- * feed it, as which pump runs is the plant's concern, not the
- * coil's. It goes to what makes the water, such as the boiler
- * the pumps draw from, the first by name if several do, so a
- * page can link to the plant it is in. It takes the tone of its
- * water, and the points that say whether each of its feeders
- * runs, such as their pumps' status, so a page can show the
- * water flowing while any one does.
+ * A system of water gets one link, named for it, however many
+ * pumps it has, as which pump runs is the plant's concern, not
+ * the coil's. It goes to the system, or to the first by name of
+ * what makes its water, if a page has none for systems. It takes
+ * the tone of its water, and the points that say whether the
+ * water moves, so a page can show it flowing while it does.
  *
  * The links under one coil are `LINK_GAP` cells apart, centred
  * under it, but never nearer than that to the links under the
  * coil before it.
  */
 export function feederLinks(proj: Proj, asset: Asset, at: FeederCells): PlacedLink[] {
-  const feeders = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
   const links: PlacedLink[] = [];
-
-  const air = feeders.find((a) => loopOf(proj, a) === "air" && a.props.air_stream !== "return");
+  const air = airTo(proj, asset);
   if (air !== undefined && at.inlet !== undefined) {
-    links.push({ assetId: air.id, label: air.name, feeds: "air", ...at.inlet, labelCol: at.inlet.col,
-      pointIds: [] });
+    links.push({ ...air, feeds: "air", ...at.inlet, labelCol: at.inlet.col, pointIds: [] });
   }
 
+  const water = waterTo(proj, asset);
   const coils = [
-    { cell: at.heat, loops: ["hot"] as const },
-    { cell: at.cool, loops: ["chilled", "condenser"] as const },
+    { cell: at.heat, loops: ["hot_water"] },
+    { cell: at.cool, loops: ["chilled_water", "condenser_water"] },
   ].flatMap(({ cell, loops }) => {
-    const found = loops.flatMap((loop) => {
-      const on = feeders.filter((a) => loopOf(proj, a) === loop);
-      return on.length === 0 ? [] : [{ loop, feeders: on }];
-    });
+    const found = loops.flatMap((loop) => water.filter((s) => s.props.fluid_loop === loop));
     return cell === undefined || found.length === 0 ? [] : [{ cell, found }];
   }).sort((a, b) => a.cell.col - b.cell.col);
   let next = -Infinity;
   for (const { cell, found } of coils) {
     const start = Math.max(cell.col - (found.length - 1) * LINK_GAP / 2, next);
-    found.forEach(({ loop, feeders }, i) => {
-      const maker = feeders.flatMap((a) => makersOf(proj, a)).sort(byName)[0];
-      const runs = feeders.flatMap((a) => pickPoint(a.sourceIds.flatMap((id) => proj.points(id)), RUN) ?? []);
+    found.forEach((system, i) => {
+      const parts = systemParts(proj, system);
+      const maker = parts.makers[0];
       links.push({
-        ...maker === undefined ? {} : { assetId: maker.id },
-        label: LOOP_NAMES[loop], feeds: "water", ...cell, labelCol: start + i * LINK_GAP,
-        tone: LOOP_TONES[loop], pointIds: runs.map((p) => p.id),
+        ...maker === undefined ? {} : { assetId: maker.id }, systemId: system.id,
+        label: system.name, feeds: "water", ...cell, labelCol: start + i * LINK_GAP,
+        tone: loopTone(system), pointIds: flowPoints(proj, parts),
       });
     });
     next = start + found.length * LINK_GAP;
@@ -71,52 +66,75 @@ export function feederLinks(proj: Proj, asset: Asset, at: FeederCells): PlacedLi
 }
 
 /**
- * Return what makes the water asset `a` carries: `a` itself if
- * it is a boiler, chiller, or the like, or else what makes the
- * water of what feeds it, as for a pump.
+ * Return where an air link to `asset` goes, and its name: to the
+ * outside air system it is in, as that has a page of its own, or
+ * else to `asset` itself.
  */
-export function makersOf(proj: Proj, a: Asset, seen: ReadonlySet<string> = new Set()): Asset[] {
-  if (makesWater(a)) return [a];
-  if (seen.has(a.id)) return [];
-  return a.fedByAssetIds.flatMap((id) => {
-    const feeder = proj.asset(id);
-    return feeder === undefined ? [] : makersOf(proj, feeder, new Set([...seen, a.id]));
-  });
+export function airLink(proj: Proj, asset: Asset): Pick<PlacedLink, "assetId" | "systemId" | "label"> {
+  const outside = outsideAirOf(proj, asset);
+  return outside === undefined ? { assetId: asset.id, label: asset.name }
+    : { assetId: asset.id, systemId: outside.id, label: outside.name };
 }
 
 /**
- * Return true if asset `a` makes the water it feeds, as a
- * boiler, chiller, dry cooler, or cooling tower does.
+ * Return the tone of the water of `system`, or undefined if its
+ * `fluid_loop` doesn't say what it is.
  */
-export function makesWater(a: Asset): boolean {
-  return WATER_TYPES[a.type] !== undefined;
-}
-
-/** Return -1, 0, or 1 as asset `a`'s name sorts before `b`'s. */
-export function byName(a: Asset, b: Asset): number {
-  return a.name.localeCompare(b.name, undefined, { numeric: true });
+export function loopTone(system: System): SchematicTone | undefined {
+  return LOOP_TONES[system.props.fluid_loop ?? ""];
 }
 
 /**
- * Return what asset `a` carries to what it feeds: air, or hot,
- * chilled, or condenser water; undefined if it isn't known. A
- * pump carries what its `fluid_loop` says, or else what the
- * asset that feeds it does, such as hot water from a boiler.
+ * Return the ids of the points that say whether the water of a
+ * system of `parts` moves: whether each of its pumps runs. With
+ * no pumps, it is each pump that what makes its water has points
+ * for, as a boiler may for its own, but not a cooling tower's,
+ * which may only spray it; or if none has any, whether each of
+ * what makes it runs.
  */
-export function loopOf(proj: Proj, a: Asset, seen: ReadonlySet<string> = new Set()): Loop | undefined {
-  if (AIR_TYPES.includes(a.type)) return "air";
-  const own = WATER_TYPES[a.type];
-  if (own !== undefined) return own;
-  if (a.type !== "mech.pump" || seen.has(a.id)) return undefined;
-  const fluid = a.props.fluid_loop ?? "";
-  const named = FLUIDS.find(([re]) => re.test(fluid))?.[1];
-  if (named !== undefined) return named;
-  for (const id of a.fedByAssetIds) {
-    const feeder = proj.asset(id);
-    const loop = feeder === undefined ? undefined : loopOf(proj, feeder, new Set([...seen, a.id]));
-    if (loop !== undefined && loop !== "air") return loop;
-  }
-  return undefined;
+export function flowPoints(proj: Proj, { makers, pumps }: SystemParts): string[] {
+  const pointsOf = (a: Asset) => a.sourceIds.flatMap((id) => proj.points(id));
+  if (pumps.length > 0) return pumps.flatMap((a) => pickPoint(pointsOf(a), PUMP_RUN)?.id ?? []);
+  const own = makers.filter((a) => a.type !== "mech.ct").flatMap(pointsOf)
+    .filter((p) => p.type === "pump_run_sensor" && !isAlarm(p));
+  return own.length > 0 ? own.map((p) => p.id) : makers.flatMap((a) => runPoint(a, pointsOf(a))?.id ?? []);
+}
+
+/**
+ * Return the point of `points` that says whether `asset`, which
+ * makes or pumps water, runs; undefined if none does.
+ */
+export function runPoint(asset: Asset, points: readonly Point[]): Point | undefined {
+  return pickPoint(points, asset.type === "mech.pump" ? PUMP_RUN : MAKER_RUN);
+}
+
+//////////////////////////////////////////////////////////////////////////
+// Support
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return where the link to what feeds `asset` air goes, and its
+ * name: the first asset in a system of air to feed it any but
+ * return air, or else the first such system to feed it as a
+ * whole; undefined if none does.
+ */
+function airTo(proj: Proj, asset: Asset): Pick<PlacedLink, "assetId" | "systemId" | "label"> | undefined {
+  const feeder = feedersOf(proj, asset).find((f) => !isAway(f) && carriedBy(proj, f).some((s) => s.type === "air"));
+  if (feeder !== undefined) return airLink(proj, feeder);
+  const system = asset.fedBySystemIds.flatMap((id) => proj.system(id) ?? []).find((s) => s.type === "air");
+  if (system === undefined) return undefined;
+  const { head } = systemParts(proj, system);
+  return { ...head === undefined ? {} : { assetId: head.id }, systemId: system.id, label: system.name };
+}
+
+/**
+ * Return the systems of water that feed `asset`, each once: as a
+ * whole, or by an asset in one, as a sole boiler may.
+ */
+function waterTo(proj: Proj, asset: Asset): System[] {
+  const whole = asset.fedBySystemIds.flatMap((id) => proj.system(id) ?? []);
+  const by = feedersOf(proj, asset).flatMap((f) => carriedBy(proj, f));
+  return [...new Set([...whole, ...by])].filter((s) => s.type === "water");
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -147,9 +165,6 @@ interface Cell {
   row: number;
 }
 
-/** What an asset carries to what it feeds. */
-export type Loop = "air" | "hot" | "chilled" | "condenser";
-
 //////////////////////////////////////////////////////////////////////////
 // Rules
 //////////////////////////////////////////////////////////////////////////
@@ -157,48 +172,20 @@ export type Loop = "air" | "hot" | "chilled" | "condenser";
 /** Cells between the names of the links under one coil. */
 const LINK_GAP = 2;
 
-/** Asset types that feed what they feed air. */
-const AIR_TYPES = [
-  "mech.ahu", "mech.rtu", "mech.doas", "mech.mau", "mech.erv", "mech.hrv", "mech.heat_wheel", "mech.hp",
-  "mech.fan",
-];
-
-/** Asset types that make the water they feed, by its loop. */
-const WATER_TYPES: Readonly<Record<string, Loop>> = {
-  "mech.boiler": "hot",
-  "mech.chiller": "chilled",
-  "mech.ct": "condenser",
-  "mech.dry_cooler": "condenser",
-};
-
-/** Name of the water of each loop of water. */
-export const LOOP_NAMES: Readonly<Record<Exclude<Loop, "air">, string>> = {
-  hot: "Hot Water",
-  chilled: "Chilled Water",
-  condenser: "Condenser Water",
-};
-
-/** Tone of the water of each loop. */
-export const LOOP_TONES: Readonly<Record<Loop, SchematicTone>> = {
-  air: "supply",
-  hot: "hot",
-  chilled: "chilled",
-  condenser: "condenser",
+/** Tone of the water of a system, by its `fluid_loop`. */
+const LOOP_TONES: Readonly<Record<string, SchematicTone>> = {
+  hot_water: "hot",
+  domestic_hot_water: "hot",
+  chilled_water: "chilled",
+  condenser_water: "condenser",
 };
 
 /**
- * Point types that say whether an asset runs, in order: its run
- * status, its run command, whether it is enabled, then a pump's
- * speed, which is above zero while it runs.
+ * Point types of a boiler, chiller, or the like running, in
+ * order; a cooler's fans say whether it does.
  */
-const RUN = [
-  "pump_run_sensor", "run_sensor", "pump_run_cmd", "run_cmd", "enable_sensor", "enable_cmd",
-  "pump_speed_sensor", "pump_speed_cmd",
-];
+const MAKER_RUN = ["run_sensor", "run_cmd", "enable_sensor", "enable_cmd", "fan_run_sensor", "fan_run_cmd"];
 
-/** Patterns of a pump's `fluid_loop`, and the loop each is. */
-const FLUIDS: readonly [RegExp, Loop][] = [
-  [/hot|heat/, "hot"],
-  [/chill/, "chilled"],
-  [/condens/, "condenser"],
-];
+/** Point types of a pump running, in order. */
+const PUMP_RUN = ["pump_run_sensor", "run_sensor", "pump_run_cmd", "run_cmd", "enable_sensor", "enable_cmd",
+  "pump_speed_sensor", "pump_speed_cmd"];

@@ -1,23 +1,24 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset, Point } from "../model.ts";
+import type { Asset, Point, System } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { type Plant, Systems } from "../systems.ts";
-import { type Loop, LOOP_NAMES, LOOP_TONES } from "./feeds.ts";
+import { flowPoints, loopTone, runPoint } from "./feeds.ts";
 import { isAlarm, pickPoint } from "./pick-point.ts";
 import type { PlacedTag, PlacedTile, Schematic } from "./schematic.ts";
+import { carriedBy, systemParts } from "./system-parts.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // plantLayout
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return the schematic of the plant `asset` is in, such as a
- * boiler, chiller, or pump, with `asset` marked. Its own points
- * are read from `proj` with the rest of the plant's.
+ * Return the schematic of the plant `asset` makes or pumps the
+ * water of, such as a boiler, chiller, or pump, with `asset`
+ * marked; undefined if it is in none. Its own points are read
+ * from `proj` with the rest of the plant's.
  *
- * A plant is one loop of water: what makes the water, a bank of
+ * A plant is a system of water: what makes the water, a bank of
  * boilers, say, then a bank of pumps, along the supply, which
  * goes on to what the loop serves and comes back as the return.
  * Each bank is its assets side by side between two headers, each
@@ -32,27 +33,33 @@ import type { PlacedTag, PlacedTile, Schematic } from "./schematic.ts";
  * runs, or with no pumps, while any of what makes its water
  * runs.
  */
-export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[]): Schematic {
-  const plant = Systems.of(proj).plants().find((p) => p.assets.some((a) => a.id === asset.id));
-  return drawPlant(proj, plant!, asset);
+export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[]): Schematic | undefined {
+  const plant = carriedBy(proj, asset).find((s) => {
+    const { makers, pumps } = systemParts(proj, s);
+    return makers.includes(asset) || pumps.includes(asset);
+  });
+  return plant === undefined ? undefined : drawPlant(proj, plant, asset);
 }
 
 /**
- * Return the schematic of `plant`, as `plantLayout` lays it out,
- * with `marked` marked, or with none marked and every asset in
- * it a link, as for the plant's own page.
+ * Return the schematic of `system`, a system of water, as
+ * `plantLayout` lays it out, with `marked` marked, or with none
+ * marked and every asset drawn a link, as for the system's own
+ * page; undefined if nothing in it makes or pumps its water.
  */
-export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
+export function drawPlant(proj: Proj, system: System, marked?: Asset): Schematic | undefined {
+  const plant = systemParts(proj, system);
+  if (plant.makers.length + plant.pumps.length === 0) return undefined;
   const banks = [plant.makers, plant.pumps].filter((b) => b.length > 0);
   const deep = Math.max(...banks.map((b) => b.length));
   const branch = (i: number) => 1 + 2 * i;
   const ret = branch(deep - 1) + 2;
-  const loop = plant.loop;
-  const water = loop === undefined ? undefined : LOOP_TONES[loop];
+  const loop = system.props.fluid_loop;
+  const water = loopTone(system);
   const pointsOf = (a: Asset) => a.sourceIds.flatMap((id) => proj.points(id));
   const all = [...plant.makers, ...plant.pumps].flatMap(pointsOf);
-  const runOf = (a: Asset) => pickPoint(pointsOf(a), a.type === "mech.pump" ? PUMP_RUN : MAKER_RUN);
-  const runs = (plant.pumps.length > 0 ? plant.pumps : plant.makers).flatMap((a) => runOf(a)?.id ?? []);
+  const runOf = (a: Asset) => runPoint(a, pointsOf(a));
+  const runs = flowPoints(proj, plant);
 
   const tiles: PlacedTile[] = [];
   const above: PlacedTag[] = [];
@@ -205,7 +212,7 @@ export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
   }
 
   return {
-    title: loop === undefined ? "Water Loop" : `${LOOP_NAMES[loop]} Loop`,
+    title: system.name,
     cols,
     rows: ret + 2,
     tiles,
@@ -226,15 +233,17 @@ export function sayLoads(loads: readonly Asset[]): string {
   return `Serves (${loads.length})`;
 }
 
-/** Return the point types of loop `loop`'s temperatures. */
-function temps(loop: Loop): Temps {
-  const w = `${loop}_water`;
+/**
+ * Return the point types of the temperatures of a loop whose
+ * `fluid_loop` is `loop`, such as "hot_water".
+ */
+function temps(loop: string): Temps {
   return {
-    supply: [`supply_${w}_temp_sensor`],
-    ret: [`return_${w}_temp_sensor`],
-    leaving: [`leaving_${w}_temp_sensor`],
-    entering: [`entering_${w}_temp_sensor`],
-    dp: [`${w}_diff_pressure_sensor`],
+    supply: [`supply_${loop}_temp_sensor`, `${loop}_supply_temp_sensor`],
+    ret: [`return_${loop}_temp_sensor`, `${loop}_return_temp_sensor`],
+    leaving: [`leaving_${loop}_temp_sensor`, "leaving_water_temp_sensor"],
+    entering: [`entering_${loop}_temp_sensor`, "entering_water_temp_sensor"],
+    dp: [`${loop}_diff_pressure_sensor`],
   };
 }
 
@@ -305,15 +314,10 @@ const TILES: Readonly<Record<string, string>> = {
   "mech.chiller": "chiller",
   "mech.dry_cooler": "cooler",
   "mech.ct": "cooler",
+  "mech.hx": "exchanger",
+  "mech.water_heater": "heater",
   "mech.pump": "pump",
 };
-
-/** Point types of a boiler or chiller running, in order. */
-const MAKER_RUN = ["run_sensor", "run_cmd", "enable_sensor", "enable_cmd"];
-
-/** Point types of a pump running, in order. */
-const PUMP_RUN = ["pump_run_sensor", "run_sensor", "pump_run_cmd", "run_cmd", "enable_sensor", "enable_cmd",
-  "pump_speed_sensor", "pump_speed_cmd"];
 
 /** Point types of a pump's speed. */
 const PUMP_SPEED = ["pump_speed_sensor", "pump_speed_cmd"];

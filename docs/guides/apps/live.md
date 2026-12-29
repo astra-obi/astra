@@ -214,12 +214,23 @@ The drawing links to what feeds the equipment. `href` returns the URL for
 each link, here the bin of the feed's type. Without it, the drawing only
 names what feeds it.
 
-`systemSchematic()` draws one of the systems that {@link Systems} finds, which
-{@link guides/apps/projects#how-they-connect} describes. For a system with a
-`head`, such as an AHU, it draws the head. For a plant it draws the whole
-water loop, and for outside air, each fan and heat wheel on the way to the air
-handlers. Those two have no `head`, so if your app has a page for them, give
-`systemHref` too, for the links to them.
+`systemSchematic()` draws one of the project's systems, as set up in Novant:
+
+```ts
+import { systemSchematic } from "@astra-obi/client/schematic";
+
+const system = this.cx.proj().system("sys.6");   // Hot Water
+const drawing = system && systemSchematic(this.cx, system);
+```
+
+For a system of water it draws the whole loop, and for outside air, each fan
+and heat wheel on the way to the air handlers. For any other system of air it
+draws the AHU, or whatever else the rest hangs under. It returns `null` if
+there is nothing to draw, as for lighting. If your app has a page for systems,
+give `systemHref` too, for the links to them.
+
+A project has only the systems set up for it, and a drawing's links to water
+come from those. In a project with none, the equipment is drawn without them.
 
 A drawing is laid out by general rules from the model, so it shows how the
 equipment works, not exactly how it was built.

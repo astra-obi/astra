@@ -153,6 +153,20 @@
       "spin"
     ]
   },
+  "exchanger": {
+    "name": "exchanger",
+    "cols": 3,
+    "rows": 1,
+    "svg": "<rect x=\"0\" y=\"15\" width=\"16\" height=\"10\" class=\"fill-conduit\"/><rect x=\"104\" y=\"15\" width=\"16\" height=\"10\" class=\"fill-conduit\"/><path d=\"M0 15 H16 M0 25 H16 M104 15 H120 M104 25 H120\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><rect x=\"16\" y=\"3\" width=\"88\" height=\"34\" rx=\"5\" stroke-width=\"1.5\" class=\"fill-body stroke-line\"/><rect x=\"26\" y=\"8\" width=\"68\" height=\"24\" rx=\"2\" stroke-width=\"1\" class=\"fill-bg stroke-line\"/><path d=\"M34.5 8 V32 M43 8 V32 M51.5 8 V32 M60 8 V32 M68.5 8 V32 M77 8 V32 M85.5 8 V32\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M30 13 L38.75 27 L47.25 13 L55.75 27 L64.25 13 L72.75 27 L81.25 13 L90 27\" stroke-width=\"2\" fill=\"none\" class=\"stroke-state\"/>",
+    "roles": []
+  },
+  "heater": {
+    "name": "heater",
+    "cols": 3,
+    "rows": 1,
+    "svg": "<rect x=\"0\" y=\"15\" width=\"16\" height=\"10\" class=\"fill-conduit\"/><rect x=\"104\" y=\"15\" width=\"16\" height=\"10\" class=\"fill-conduit\"/><path d=\"M0 15 H16 M0 25 H16 M104 15 H120 M104 25 H120\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><rect x=\"16\" y=\"3\" width=\"88\" height=\"34\" rx=\"17\" stroke-width=\"1.5\" class=\"fill-body stroke-line\"/><path d=\"M30 5 V35 M90 5 V35\" stroke-width=\"1\" fill=\"none\" class=\"stroke-line\"/><path d=\"M38 14 H76 A3 3 0 0 1 76 20 H44 A3 3 0 0 0 44 26 H82\" stroke-width=\"2\" fill=\"none\" class=\"stroke-state\"/>",
+    "roles": []
+  },
   "pump": {
     "name": "pump",
     "cols": 1,

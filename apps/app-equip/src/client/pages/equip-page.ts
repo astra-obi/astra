@@ -10,7 +10,7 @@ import { type DerivedSystem, Systems } from "@astra-obi/shared/systems";
 import { equipIcon, equipKind, type EquipKind } from "../equip-icon.ts";
 import { equipTree } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
-import { outsideAir } from "../system-group.ts";
+import { outsideAir, servedBy } from "../system-group.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // EquipPage
@@ -131,7 +131,8 @@ export default class EquipPage extends Page {
    * equipment in it, and how many pieces it has.
    */
   #group(system: DerivedSystem): HTMLElement {
-    const { assets, serves } = system;
+    const { assets } = system;
+    const serves = servedBy(this.cx.proj(), system);
     return html`
       <li class="equip-system">
         <span class="equip-system-icon">${icon(equipIcon(assets[0].type))}</span>

@@ -193,10 +193,16 @@ export interface PlacedLink {
   /**
    * Id of the asset it goes to: what feeds air, what air goes on
    * to, as at a return duct's outlet, or what makes a loop's
-   * water, such as its boiler. None if that isn't known, or if
-   * more than one asset makes the water.
+   * water, such as its boiler, the first by name if several do.
+   * None if that isn't known.
    */
   assetId?: string;
+
+  /**
+   * Id of the system it goes to instead, if a page has one for
+   * systems: a system of water, or outside air.
+   */
+  systemId?: string;
 
   /** Its name, which it shows: "AHU-1" or "Hot Water". */
   label: string;
@@ -352,11 +358,16 @@ export interface DrawOpts {
   tagVal?: (tag: PlacedTag) => string | undefined;
 
   /**
-   * Return the URL a link to an asset goes to: its page, or for
-   * a water link, which `feeds` says, perhaps its plant's.
-   * Without one, links are drawn as names only.
+   * Return the URL a link to an asset goes to. Without one,
+   * links to assets are drawn as names only.
    */
-  linkHref?: (assetId: string, feeds?: PlacedLink["feeds"]) => string | undefined;
+  linkHref?: (assetId: string) => string | undefined;
+
+  /**
+   * Return the URL a link to a system goes to. Without one, it
+   * goes to its asset, as `linkHref` says.
+   */
+  systemHref?: (systemId: string) => string | undefined;
 }
 
 /**
@@ -384,7 +395,8 @@ export function drawSchematic(schematic: Schematic, tiles: TileSet, opts: DrawOp
     ...schematic.tags.map((t) => drawTag(t, opts.tagVal?.(t),
       t.assetId === undefined ? undefined : opts.linkHref?.(t.assetId))),
     ...schematic.links.map((l) => drawLink(l,
-      l.assetId === undefined ? undefined : opts.linkHref?.(l.assetId, l.feeds))),
+      (l.systemId === undefined ? undefined : opts.systemHref?.(l.systemId))
+        ?? (l.assetId === undefined ? undefined : opts.linkHref?.(l.assetId)))),
   ];
   return `<svg class="astra-schematic" viewBox="0 0 ${w} ${h}" role="img"${label}>${parts.join("")}</svg>`;
 }
