@@ -8,7 +8,7 @@ import { Proj } from "@astra-obi/shared/proj";
 import {
   formatPct, formatRange, issuesOf, rank, readingOf, roomsOf, tempHeat, tempState,
 } from "../src/client/comfort.ts";
-import { spaceIcon, type SpaceNode, spaceTree } from "../src/client/space-tree.ts";
+import { homeSpace, spaceIcon, type SpaceNode, spaceTree } from "../src/client/space-tree.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Fixtures
@@ -268,6 +268,12 @@ describe("space tree", () => {
   test("the tree nests the spaces holding rooms, by name, and leaves out the rest", () => {
     const p = proj();
     assert.deepEqual(names(spaceTree(p, roomsOf(p))), [["HQ", [["Floor 2", ["Room 201", "Room 202", "Room 210"]]]]]);
+  });
+
+  test("the home space is the top of the tree, when it has just one", () => {
+    const p = proj();
+    assert.equal(homeSpace(p, roomsOf(p))?.name, "HQ");
+    assert.equal(homeSpace(p, []), undefined);
   });
 
   test("a space's icon is its type's, or a pin for a type with none", () => {

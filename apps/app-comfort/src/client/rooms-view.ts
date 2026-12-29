@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import type { Space } from "@astra-obi/shared/model";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
@@ -9,6 +10,7 @@ import {
   type Rollup, type Room, STATE_LABELS, type TempState, tempHeat, tempState,
 } from "./comfort.ts";
 import type { LiveReadings } from "./live-readings.ts";
+import { spaceIcon } from "./space-tree.ts";
 import { type Counts, SummaryBoxes } from "./summary-boxes.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -16,8 +18,8 @@ import { type Counts, SummaryBoxes } from "./summary-boxes.ts";
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * How some rooms are, kept live: a header that sums them up,
- * over a row of summary boxes, of their comfort score today
+ * How some rooms are, kept live: a header naming the space
+ * they are inside, if any, over a row of summary boxes, of their comfort score today
  * and over the last 7 days, how many are in range now, and how
  * much of their equipment is reporting; the rooms that need
  * attention, worst first, each with what is wrong; then a tile
@@ -48,9 +50,7 @@ export class RoomsView {
       return html`
         <div class="comfort">
           ${this.#head.crumbs}
-          <header class="comfort-head">
-            ${this.#titleOf(this.#head.title ?? "No rooms")}
-          </header>
+          ${this.#header()}
           <div class="comfort-none">
             ${icon("door")}
             <h2>No rooms to show</h2>
@@ -59,7 +59,6 @@ export class RoomsView {
         </div>`;
     }
 
-    const sub = this.#sub();
     const boxes = new SummaryBoxes(this.#cx, this.#rooms, this.#live, this.#spaceId, (r) => this.#showFloorScores(r));
     const attention = html`<div></div>`;
     const tiles = this.#rooms.map((r, i) => new RoomTile(this.#cx, r, `comfort-room-${i}`));
@@ -76,10 +75,7 @@ export class RoomsView {
     return html`
       <div class="comfort">
         ${this.#head.crumbs}
-        <header class="comfort-head">
-          ${this.#titleOf(this.#head.title ?? count(this.#rooms.length, "room", "rooms"))}
-          ${sub && html`<p class="comfort-sub">${sub}</p>`}
-        </header>
+        ${this.#header()}
         ${boxes.elem}
         <section>
           <h2 class="astra-overline">Needs attention</h2>
@@ -90,15 +86,22 @@ export class RoomsView {
   }
 
   /**
-   * Return the title `text`, under the overline or after the
-   * icon, if the head has one.
+   * Return the header: the title after its icon, if any, over
+   * how many rooms there are, on how many floors; null if there
+   * is no title, so the summary boxes lead.
    */
-  #titleOf(text: string): HTMLElement[] {
-    const { overline, icon } = this.#head;
-    return [
-      ...(overline === undefined ? [] : [html`<p class="astra-overline">${overline}</p>`]),
-      html`<div class="space-title">${icon}<h1>${text}</h1></div>`,
-    ];
+  #header(): HTMLElement | null {
+    const { title, icon } = this.#head;
+    if (title === undefined) {
+      return null;
+    }
+    const n = new Set(this.#rooms.map((r) => r.parent?.id)).size;
+    const rooms = count(this.#rooms.length, "room", "rooms");
+    return html`
+      <header class="comfort-head">
+        <div class="space-title">${icon}<h1>${title}</h1></div>
+        <p class="comfort-sub">${n > 1 ? `${rooms} on ${count(n, "floor", "floors")}` : rooms}</p>
+      </header>`;
   }
 
   /** Return how many rooms are in each state now. */
@@ -109,22 +112,6 @@ export class RoomsView {
       counts[r === undefined ? "unknown" : tempState(r)]++;
     }
     return counts;
-  }
-
-  /**
-   * Return the line under the title, of what the page covers:
-   * "On 3 floors" under "36 rooms"; "12 rooms", or "36 rooms on
-   * 3 floors", under a space's name; or "" if there is nothing
-   * more to say.
-   */
-  #sub(): string {
-    const n = new Set(this.#rooms.map((r) => r.parent?.id)).size;
-    const floors = count(n, "floor", "floors");
-    if (this.#head.title === undefined) {
-      return n > 1 ? `On ${floors}` : "";
-    }
-    const rooms = count(this.#rooms.length, "room", "rooms");
-    return n > 1 ? `${rooms} on ${floors}` : rooms;
   }
 
   /**
@@ -267,9 +254,6 @@ export interface RoomsHead {
   /** The breadcrumb above it, if any. */
   crumbs?: HTMLElement;
 
-  /** The small label above the title, if any: "Comfort". */
-  overline?: string;
-
   /**
    * The icon before the title, if any: that of the type of
    * space it is.
@@ -277,8 +261,8 @@ export interface RoomsHead {
   icon?: HTMLElement;
 
   /**
-   * The title: a space's name. Without one, the title is how
-   * many rooms there are: "36 rooms".
+   * The title: a space's name. Without one there is no header,
+   * and the summary boxes lead.
    */
   title?: string;
 }
@@ -364,6 +348,15 @@ class RoomTile {
 //////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return the icon of the type of `space`, for before its name
+ * in a heading, which names the type on hover: "Floor".
+ */
+export function typeIcon(cx: AppContext, space: Space): HTMLElement {
+  const name = cx.typeDefs().spaceTypes.find((t) => t.id === space.type)?.name ?? "Space";
+  return html`<span class="space-icon" title="${name}">${icon(spaceIcon(space))}</span>`;
+}
 
 /**
  * Return the key to the tiles' colors: the heatmap's steps,

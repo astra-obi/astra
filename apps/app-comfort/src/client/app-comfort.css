@@ -36,8 +36,9 @@
   [data-heat="-2"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 40%, var(--astra-color-surface)); }
   [data-heat="-3"] { --heat-bg: color-mix(in srgb, var(--comfort-cold) 65%, var(--astra-color-surface)); }
 
-  /* rooms (rooms-view.ts): a header, summary boxes, the rooms
-     that need attention, then a tile per room by floor */
+  /* rooms (rooms-view.ts): a space's header, if any, summary
+     boxes, the rooms that need attention, then a tile per room
+     by floor */
 
   .comfort {
     display: flex;
@@ -63,10 +64,6 @@
     font-size: var(--astra-text-2xl);
     font-weight: 600;
     line-height: 1.2;
-  }
-
-  .comfort-head .astra-overline + .space-title {
-    margin-top: var(--astra-space-2);
   }
 
   /* a space's title: the icon of its type, quiet, then its name,

@@ -4,7 +4,6 @@
 import type { Point, Space } from "@astra-obi/shared/model";
 import { Chart, type RangePreset, type SeriesOpts } from "@astra-obi/client/chart";
 import { html } from "@astra-obi/client/dom";
-import { icon } from "@astra-obi/client/icon";
 import { Page } from "@astra-obi/client/page";
 import { breadcrumb } from "../breadcrumb.ts";
 import {
@@ -13,8 +12,8 @@ import {
 } from "../comfort.ts";
 import { LiveReadings } from "../live-readings.ts";
 import { isPickerRange, rangePicker } from "../range-picker.ts";
-import { RoomsView } from "../rooms-view.ts";
-import { spaceIcon } from "../space-tree.ts";
+import { RoomsView, typeIcon } from "../rooms-view.ts";
+import { homeSpace } from "../space-tree.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // SpacePage
@@ -51,7 +50,7 @@ export default class SpacePage extends Page {
     if (!isRoom) {
       this.#view = new RoomsView(this.cx, rooms, this.#live, {
         crumbs: this.#breadcrumb(space),
-        icon: this.#typeIcon(space),
+        icon: typeIcon(this.cx, space),
         title: space.name,
       }, space.id);
     }
@@ -76,7 +75,7 @@ export default class SpacePage extends Page {
         ${this.#breadcrumb(space)}
         <header class="room-head">
           <div class="room-title">
-            <div class="space-title">${this.#typeIcon(space)}<h1>${space.name}</h1>${now?.verdict}</div>
+            <div class="space-title">${typeIcon(this.cx, space)}<h1>${space.name}</h1>${now?.verdict}</div>
             ${served && html`<p class="room-sub">Served by ${served}</p>`}
           </div>
           ${now?.readings}
@@ -179,8 +178,12 @@ export default class SpacePage extends Page {
     for (const c of this.#charts) c.setRange(range);
   }
 
-  /** Return "Comfort › Headquarters › Floor 2 › Room 201". */
-  #breadcrumb(space: Space): HTMLElement {
+  /**
+   * Return the breadcrumb of `space`: "Headquarters › Floor 2 ›
+   * Room 201", from the home space, if the project has one;
+   * else "Comfort › …". The home space's own page has none.
+   */
+  #breadcrumb(space: Space): HTMLElement | undefined {
     const proj = this.cx.proj();
     const above: Space[] = [];
     const seen = new Set([space.id]);
@@ -188,21 +191,19 @@ export default class SpacePage extends Page {
       above.unshift(s);
       seen.add(s.id);
     }
+    // the home space's page is the home, so it starts the
+    // trail, rather than "Comfort"; on its own page there is none
+    const home = homeSpace(proj, roomsOf(proj));
+    if (home?.id === space.id) {
+      return undefined;
+    }
     return breadcrumb([
-      { label: "Comfort", href: this.cx.pageUrl() },
-      ...above.map((s) => ({ label: s.name, href: this.cx.pageUrl(s.id) })),
+      ...(home === undefined ? [{ label: "Comfort", href: this.cx.pageUrl() }] : []),
+      ...above.map((s) => ({ label: s.name, href: s.id === home?.id ? this.cx.pageUrl() : this.cx.pageUrl(s.id) })),
       { label: space.name },
     ]);
   }
 
-  /**
-   * Return the icon of the type of `space`, which names the type
-   * on hover: "Floor".
-   */
-  #typeIcon(space: Space): HTMLElement {
-    const name = this.cx.typeDefs().spaceTypes.find((t) => t.id === space.type)?.name ?? "Space";
-    return html`<span class="space-icon" title="${name}">${icon(spaceIcon(space))}</span>`;
-  }
 
   /** The space shown, once loaded. */
   #space: Space | undefined;

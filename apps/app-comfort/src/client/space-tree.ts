@@ -40,6 +40,17 @@ export function spaceTree(proj: Proj, rooms: readonly Room[]): SpaceNode[] {
   return nodes(undefined);
 }
 
+/**
+ * Return the space whose page is the Comfort home: the top of
+ * the tree of `proj`'s spaces holding `rooms`, if it has just
+ * one, such as a building; `undefined` if it has none, or more
+ * than one, when the home shows every room instead.
+ */
+export function homeSpace(proj: Proj, rooms: readonly Room[]): Space | undefined {
+  const top = spaceTree(proj, rooms);
+  return top.length === 1 ? top[0].space : undefined;
+}
+
 /** A space in a space tree, and the spaces in it. */
 export interface SpaceNode {
   /** The space. */

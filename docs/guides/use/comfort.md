@@ -5,9 +5,13 @@ description: How Comfort judges each room, and scores a building.
 
 Comfort shows how each room is for the people in it: its temperature
 against its setpoints, and its air, read live from the equipment that
-serves it. Its home page covers every room in the project; each floor and
-room has a page of its own. The sidebar lists the buildings, floors, and
-rooms, as the model nests them, leaving out any space with no rooms.
+serves it. Each building, floor, and room has a page of its own. The
+sidebar lists them, as the model nests them, leaving out any space with no
+rooms.
+
+Comfort opens on the space at the top of the sidebar, most often the
+building. If the sidebar has more than one space at the top, Comfort opens
+on every room in the project instead.
 
 Everything Comfort shows comes from the project's model in Novant: its
 spaces, its equipment, and the points of that equipment. Comfort changes
@@ -15,8 +19,8 @@ nothing in the building.
 
 ## Summary
 
-At the top of the home page, and of each floor's or building's page, four
-boxes sum up its rooms. Click a box for its details.
+At the top of each building's or floor's page, four boxes sum up its
+rooms. Click a box for its details.
 
 | Box                 | Shows                                                |
 | ------------------- | ---------------------------------------------------- |
