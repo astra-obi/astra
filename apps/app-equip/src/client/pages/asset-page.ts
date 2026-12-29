@@ -8,14 +8,14 @@ import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import { assetDetails } from "../asset-details.ts";
 import { breadcrumb } from "../breadcrumb.ts";
-import { assetLists, cardMore } from "../card-more.ts";
+import { cardMore, linkLists } from "../card-more.ts";
 import { drawsSchematic } from "../draws-schematic.ts";
 import { equipIcon } from "../equip-icon.ts";
-import { equipTree, treePath } from "../equip-tree.ts";
-import { equipUrl, systemUrl } from "../equip-url.ts";
+import { equipTree, systemIcon, treePath } from "../equip-tree.ts";
+import { equipUrl } from "../equip-url.ts";
 import { liveVals } from "../live-vals.ts";
+import { byName, pagedSystems } from "../proj-systems.ts";
 import { schematicPoints } from "../schematic-points.ts";
-import { systemGroup } from "../system-group.ts";
 import { trendCards } from "../trend-cards.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -123,34 +123,39 @@ export default class AssetPage extends Page {
   /**
    * Return a card of the asset's schematic, with what feeds it
    * linked where it joins; or for an asset with none, the live
-   * values of `points`, the ones a schematic would show, and for
-   * one in a plant or the outside air, a link to that page. Then
-   * its connections and the live value of each of its points,
-   * each shown on demand.
+   * values of `points`, the ones a schematic would show. Above
+   * it is a link to the page of each system it is in that has
+   * one. Below it are its connections and the live value of each
+   * of its points, each shown on demand.
    */
   #schematic(asset: Asset, points: readonly Point[]): HTMLElement {
     const cx = this.cx;
     const proj = cx.proj();
     const drawn = drawsSchematic(proj, asset)
-      ? schematic(cx, asset, { href: (a) => cx.pageUrl(a.id), systemHref: (s) => systemUrl(cx, s) })
+      ? schematic(cx, asset, { href: (a) => cx.pageUrl(a.id), systemHref: (s) => equipUrl(cx, s.id) })
       : null;
-    const group = systemGroup(proj, asset);
+    const partOf = pagedSystems(proj, asset).sort(byName);
     const all = asset.sourceIds.flatMap((id) => proj.points(id))
-      .sort((a, b) => collator.compare(a.name, b.name));
+      .sort(byName);
     const feeds = proj.assets().filter((a) => a.fedByAssetIds.includes(asset.id)).toArray();
-    const fedBy = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
+    const fedBy = {
+      systems: asset.fedBySystemIds.flatMap((id) => proj.system(id) ?? []),
+      assets: asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []),
+    };
+    const connections = fedBy.systems.length + fedBy.assets.length + feeds.length;
     const more = cardMore([
-      { name: "Connections", icon: "arrows-exchange", count: fedBy.length + feeds.length, make: () => assetLists(cx,
-        [{ title: "Fed by", assets: fedBy }, { title: "Feeds", assets: feeds }],
+      { name: "Connections", icon: "arrows-exchange", count: connections, make: () => linkLists(cx,
+        [{ title: "Fed by", ...fedBy }, { title: "Feeds", assets: feeds }],
         "Nothing feeds this, and it feeds nothing.") },
       { name: "Points", icon: "activity", count: all.length, make: () => liveVals(cx, asset, all) },
     ]);
     return html`
       <section class="asset-card asset-schematic" aria-label="${drawn?.getAttribute("aria-label") ?? "Values"}">
-        ${group !== undefined && html`
+        ${partOf.length > 0 && html`
           <p class="asset-part-of">
-            ${icon(equipIcon(group.assets[0].type))}
-            Part of <a href="${equipUrl(cx, group.id)}">${group.name}</a>
+            ${icon(systemIcon(proj, partOf[0]))}
+            Part of ${partOf.map((s, i) => html`
+              <span>${i > 0 && "and "}<a href="${equipUrl(cx, s.id)}">${s.name}</a></span>`)}
           </p>`}
         ${drawn ?? liveVals(cx, asset, points)}
         ${more}
@@ -171,6 +176,3 @@ const FIELDS: Record<string, string> = {
   model: "barcode",
   serial_number: "hash",
 };
-
-/** Compare names as people read them: "VAV-2" before "VAV-10". */
-const collator = new Intl.Collator(undefined, { numeric: true });

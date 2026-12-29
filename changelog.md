@@ -3,6 +3,11 @@
 ## Version 0.3.0 (working)
 * Show temperatures in the unit used where the project is, °F or °C,
   whichever they were published in
+* Group equipment by the systems set up in Novant, such as Hot Water, in
+  place of ones worked out from what feeds what
+* Draw heat exchangers and water heaters in schematics
+* Add systems to the project model: `proj.systems()`, `systemParts()`, and
+  `systemSchematic()`
 
 ## Version 0.2.0 (22-Dec-2026)
 * Add the Equipment app: equipment by system, with live values and trends

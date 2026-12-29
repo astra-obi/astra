@@ -4,7 +4,7 @@
 import type { Asset } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import { equipKind } from "./equip-icon.ts";
-import { systemGroup } from "./system-group.ts";
+import { isOutsideAir, pagedSystems } from "./proj-systems.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // drawsSchematic
@@ -12,14 +12,17 @@ import { systemGroup } from "./system-group.ts";
 
 /**
  * Return true if the page of `asset` shows its schematic. An
- * asset in a plant doesn't, as its plant's page draws it with
- * the rest of the plant; nor does one in the outside air, as
+ * asset in a system of water doesn't, as the system's page draws
+ * it whole, unless it is of the kind "Air", such as a fan coil,
+ * which its water only serves; nor does one in outside air, as
  * each air handler it feeds draws it at its inlet; nor does an
  * asset of a kind with no flow to draw, such as a sensor or a
  * meter. Their pages show their values instead.
  */
 export function drawsSchematic(proj: Proj, asset: Asset): boolean {
-  return systemGroup(proj, asset) === undefined && !UNDRAWN_KINDS.includes(equipKind(asset.type).label);
+  const kind = equipKind(asset.type).label;
+  const drawn = pagedSystems(proj, asset).some((s) => isOutsideAir(s) || s.type === "water" && kind !== "Air");
+  return !drawn && !UNDRAWN_KINDS.includes(kind);
 }
 
 /** Kinds, as `equipKind` names them, with no flow to draw. */

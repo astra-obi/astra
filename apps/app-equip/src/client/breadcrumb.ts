@@ -12,10 +12,7 @@ export interface Crumb {
   /** Text shown for the step. */
   label: string;
 
-  /**
-   * URL of the step's page; `undefined` for the page shown, or
-   * for a step with no page, such as a plant.
-   */
+  /** URL of the step's page; `undefined` for the page shown. */
   href?: string;
 }
 

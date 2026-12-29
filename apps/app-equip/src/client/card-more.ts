@@ -1,11 +1,15 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset } from "@astra-obi/shared/model";
+import type { Asset, System } from "@astra-obi/shared/model";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { html } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import { equipIcon } from "./equip-icon.ts";
+import { systemIcon } from "./equip-tree.ts";
+import { equipUrl } from "./equip-url.ts";
+import { byName } from "./proj-systems.ts";
+import { systemTypeName } from "./system-type-name.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // cardMore
@@ -60,43 +64,47 @@ export interface MorePanel {
 }
 
 //////////////////////////////////////////////////////////////////////////
-// assetLists
+// linkLists
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return lists of assets, one for each of `lists` that has
- * any, headed by its title, if any, such as "Fed by": each
- * asset by name, a link to its page, by its type's icon, then
- * its type's name. Say `none` if every list is empty.
+ * Return lists of systems and assets, one for each of `lists`
+ * that has any, headed by its title, if any, such as "Fed by":
+ * its systems by name, then its assets, each a link to its page,
+ * by its icon, then the name of its type. Say `none` if every
+ * list is empty.
  */
-export function assetLists(cx: AppContext, lists: readonly AssetList[], none: string): HTMLElement {
+export function linkLists(cx: AppContext, lists: readonly LinkList[], none: string): HTMLElement {
+  const proj = cx.proj();
   const types = cx.typeDefs().assetTypes;
-  const typeName = (a: Asset) => types.find((t) => t.id === a.type)?.name ?? a.type;
-  const shown = lists.filter((l) => l.assets.length > 0);
+  const row = (id: string, name: string, iconName: string, type: string) => html`
+    <li>
+      <a href="${equipUrl(cx, id)}">${icon(iconName)}${name}</a>
+      <span class="asset-connections-type">${type}</span>
+    </li>`;
+  const shown = lists.map(({ title, systems = [], assets = [] }) => ({ title, rows: [
+    ...systems.toSorted(byName).map((s) => row(s.id, s.name, systemIcon(proj, s), systemTypeName(cx, s))),
+    ...assets.toSorted(byName).map((a) => row(a.id, a.name, equipIcon(a.type),
+      types.find((t) => t.id === a.type)?.name ?? a.type)),
+  ] })).filter((l) => l.rows.length > 0);
   return shown.length === 0 ? html`<p class="live-vals-none">${none}</p>` : html`
     <div class="asset-connections">
       ${shown.map((l) => html`
         <div class="asset-connections-group">
           ${l.title !== undefined && html`<h3>${l.title}</h3>`}
-          <ul>
-            ${l.assets.toSorted((a, b) => collator.compare(a.name, b.name)).map((a) => html`
-              <li>
-                <a href="${cx.pageUrl(a.id)}">${icon(equipIcon(a.type))}${a.name}</a>
-                <span class="asset-connections-type">${typeName(a)}</span>
-              </li>`)}
-          </ul>
+          <ul>${l.rows}</ul>
         </div>`)}
     </div>`;
 }
 
-/** A list of assets `assetLists` shows. */
-export interface AssetList {
+/** A list `linkLists` shows. */
+export interface LinkList {
   /** Heading of the list, "Fed by", or `undefined` for none. */
   title?: string;
 
-  /** The assets, in any order. */
-  assets: readonly Asset[];
-}
+  /** The systems in it, in any order, if any. */
+  systems?: readonly System[];
 
-/** Compare names as people read them: "VAV-2" before "VAV-10". */
-const collator = new Intl.Collator(undefined, { numeric: true });
+  /** The assets in it, in any order, if any. */
+  assets?: readonly Asset[];
+}

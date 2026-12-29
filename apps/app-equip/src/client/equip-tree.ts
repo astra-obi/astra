@@ -1,108 +1,116 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset } from "@astra-obi/shared/model";
+import type { Asset, System } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
-import { Systems } from "@astra-obi/shared/systems";
-import type { TreeItem } from "@astra-obi/client/tree";
-import { isExhaust, isReturn } from "./air-stream.ts";
+import { systemParts } from "@astra-obi/shared/systems";
 import { equipIcon, equipKind } from "./equip-icon.ts";
-import { outsideAir, systemGroup } from "./system-group.ts";
+import { byName, isAway, isListed, isOutsideAir, projSystems, systemPieces } from "./proj-systems.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // equipTree
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return the project's equipment as a tree: a group "Air", then
- * a group for each plant, named for its water, then a group
- * "Exhaust", then a group for each kind of the rest that has
- * one, such as "Sensors", then what is left in a group "Other".
- * Each item links to `href(id)`: an asset by its id, a plant or
- * outside air by its `DerivedSystem.id`, "plant:a.34" or
- * "air:a.32", and any other group by its own: "air", "exhaust",
- * "sensors", or "other". Each has the icon of its type
- * (equipIcon).
+ * Return the project's equipment as a tree: a group "Air" of its
+ * systems of air, then a group for each other system, such as
+ * "Hot Water", in the order of `projSystems`, then a group for
+ * each kind of what is in no system, such as "Sensors".
  *
- * "Air" holds the outside air, then any return air that hangs
- * under nothing, as `isReturn` says, such as a return fan, then
- * each air handler with what hangs under it, as `Systems.parent`
- * says: each asset under what feeds it air, or else what first
- * feeds it anything but water, so a VAV is under its AHU, never
- * under the pump feeding its reheat. A plant holds what makes
- * its water, its pumps, then its terminals, such as unit
- * heaters. "Exhaust" holds, by name, each exhaust fan or hood
- * that hangs under nothing, as `isExhaust` says, with what hangs
- * under it, such as a hood's fan. Each kind's group, and then
- * "Other", holds, by name, each asset that hangs under nothing,
- * with what hangs under it, and any in a fed-by loop with no
- * top. An asset with others under it shows how many, as a group
- * does. A duct with no points, such as a return main, isn't in
- * it.
+ * A system with a head, such as an AHU's, is its head, with the
+ * rest of the system under it. Any other is a group, by the
+ * system's name. In both, each asset hangs under the first in
+ * the system that feeds it, so a VAV is under its AHU; but the
+ * assets of a system of water, or of outside air, are one list,
+ * in the order of `systemPieces`.
+ *
+ * What is in no system hangs under the first of its own kind,
+ * also in none, that feeds it, as a submeter does. Those of the
+ * kind "Air" are in the group "Air", after its systems.
+ *
+ * An item's id is its asset's or system's, or for a kind, its
+ * name in lower case: "sensors". An asset in several systems is
+ * in each, but only has its own id in the one it heads, or makes
+ * or pumps the water of, or else the first; in the others, it is
+ * "sys.1/a.3". Each item links to `href` of the asset, system,
+ * or kind's id, and has the icon of its type. An asset with
+ * others under it shows how many, as a group does. What
+ * `isListed` says isn't listed isn't in it.
  */
-export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] {
-  const systems = Systems.of(proj);
-  const assets = [...proj.assets()].filter(listed).sort(byName);
-  const leaf = (a: Asset): TreeItem => ({ id: a.id, label: a.name, href: href(a.id), icon: equipIcon(a.type),
-    children: [] });
+export function equipTree(proj: Proj, href: (id: string) => string): EquipItem[] {
+  const systems = projSystems(proj);
+  const mainOf = mainSystems(proj, systems);
 
-  // each asset's children, and the tops
-  const kids = new Map<string, Asset[]>();
-  const tops: Asset[] = [];
-  for (const a of assets) {
-    if (systemGroup(proj, a) !== undefined) continue;
-    const parent = systems.parent(a);
-    if (parent !== undefined) {
-      push(kids, parent.id, a);
-    } else {
-      tops.push(a);
-    }
-  }
-
-  // each top's system; each asset in one place only, so a loop
-  // in a bad model ends, and what is left of a loop is a top too
-  const placed = new Set<string>();
-  const node = (a: Asset): TreeItem => {
-    placed.add(a.id);
-    const children = (kids.get(a.id) ?? []).filter((d) => !placed.has(d.id));
-    const under = children.map(node);
-    return { ...leaf(a), ...under.length === 0 ? {} : { note: String(under.length) }, children: under };
-  };
-  const nodes = tops.map((a) => [a, node(a)] as const);
-  for (const a of assets) {
-    if (!placed.has(a.id) && systemGroup(proj, a) === undefined) nodes.push([a, node(a)]);
-  }
-
-  // a group of members, a link to its page
-  const group = (id: string, label: string, icon: string, children: TreeItem[]): TreeItem[] =>
+  const group = (id: string, label: string, icon: string, children: EquipItem[]): EquipItem[] =>
     children.length === 0 ? [] : [{ id, label, group: true, href: href(id), icon, children }];
 
-  // air: its outside air, its return air, then its air handlers
-  const outside = outsideAir(proj).flatMap((g) => group(g.id, g.name, equipIcon(g.assets[0].type),
-    g.assets.filter(listed).map(leaf)));
-  const heads = (a: Asset) => systems.systemOf(a)?.head?.id === a.id;
-  const handlers = nodes.filter(([a]) => heads(a)).map(([, item]) => item);
-  const others = nodes.filter(([a]) => !heads(a));
-  const returns = others.filter(([a]) => isReturn(a)).map(([, item]) => item);
-  const air = group("air", "Air", equipIcon("mech.ahu"), [...outside, ...returns, ...handlers]);
+  // each system: its head, or a group
+  const systemItems = (system: System): EquipItem[] => {
+    const pieces = systemPieces(proj, system);
+    const { head } = systemParts(proj, system);
+    const item = (a: Asset, children: EquipItem[]) => assetItem(a, children, href,
+      mainOf.get(a.id) === system ? a.id : `${system.id}/${a.id}`);
+    if (system.type === "water" || isOutsideAir(system)) {
+      return group(system.id, system.name, systemIcon(proj, system), pieces.map((a) => item(a, [])));
+    }
+    const parent = (a: Asset) => a === head ? undefined
+      : pieces.find((b) => b !== a && !isAway(b) && a.fedByAssetIds.includes(b.id)) ?? head;
+    const items = nest(pieces, parent, item);
+    return head === undefined ? group(system.id, system.name, systemIcon(proj, system), items) : items;
+  };
 
-  // each plant: what makes its water, its pumps, its terminals
-  const plants = systems.plants().flatMap((p) => group(p.id, p.name, equipIcon(p.assets[0].type), p.assets.map(leaf)));
+  // what is in no system, by kind
+  const loose = proj.assets().filter((a) => isListed(a) && !mainOf.has(a.id)).toArray().sort(byName);
+  const kindItems = (label: string): EquipItem[] => {
+    const of = loose.filter((a) => equipKind(a.type).label === label);
+    return nest(of, (a) => of.find((b) => b !== a && a.fedByAssetIds.includes(b.id)),
+      (a, children) => assetItem(a, children, href, a.id));
+  };
 
-  // exhaust, then the rest by kind, then what is left
-  const rest = others.filter(([a]) => !isReturn(a));
-  const exhaust = group("exhaust", "Exhaust", equipIcon("mech.fan"),
-    rest.filter(([a]) => isExhaust(a)).map(([, item]) => item));
-  const left = rest.filter(([a]) => !isExhaust(a));
-  const kinds = KIND_GROUPS.flatMap((label) => {
-    const of = left.filter(([a]) => equipKind(a.type).label === label);
-    return of.length === 0 ? [] : group(label.toLowerCase(), label, equipKind(of[0][0].type).icon,
-      of.map(([, i]) => i));
-  });
-  const other = group("other", "Other", equipIcon(""),
-    left.filter(([a]) => !KIND_GROUPS.includes(equipKind(a.type).label)).map(([, item]) => item));
+  const air = systems.filter((s) => s.type === "air");
+  return [
+    ...group("air", "Air", equipIcon("mech.ahu"), [...air.flatMap(systemItems), ...kindItems("Air")]),
+    ...systems.filter((s) => s.type !== "air").flatMap(systemItems),
+    ...KINDS.flatMap((label) => {
+      const items = kindItems(label);
+      const first = loose.find((a) => equipKind(a.type).label === label);
+      return group(label.toLowerCase(), label, equipIcon(first?.type ?? ""), items);
+    }),
+  ];
+}
 
-  return [...air, ...plants, ...exhaust, ...kinds, ...other];
+//////////////////////////////////////////////////////////////////////////
+// EquipItem
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * An item of `equipTree`: an asset, or a group of them. It is
+ * what the `Tree` of `@astra-obi/client/tree` takes.
+ */
+export interface EquipItem {
+  /** Id of the item, unique in its tree, as `equipTree` says. */
+  id: string;
+
+  /** Name shown: its asset's, its system's, or its kind's. */
+  label: string;
+
+  /** Asset it is for; undefined if it is a group. */
+  asset?: Asset;
+
+  /** Whether it is a group; undefined if it is an asset. */
+  group?: boolean;
+
+  /** Number of items under an asset; undefined if none are. */
+  note?: string;
+
+  /** URL of its page. */
+  href: string;
+
+  /** Name of its icon. */
+  icon: string;
+
+  /** Items under it, in order; empty for none. */
+  children: EquipItem[];
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -113,7 +121,7 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
  * Return the items of `items`, at any depth, from the top down
  * to the item with id `id`, it last; or none if there is none.
  */
-export function treePath(items: readonly TreeItem[], id: string): TreeItem[] {
+export function treePath(items: readonly EquipItem[], id: string): EquipItem[] {
   for (const item of items) {
     if (item.id === id) return [item];
     const below = treePath(item.children, id);
@@ -123,39 +131,66 @@ export function treePath(items: readonly TreeItem[], id: string): TreeItem[] {
 }
 
 //////////////////////////////////////////////////////////////////////////
+// systemIcon
+//////////////////////////////////////////////////////////////////////////
+
+/** Return the icon of `system`: that of its first piece. */
+export function systemIcon(proj: Proj, system: System): string {
+  return equipIcon(systemPieces(proj, system)[0]?.type ?? "");
+}
+
+//////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return true if asset `a` is in the tree: anything but a duct
- * with no points, such as a return main, which is in the model
- * only to say where air goes, and is nothing to service.
+ * Return the main system of each asset in any of `systems`, by
+ * the asset's id: the one it heads, or makes or pumps the water
+ * of, or else the first it is in.
  */
-function listed(a: Asset): boolean {
-  return a.type !== "mech.duct" || a.sourceIds.length > 0;
+function mainSystems(proj: Proj, systems: readonly System[]): Map<string, System> {
+  const mains = new Map<string, System>();
+  const add = (s: System, assets: readonly Asset[]) => {
+    for (const a of assets) if (!mains.has(a.id)) mains.set(a.id, s);
+  };
+  for (const s of systems) {
+    const { head, makers, pumps } = systemParts(proj, s);
+    add(s, [...head === undefined ? [] : [head], ...makers, ...pumps]);
+  }
+  for (const s of systems) add(s, systemPieces(proj, s));
+  return mains;
 }
 
-/** Compare names as people read them: "VAV-2" before "VAV-10". */
-const collator = new Intl.Collator(undefined, { numeric: true });
-
-function byName(a: Asset, b: Asset): number {
-  return collator.compare(a.name, b.name);
+/** Return the item, `id`, of asset `a` with `children`. */
+function assetItem(a: Asset, children: EquipItem[], href: (id: string) => string, id: string): EquipItem {
+  return { id, label: a.name, asset: a, href: href(a.id), icon: equipIcon(a.type),
+    ...children.length === 0 ? {} : { note: String(children.length) }, children };
 }
 
 /**
- * Kinds, as equipKind names them, that have their own group in
- * place of "Other", in order.
+ * Return an item for each of `assets`, in order, from `item`,
+ * each under its `parent`, or at the top if it has none. Each is
+ * in one place only, so in a loop of what feeds what, the first
+ * is at the top.
  */
-const KIND_GROUPS: readonly string[] = [
-  "Sensors", "Meters", "Controls", "Electrical", "Lighting", "Fire", "Security",
-];
-
-/** Add `value` to the list at `key`, starting one if none. */
-function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
-  const list = map.get(key);
-  if (list === undefined) {
-    map.set(key, [value]);
-  } else {
-    list.push(value);
-  }
+function nest(assets: readonly Asset[], parent: (a: Asset) => Asset | undefined,
+  item: (a: Asset, children: EquipItem[]) => EquipItem): EquipItem[] {
+  const placed = new Set<Asset>();
+  const place = (a: Asset): EquipItem => {
+    placed.add(a);
+    const under = assets.filter((b) => parent(b) === a && !placed.has(b));
+    return item(a, under.map(place));
+  };
+  const tops = assets.filter((a) => parent(a) === undefined).map(place);
+  return [...tops, ...assets.flatMap((a) => placed.has(a) ? [] : [place(a)])];
 }
+
+/**
+ * The kinds, as `equipKind` names them, of the groups of what is
+ * in no system, in order. "Air" isn't here, as it is in the
+ * group "Air" with the systems of air.
+ */
+const KINDS: readonly string[] = [
+  "Fans", "Heating", "Cooling", "Water", "Sensors", "Meters", "Controls", "Electrical", "Lighting", "Fire",
+  "Security", "Other",
+];

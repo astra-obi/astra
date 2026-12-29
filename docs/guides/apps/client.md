@@ -319,7 +319,7 @@ These are the modules a client side can import:
 | `@astra-obi/shared/proj`        | {@link Proj}, the project                                              |
 | `@astra-obi/shared/model`       | {@link Space}, {@link Zone}, {@link Asset}, {@link Point}, ...         |
 | `@astra-obi/shared/type-defs`   | {@link TypeDefs}, as `cx.typeDefs()` returns                           |
-| `@astra-obi/shared/systems`     | {@link systemParts}, {@link Systems}, {@link DerivedSystem}, ...       |
+| `@astra-obi/shared/systems`     | {@link systemParts}, what a system is made of, and what it serves      |
 | `@astra-obi/shared/tz`          | {@link ianaTz}, a project's `tz` as `Intl` expects it                  |
 
 The `@astra-obi/shared` modules work on the server side too. Every type has

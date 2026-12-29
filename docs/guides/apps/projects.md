@@ -10,24 +10,26 @@ with `await cx.proj()`.
 
 ## The block model
 
-A project is four kinds of things, each answering a different question:
+A project is five kinds of things, each answering a different question:
 
 | Kind      | In code  | Answers  | Such as                                 |
 | --------- | -------- | -------- | --------------------------------------- |
 | Space     | `Space`  | Where    | A building, a floor, a room             |
 | Zone      | `Zone`   | How      | An HVAC zone, a lighting zone           |
+| System    | `System` | Together | A hot water plant, an AHU and its VAVs  |
 | Equipment | `Asset`  | What     | An AHU, a VAV, a chiller, a meter       |
 | Source    | `Source` | The data | A controller or device, with its points |
 
 Equipment is `Asset` in code, as it is in Novant. Each has an `id`, a
 `name`, and a `type`:
 
-| Kind      | Id     | Type, such as |
-| --------- | ------ | ------------- |
-| Space     | `sp.4` | `room`        |
-| Zone      | `z.2`  | `hvac`        |
-| Equipment | `a.8`  | `mech.ahu`    |
-| Source    | `s.3`  | `bacnet`      |
+| Kind      | Id      | Type, such as |
+| --------- | ------- | ------------- |
+| Space     | `sp.4`  | `room`        |
+| Zone      | `z.2`   | `hvac`        |
+| System    | `sys.6` | `water`       |
+| Equipment | `a.8`   | `mech.ahu`    |
+| Source    | `s.3`   | `bacnet`      |
 
 An id is unique in its project, and the same one Novant uses everywhere, so
 an app can keep it, put it in a URL, or send it to its server. A source's
@@ -40,6 +42,7 @@ by id, and a count of each kind:
 | --------- | ----------- | ------------ | -------------- |
 | Space     | `spaces()`  | `space(id)`  | `spaceSize()`  |
 | Zone      | `zones()`   | `zone(id)`   | `zoneSize()`   |
+| System    | `systems()` | `system(id)` | `systemSize()` |
 | Equipment | `assets()`  | `asset(id)`  | `assetSize()`  |
 | Source    | `sources()` | `source(id)` | `sourceSize()` |
 
@@ -53,11 +56,11 @@ const proj = this.cx.proj();
 const ahus = [...proj.assets()].filter((a) => a.type === "mech.ahu");
 const room = proj.space("sp.4");      // undefined if there is none
 const n = proj.assetSize();           // how many pieces of equipment
-const any = proj.entity("z.2");       // a space, zone, asset, or source
+const any = proj.entity("z.2");       // a space, zone, system, asset, or source
 ```
 
-The types of what they return, `Space`, `Zone`, `Asset`, `Source`, and
-`Point`, are in `@astra-obi/shared/model`:
+The types of what they return, `Space`, `Zone`, `System`, `Asset`, `Source`,
+and `Point`, are in `@astra-obi/shared/model`:
 
 ```ts
 import type { Asset, Point } from "@astra-obi/shared/model";
@@ -67,17 +70,21 @@ import type { Asset, Point } from "@astra-obi/shared/model";
 
 Each kind names the others it connects to, by id:
 
-| Field              | On                     | Names                              |
-| ------------------ | ---------------------- | ---------------------------------- |
-| `parentSpaceId`    | Space                  | The space it is in: a room's floor |
-| `parentSpaceId`    | Equipment              | The space it is in                 |
-| `containsAssetIds` | Space                  | The equipment in it                |
-| `fedByAssetIds`    | Space, Zone, Equipment | The equipment that serves it       |
-| `parentZoneIds`    | Space, Equipment       | The zones it belongs to            |
-| `parentZoneId`     | Zone                   | The zone it is in                  |
-| `feedsSpaceIds`    | Zone                   | The spaces it serves               |
-| `sourceIds`        | Equipment              | Its sources, with its points       |
-| `parentAssetId`    | Source                 | The equipment it belongs to        |
+| Field              | On                       | Names                              |
+| ------------------ | ------------------------ | ---------------------------------- |
+| `parentSpaceId`    | Space                    | The space it is in: a room's floor |
+| `parentSpaceId`    | Equipment                | The space it is in                 |
+| `containsAssetIds` | Space                    | The equipment in it                |
+| `fedByAssetIds`    | Space, Zone, Equipment   | The equipment that serves it       |
+| `fedBySystemIds`   | Space, System, Equipment | The systems that serve it          |
+| `parentSystemIds`  | Equipment                | The systems it is part of          |
+| `assetIds`         | System                   | The equipment in it                |
+| `feedsSystemIds`   | System                   | The systems it serves              |
+| `parentZoneIds`    | Space, Equipment         | The zones it belongs to            |
+| `parentZoneId`     | Zone                     | The zone it is in                  |
+| `feedsSpaceIds`    | Zone, System             | The spaces it serves               |
+| `sourceIds`        | Equipment                | Its sources, with its points       |
+| `parentAssetId`    | Source                   | The equipment it belongs to        |
 
 Spaces form a tree, from the building down to its rooms. Fed by is the
 flow from one piece of equipment to the next, which can differ from where
@@ -99,7 +106,7 @@ override render(): HTMLElement {
   const proj = this.cx.proj();
   const rows = this.#assets.map((a) => {
     const space = a.parentSpaceId === undefined ? undefined : proj.space(a.parentSpaceId);
-    const fedBy = a.fedByAssetIds.flatMap((id) => proj.asset(id)?.name ?? []);
+    const fedBy = [...a.fedByAssetIds, ...a.fedBySystemIds].flatMap((id) => proj.entity(id)?.name ?? []);
     return html`
       <tr>
         <td>${a.name}</td>
@@ -118,38 +125,41 @@ override render(): HTMLElement {
 }
 ```
 
-Fed by mixes air and water: a VAV is fed air by its AHU, and hot water by a
-pump. To see how equipment works together, `Systems` from
-`@astra-obi/shared/systems` works it out from fed by. Each
-{@link DerivedSystem} has a name, its own equipment in `assets`, and the
-equipment it `serves`. There are three sorts:
+## Systems
 
-- An air handler, such as an AHU, is a system with what it feeds, such as its
-  VAVs. The air handler is also the system's `head`.
-- The fans and heat wheels that bring outside air to the air handlers are a
-  system named Outside Air. It has no `head`.
-- A loop of water is a {@link Plant}. It has what makes its water, such as
-  boilers, the pumps that move it, and the unit heaters and such that only it
-  serves. It has no `head` either.
+A system is a group of equipment that works together, such as a hot water
+plant, or an AHU and its VAVs. When a whole system feeds something, that is in
+`fedBySystemIds`: a VAV is fed air by its AHU, which is in its
+`fedByAssetIds`, and hot water by the Hot Water system, not by each of its
+pumps. So to find all that feeds a piece of equipment, read both, as the bin
+page above does.
 
-Equipment hangs under what feeds it air, never under a pump, and an air
-handler is at the top of its own system:
+A system's `type` says what it carries, such as `air`, `water`, or `elec`, and
+its `props` say more: a system of water's `fluid_loop` is `hot_water`,
+`chilled_water`, `condenser_water`, or `domestic_hot_water`, and a system of
+air's `air_stream` is `outside` or `exhaust`, if it is either.
+
+A system lists its equipment, but not what each piece does in it. For that,
+use `systemParts()`:
 
 ```ts
-import { Systems } from "@astra-obi/shared/systems";
+import { systemParts } from "@astra-obi/shared/systems";
 
-const systems = Systems.of(proj);
-for (const system of systems.all()) {
-  console.log(system.name, system.serves.map((a) => a.name));
+for (const system of proj.systems()) {
+  const { head, makers, pumps, serves } = systemParts(proj, system);
+  console.log(system.name, serves.map((a) => a.name));
 }
-for (const plant of systems.plants()) {
-  console.log(plant.name, plant.pumps.map((a) => a.name));
-}
-const system = systems.systemOf(vav);   // its AHU's
-const path = systems.path(vav);         // the AHU above it
 ```
 
-Nothing needs to be set up for this, but it is only as right as fed by.
+- `head` is the piece the rest of a system of air hangs under, such as its
+  AHU. Outside air and exhaust have none.
+- `makers` are what makes the water of a system of water, such as its boilers,
+  and `pumps` are what moves it.
+- `serves` is what the system feeds, such as an AHU's VAVs, or everything
+  with a hot water coil.
+
+A project has only the systems set up for it in Novant, and may have none, so
+an app should still show equipment that is in no system.
 
 ## Types
 
@@ -164,14 +174,15 @@ this.#typeName = type?.name ?? this.args.type;   // "Variable Air Volume Unit"
 Types are the same in every project. Prefer them to names: a VAV is
 `mech.vav` whatever a project calls it.
 
-`cx.typeDefs()` lists every type of space, zone, and equipment, so an app
-can look one up, or show a list to pick from. Spaces and zones have only a
-few:
+`cx.typeDefs()` lists every type of space, zone, system, and equipment, so an
+app can look one up, or show a list to pick from. All but equipment have only
+a few:
 
-| Kind  | Types                                                               |
-| ----- | ------------------------------------------------------------------- |
-| Space | `building`, `floor`, `wing`, `room`, `outdoor`, `generic`           |
-| Zone  | `hvac`, `lighting`, `iaq`, `occupancy`, `access`, `fire`, `generic` |
+| Kind   | Types                                                               |
+| ------ | ------------------------------------------------------------------- |
+| Space  | `building`, `floor`, `wing`, `room`, `outdoor`, `generic`           |
+| Zone   | `hvac`, `lighting`, `iaq`, `occupancy`, `access`, `fire`, `generic` |
+| System | `air`, `water`, `steam`, `refrig`, `elec`, `light`, `generic`       |
 
 A room is a space of type `room`. Equipment has many more, each starting
 with its service, such as `mech.` for mechanical and `elec.` for
@@ -236,17 +247,17 @@ A point's own values, now and over time, are in {@link guides/apps/live}.
 
 ## Props
 
-Spaces, equipment, and points have `props`: more about them, as text, keyed
-by Novant's prop ids:
+Spaces, systems, equipment, and points have `props`: more about them, as text,
+keyed by Novant's prop ids:
 
 ```ts
 const maker = asset.props["manufacturer"];   // "Trane", or undefined
 ```
 
-The page's `cx.typeDefs()` names the props of spaces and equipment, in
-`spaceProps` and `assetProps`, with the type of each value: text, number,
-date, and so on. In a page, `formatProp()` uses that to turn a value into
-text to show:
+The page's `cx.typeDefs()` names the props of spaces, systems, and equipment,
+in `spaceProps`, `systemProps`, and `assetProps`, with the type of each value:
+text, number, date, and so on. In a page, `formatProp()` uses that to turn a
+value into text to show:
 
 ```ts
 import { formatProp } from "@astra-obi/client/format-prop";

@@ -5,14 +5,13 @@ import { App } from "@astra-obi/client/app";
 import type { AppContext } from "@astra-obi/client/app-context";
 import type { AppRoute } from "@astra-obi/client/app-route";
 import { html } from "@astra-obi/client/dom";
-import { Tree, type TreeItem } from "@astra-obi/client/tree";
-import { equipTree } from "./equip-tree.ts";
+import { Tree } from "@astra-obi/client/tree";
+import { type EquipItem, equipTree } from "./equip-tree.ts";
 import { equipUrl } from "./equip-url.ts";
 import AssetPage from "./pages/asset-page.ts";
 import EquipPage from "./pages/equip-page.ts";
 import GroupPage from "./pages/group-page.ts";
-import OutsideAirPage from "./pages/outside-air-page.ts";
-import PlantPage from "./pages/plant-page.ts";
+import SystemPage from "./pages/system-page.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // EquipApp
@@ -21,11 +20,10 @@ import PlantPage from "./pages/plant-page.ts";
 export default class EquipApp extends App {
   override routes(): AppRoute[] {
     return [
-      { path: "/",           page: EquipPage },
-      { path: "/{id}",       page: AssetPage },
-      { path: "/plant/{id}", page: PlantPage },
-      { path: "/air/{id}",   page: OutsideAirPage },
-      { path: "/group/{id}", page: GroupPage },
+      { path: "/",            page: EquipPage },
+      { path: "/{id}",        page: AssetPage },
+      { path: "/system/{id}", page: SystemPage },
+      { path: "/group/{id}",  page: GroupPage },
     ];
   }
 
@@ -52,9 +50,11 @@ export default class EquipApp extends App {
     // select the item for the URL, now and on each change: a
     // link, Back or Forward; until the tree leaves the screen
     const byPath = new Map<string, string>();
-    const index = (list: readonly TreeItem[]) => {
+    const index = (list: readonly EquipItem[]) => {
       for (const item of list) {
-        if (item.href !== undefined) {
+        // an asset in several systems is selected where it has
+        // its own id
+        if (item.asset === undefined || item.id === item.asset.id) {
           byPath.set(item.href, item.id);
         }
         index(item.children);
