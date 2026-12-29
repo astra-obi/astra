@@ -47,12 +47,12 @@ export default class PlantPage extends Page {
     const serves = plant.loads;
     const drawn = plantSchematic(cx, plant, { href: (a) => cx.pageUrl(a.id) });
     const more = cardMore([
-      { name: "Equipment", count: members.length, make: () => assetLists(cx, [
+      { name: "Equipment", icon: "box-multiple", count: members.length, make: () => assetLists(cx, [
         { title: "Makes the water", assets: plant.makers },
         { title: "Pumps", assets: plant.pumps },
         { title: "Terminals", assets: plant.terminals },
       ], "No equipment") },
-      { name: "Serves", count: serves.length, make: () => assetLists(cx, [{ assets: serves }],
+      { name: "Serves", icon: "arrows-split-2", count: serves.length, make: () => assetLists(cx, [{ assets: serves }],
         "It serves nothing.") },
     ]);
     const owner = new Map<string, string>();

@@ -49,9 +49,9 @@ export default class OutsideAirPage extends Page {
     const group = this.#group!;
     const drawn = outsideAirSchematic(cx, group, { href: (a) => cx.pageUrl(a.id) });
     const more = cardMore([
-      { name: "Equipment", count: group.assets.length, make: () => assetLists(cx, [{ assets: group.assets }],
+      { name: "Equipment", icon: "box-multiple", count: group.assets.length, make: () => assetLists(cx, [{ assets: group.assets }],
         "No equipment") },
-      { name: "Serves", count: group.serves.length, make: () => assetLists(cx, [{ assets: group.serves }],
+      { name: "Serves", icon: "arrows-split-2", count: group.serves.length, make: () => assetLists(cx, [{ assets: group.serves }],
         "It serves nothing.") },
     ]);
     const owner = new Map<string, string>();

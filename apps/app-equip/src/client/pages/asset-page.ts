@@ -137,14 +137,15 @@ export default class AssetPage extends Page {
     const group = Systems.of(proj).groupOf(asset);
     const groupIcon = group === undefined ? undefined
       : "makers" in group ? equipIcon(group.makers[0]?.type ?? "mech.pump") : equipIcon(group.assets[0].type);
-    const all = asset.sourceIds.flatMap((id) => proj.points(id));
+    const all = asset.sourceIds.flatMap((id) => proj.points(id))
+      .sort((a, b) => collator.compare(a.name, b.name));
     const feeds = proj.assets().filter((a) => a.fedByAssetIds.includes(asset.id)).toArray();
     const fedBy = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
     const more = cardMore([
-      { name: "Connections", count: fedBy.length + feeds.length, make: () => assetLists(cx,
+      { name: "Connections", icon: "arrows-exchange", count: fedBy.length + feeds.length, make: () => assetLists(cx,
         [{ title: "Fed by", assets: fedBy }, { title: "Feeds", assets: feeds }],
         "Nothing feeds this, and it feeds nothing.") },
-      { name: "Points", count: all.length, make: () => liveVals(cx, asset, all) },
+      { name: "Points", icon: "activity", count: all.length, make: () => liveVals(cx, asset, all) },
     ]);
     return html`
       <section class="asset-card asset-schematic" aria-label="${drawn?.getAttribute("aria-label") ?? "Values"}">
@@ -172,3 +173,6 @@ const FIELDS: Record<string, string> = {
   model: "barcode",
   serial_number: "hash",
 };
+
+/** Compare names as people read them: "VAV-2" before "VAV-10". */
+const collator = new Intl.Collator(undefined, { numeric: true });

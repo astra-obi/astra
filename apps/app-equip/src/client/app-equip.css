@@ -568,7 +568,7 @@
   }
 
   /* below the schematic: Connections and Points, toggles side
-     by side, then the list of whichever is open */
+     by side, centred, then the list of whichever is open */
 
   .asset-more {
     margin-top: var(--astra-space-5);
@@ -579,15 +579,19 @@
   .asset-more-toggles {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: var(--astra-space-3) var(--astra-space-7);
   }
 
+  /* the open one on a muted background, as well as its
+     chevron up; all are padded alike, so none moves */
   .asset-more-toggle {
     display: inline-flex;
     align-items: center;
     gap: var(--astra-space-3);
-    padding: 0;
+    padding: var(--astra-space-2) var(--astra-space-4);
     border: 0;
+    border-radius: var(--astra-radius-md);
     background: none;
     color: var(--astra-color-fg-muted);
     font: inherit;
@@ -600,14 +604,23 @@
     color: var(--astra-color-fg);
   }
 
+  .asset-more-toggle[aria-expanded="true"] {
+    background: var(--astra-color-hover);
+  }
+
   .asset-more-toggle .astra-icon {
     width: 16px;
     height: 16px;
+  }
+
+  /* the chevron points down, and up while its panel is open */
+  .asset-more-chevron {
+    display: inline-flex;
     transition: transform 0.15s;
   }
 
-  .asset-more-toggle[aria-expanded="true"] .astra-icon {
-    transform: rotate(90deg);
+  .asset-more-toggle[aria-expanded="true"] .asset-more-chevron {
+    transform: rotate(180deg);
   }
 
   .asset-more-count {
@@ -680,17 +693,18 @@
   }
 
   /* live values (live-vals.ts): name and value pairs, in as
-     many columns as fit */
+     many columns as fit, filled down the first, then the next,
+     so they read in order down each */
 
   .live-vals {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    columns: 260px;
     column-gap: var(--astra-space-7);
     margin: var(--astra-space-3) 0 0;
     font-size: var(--astra-text-sm);
   }
 
   .live-vals > div {
+    break-inside: avoid;
     display: flex;
     align-items: center;
     justify-content: space-between;

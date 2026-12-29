@@ -12,10 +12,11 @@ import { equipIcon } from "./equip-icon.ts";
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return the foot of a card: a row of toggles, one for each of
- * `panels`, such as Connections and Points, each with its
- * count, which show their panel below them, one at a time. A
- * panel is only made once first shown.
+ * Return the foot of a card: a row of toggles, centred, one for
+ * each of `panels`, such as Connections and Points, each its
+ * icon, name, and count, then a chevron that points down, or up
+ * while its panel is open. They show their panel below them,
+ * one at a time. A panel is only made once first shown.
  */
 export function cardMore(panels: readonly MorePanel[]): HTMLElement {
   const panel = html`<div class="asset-more-panel" hidden></div>`;
@@ -23,7 +24,8 @@ export function cardMore(panels: readonly MorePanel[]): HTMLElement {
   const toggles = panels.map((p) => {
     const button = html`
       <button type="button" class="asset-more-toggle" aria-expanded="false">
-        ${icon("chevron-right")}${p.name} <span class="asset-more-count">${p.count}</span>
+        ${icon(p.icon)}${p.name} <span class="asset-more-count">${p.count}</span>
+        <span class="asset-more-chevron">${icon("chevron-down")}</span>
       </button>` as HTMLButtonElement;
     button.addEventListener("click", () => {
       const open = button.getAttribute("aria-expanded") !== "true";
@@ -47,6 +49,9 @@ export interface MorePanel {
   /** Name of its toggle: "Points". */
   name: string;
 
+  /** Name of its toggle's icon: "activity". */
+  icon: string;
+
   /** Count shown on its toggle. */
   count: number;
 
@@ -61,8 +66,8 @@ export interface MorePanel {
 /**
  * Return lists of assets, one for each of `lists` that has
  * any, headed by its title, if any, such as "Fed by": each
- * asset a link to its page, by its type's icon, then its type's
- * name. Say `none` if every list is empty.
+ * asset by name, a link to its page, by its type's icon, then
+ * its type's name. Say `none` if every list is empty.
  */
 export function assetLists(cx: AppContext, lists: readonly AssetList[], none: string): HTMLElement {
   const types = cx.typeDefs().assetTypes;
@@ -74,7 +79,7 @@ export function assetLists(cx: AppContext, lists: readonly AssetList[], none: st
         <div class="asset-connections-group">
           ${l.title !== undefined && html`<h3>${l.title}</h3>`}
           <ul>
-            ${l.assets.map((a) => html`
+            ${l.assets.toSorted((a, b) => collator.compare(a.name, b.name)).map((a) => html`
               <li>
                 <a href="${cx.pageUrl(a.id)}">${icon(equipIcon(a.type))}${a.name}</a>
                 <span class="asset-connections-type">${typeName(a)}</span>
@@ -89,6 +94,9 @@ export interface AssetList {
   /** Heading of the list, "Fed by", or `undefined` for none. */
   title?: string;
 
-  /** The assets, in order. */
+  /** The assets, in any order. */
   assets: readonly Asset[];
 }
+
+/** Compare names as people read them: "VAV-2" before "VAV-10". */
+const collator = new Intl.Collator(undefined, { numeric: true });
