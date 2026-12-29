@@ -457,9 +457,11 @@ function fillRoles(svg: string, placed: PlacedTile, look: TileLook): string {
     const icon = role !== "label" || placed.labelIcon === undefined ? ""
       : `<svg class="astra-icon astra-schematic-label-icon" viewBox="0 0 24 24"`
         + ` data-icon="${esc(placed.labelIcon)}"/>`;
-    const more = role !== "label" || (placed.assetIds?.length ?? 0) === 0 ? ""
-      : `<svg class="astra-icon astra-schematic-more-icon" viewBox="0 0 24 24" data-icon="chevron-down"/>`;
-    return `${icon}${open}${esc(text ?? "")}</${tag}>${more}`;
+    const lists = role === "label" && (placed.assetIds?.length ?? 0) > 0;
+    const border = lists ? `<rect class="astra-schematic-more-bg" rx="4"/>` : "";
+    const more = lists
+      ? `<svg class="astra-icon astra-schematic-more-icon" viewBox="0 0 24 24" data-icon="chevron-down"/>` : "";
+    return `${icon}${border}${open}${esc(text ?? "")}</${tag}>${more}`;
   });
 }
 

@@ -358,14 +358,21 @@ function placeLabelIcons(svg: SVGSVGElement, k: number): void {
 
 /**
  * Place the chevron after the label of each tile in `svg` that
- * lists assets, drawn at `k` pixels a unit, at the page's text
- * size.
+ * lists assets, and the hover box around both, as a link's,
+ * drawn at `k` pixels a unit, at the page's text size.
  */
 function placeMoreIcons(svg: SVGSVGElement, k: number): void {
   const size = LINK_ICON / k;
+  const gap = LINK_GAP / k;
   for (const icon of svg.querySelectorAll(".astra-schematic-more-icon")) {
-    const box = (icon.previousElementSibling as SVGTextElement).getBBox();
-    placeIcon(icon, box.x + box.width + LINK_GAP / k, box.y + (box.height - size) / 2, size);
+    const text = icon.previousElementSibling as SVGTextElement;
+    const box = text.getBBox();
+    placeIcon(icon, box.x + box.width + gap, box.y + (box.height - size) / 2, size);
+    const bg = text.previousElementSibling;
+    if (bg === null || !bg.classList.contains("astra-schematic-more-bg")) continue;
+    setAttrs(bg, {
+      x: box.x - 2 * gap, y: box.y - gap, width: box.width + 5 * gap + size, height: box.height + 2 * gap,
+    });
   }
 }
 

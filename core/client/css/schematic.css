@@ -249,9 +249,9 @@
 
 /*
  * In a plant, each asset's name is a link to its page, in the
- * accent colour. The asset the page is of is marked instead:
- * its name in the line colour, on a box as a link's is while
- * hovered.
+ * accent colour, underlined while hovered. The asset the page
+ * is of is marked instead: its name in the line colour, on a
+ * box.
  */
 .astra-schematic-tag a .astra-schematic-tag-name {
   fill: var(--astra-color-accent);
@@ -283,7 +283,8 @@
 
 /*
  * Links to what feeds the asset, in the accent colour, boxed
- * while hovered. One that goes nowhere, as a loop's when more
+ * while hovered, and their name underlined, as every link to
+ * another page is. One that goes nowhere, as a loop's when more
  * than one asset makes its water, is a name in the label
  * colour. A water link's line is drawn as quietly as a probe's.
  */
@@ -303,8 +304,11 @@
 
 /*
  * A tile that lists the assets it stands for, such as what a
- * loop serves: its label in the accent colour, then a chevron,
- * and the list in a popup below it.
+ * loop serves, opens a list rather than going to another page.
+ * It looks as a link does, in the accent colour and boxed while
+ * hovered, but isn't underlined, as it goes nowhere. Its box is
+ * darker while pressed or while its list is open, with the list
+ * in a popup below it.
  */
 .astra-schematic-more {
   cursor: pointer;
@@ -317,9 +321,31 @@
   color: var(--astra-color-accent);
 }
 
-.astra-schematic-more:hover [data-role="label"],
-.astra-schematic-more:focus-visible [data-role="label"] {
-  text-decoration: underline;
+.astra-schematic-more-bg {
+  fill: transparent;
+  stroke: none;
+}
+
+.astra-schematic a:hover .astra-schematic-link-bg,
+.astra-schematic-more:hover .astra-schematic-more-bg {
+  fill: var(--astra-color-selected);
+  /*
+  stroke: color-mix(in srgb, var(--astra-color-accent) 40%, transparent);
+  stroke-width: calc(1px / var(--k));
+  */
+}
+
+.astra-schematic-more:is(:active, [aria-expanded="true"]) .astra-schematic-more-bg {
+  fill: color-mix(in srgb, var(--astra-color-selected), var(--astra-color-accent) 20%);
+  /*
+  stroke: color-mix(in srgb, var(--astra-color-accent) 40%, transparent);
+  stroke-width: calc(1px / var(--k));
+  */
+}
+
+.astra-schematic-more:focus-visible .astra-schematic-more-bg {
+  stroke: var(--astra-color-accent);
+  stroke-width: calc(2px / var(--k));
 }
 
 .astra-schematic-list {
@@ -391,10 +417,8 @@
   stroke: none;
 }
 
-.astra-schematic a:hover .astra-schematic-link-bg {
-  fill: var(--astra-color-selected);
-  stroke: color-mix(in srgb, var(--astra-color-accent) 40%, transparent);
-  stroke-width: calc(1px / var(--k));
+.astra-schematic a:hover .astra-schematic-link-name {
+  text-decoration: underline;
 }
 
 .astra-schematic-link-stem,
