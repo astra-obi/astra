@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import type { Asset, Point } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import { ianaTz } from "@astra-obi/shared/tz";
@@ -48,7 +49,7 @@ export function isMeter(asset: Asset): boolean {
  * where it would repeat.
  */
 export function meterTree(proj: Proj): MeterNode[] {
-  const meters = [...proj.assets()].filter(isMeter).sort((a, b) => collator.compare(a.name, b.name));
+  const meters = [...proj.assets()].filter(isMeter).sort(byName);
   const ids = new Set(meters.map((m) => m.id));
   const parentOf = (m: Asset) => m.fedByAssetIds.find((id) => id !== m.id && ids.has(id));
   const node = (m: Asset, path: ReadonlySet<string>): MeterNode => ({
@@ -253,6 +254,3 @@ function dates(tz: string): (ms: number) => string {
     return `${parts.year}-${parts.month}-${parts.day}`;
   };
 }
-
-/** Compare names as people read them: "Meter 2" before "Meter 10". */
-const collator = new Intl.Collator(undefined, { numeric: true });

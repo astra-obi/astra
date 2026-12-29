@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import type { Asset, Point } from "@astra-obi/shared/model";
 import { Page } from "@astra-obi/client/page";
 import { schematic } from "@astra-obi/client/schematic";
@@ -14,9 +15,10 @@ import { equipIcon } from "../equip-icon.ts";
 import { equipTree, systemIcon, treePath } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
 import { liveVals } from "../live-vals.ts";
-import { byName, pagedSystems } from "../proj-systems.ts";
+import { pagedSystems } from "../proj-systems.ts";
 import { schematicPoints } from "../schematic-points.ts";
 import { trendCards } from "../trend-cards.ts";
+import { assetTypeName } from "../type-names.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // AssetPage
@@ -55,7 +57,7 @@ export default class AssetPage extends Page {
         ${this.#breadcrumb(asset)}
         <header class="nameplate">
           <div class="nameplate-title">
-            <p class="nameplate-type">${icon(equipIcon(asset.type))}${this.#typeName(asset)}</p>
+            <p class="nameplate-type">${icon(equipIcon(asset.type))}${assetTypeName(this.cx, asset)}</p>
             <h1>${asset.name}</h1>
           </div>
           ${this.#details(asset)}
@@ -78,11 +80,6 @@ export default class AssetPage extends Page {
       ...above.map((i) => ({ label: i.label, href: i.href })),
       { label: asset.name },
     ]);
-  }
-
-  /** Return the name of its type: "Variable Air Volume Unit". */
-  #typeName(asset: Asset): string {
-    return this.cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type;
   }
 
   /**

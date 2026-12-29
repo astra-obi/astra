@@ -1,11 +1,12 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import type { Asset, System } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
-import { systemParts } from "@astra-obi/shared/systems";
+import { isAway, isOutsideAir, systemParts } from "@astra-obi/shared/systems";
 import { equipIcon, equipKind } from "./equip-icon.ts";
-import { byName, isAway, isListed, isOutsideAir, projSystems, systemPieces } from "./proj-systems.ts";
+import { isListed, projSystems, systemPieces } from "./proj-systems.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // equipTree

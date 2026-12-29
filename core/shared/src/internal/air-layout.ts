@@ -3,13 +3,13 @@
 
 import type { Asset, Point, Space, System } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { byName } from "./by-name.ts";
+import { byName } from "../by-name.ts";
 import { airLink, feederLinks } from "./feeds.ts";
 import { outsideAirIn, outsideAirTo, returnAirTo } from "./outside-air.ts";
 import { alarmPoints, isAlarm, pickPoint } from "./pick-point.ts";
 import type { PlacedLink, PlacedTag, PlacedTile, Schematic, SchematicTone } from "./schematic.ts";
-import { assetsOf, systemParts } from "./system-parts.ts";
-import { sayLoads } from "./water-layout.ts";
+import { assetsOf, pointsOf, systemParts } from "./system-parts.ts";
+import { LOADS_COLS, loadsTile } from "./water-layout.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // terminalLayout
@@ -421,8 +421,7 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   let cols = lane.length;
   const serves = proj.assets().filter((a) => a.fedByAssetIds.includes(asset.id)).toArray().sort(byName);
   if (serves.length > 0) {
-    tiles.push({ tile: "loads", col: cols, row: row.lane, turn: 0, label: sayLoads(serves),
-      assetIds: serves.map((a) => a.id), slots: {} });
+    tiles.push(loadsTile(serves, cols, row.lane));
     cols += LOADS_COLS;
   }
 
@@ -479,7 +478,6 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
  * assets', or else the first handler's that has one.
  */
 export function outsideAirLayout(proj: Proj, system: System): Schematic | undefined {
-  const pointsOf = (a: Asset) => a.sourceIds.flatMap((id) => proj.points(id));
   const { serves } = systemParts(proj, system);
   const chain = serves[0] === undefined ? outsideAirIn(proj, system) : outsideAirTo(proj, serves[0]);
   if (chain.length === 0) return undefined;
@@ -498,16 +496,16 @@ export function outsideAirLayout(proj: Proj, system: System): Schematic | undefi
 
   const runOf = (a: Asset) => {
     const part = OUTSIDE_PARTS[a.type];
-    return part === undefined ? undefined : pickPoint(pointsOf(a), part.run);
+    return part === undefined ? undefined : pickPoint(pointsOf(proj, a), part.run);
   };
   const fanRuns = (assets: readonly Asset[]) =>
     assets.flatMap((a) => OUTSIDE_PARTS[a.type]?.tile === "fan" ? runOf(a)?.id ?? [] : []);
-  const handlerRuns = serves.flatMap((h) => pickPoint(pointsOf(h), SUPPLY_FAN)?.id ?? []);
+  const handlerRuns = serves.flatMap((h) => pickPoint(pointsOf(proj, h), SUPPLY_FAN)?.id ?? []);
   const supplyRuns = fanRuns(chain).length > 0 ? fanRuns(chain) : handlerRuns;
   const reliefRuns = fanRuns(relief).length > 0 ? fanRuns(relief) : supplyRuns;
-  const outside = pickPoint(chain.flatMap(pointsOf), OUTSIDE_TEMP)
-    ?? serves.map((h) => pickPoint(pointsOf(h), OUTSIDE_TEMP)).find((p) => p !== undefined);
-  const wheelPoints = wheel === undefined ? [] : pointsOf(wheel);
+  const outside = pickPoint(chain.flatMap((a) => pointsOf(proj, a)), OUTSIDE_TEMP)
+    ?? serves.map((h) => pickPoint(pointsOf(proj, h), OUTSIDE_TEMP)).find((p) => p !== undefined);
+  const wheelPoints = wheel === undefined ? [] : pointsOf(proj, wheel);
   const leaving = leavingAir(proj, chain);
   const ret = pickPoint(wheelPoints, RETURN_TEMP);
   const exhaust = pickPoint(wheelPoints, EXHAUST_TEMP);
@@ -540,7 +538,7 @@ export function outsideAirLayout(proj: Proj, system: System): Schematic | undefi
   // as a link, with its alarm; flipped on the building's air.
   const part = (a: Asset, col: number, r: number, tagRow: number) => {
     const p = OUTSIDE_PARTS[a.type];
-    const points = pointsOf(a);
+    const points = pointsOf(proj, a);
     const run = runOf(a);
     const shown = p === undefined || p.tile === "wheel" ? undefined : pickPoint(points, p.tag);
     const flip = r === row.relief && wheel !== undefined;
@@ -622,10 +620,7 @@ export function outsideAirLayout(proj: Proj, system: System): Schematic | undefi
   const width = (cols: number) => Math.max(cols, at === undefined ? 0 : at + 5);
   if (n === 0 || n > MAX_BRANCHES) {
     duct("duct-end", start, row.lane, 180, true);
-    if (n > 0) {
-      tiles.push({ tile: "loads", col: start + 1, row: row.lane, turn: 0, label: sayLoads(serves),
-        assetIds: serves.map((h) => h.id), slots: {} });
-    }
+    if (n > 0) tiles.push(loadsTile(serves, start + 1, row.lane));
     return { title: system.name, cols: width(start + 1 + (n > 0 ? LOADS_COLS : 0)), rows: row.below + 1, tiles,
       tags, links: [] };
   }
@@ -636,7 +631,7 @@ export function outsideAirLayout(proj: Proj, system: System): Schematic | undefi
   }
   serves.forEach((h, i) => {
     const col = start + i * BRANCH_GAP;
-    const damper = pickPoint(pointsOf(h), OUTSIDE_DAMPER);
+    const damper = pickPoint(pointsOf(proj, h), OUTSIDE_DAMPER);
     duct("duct", col, row.below, 90);
     duct("duct-end", col, row.below + 1, 270, true);
     tags.push({ col, row: row.below + 2, label: h.name, assetId: h.id, align: "top",
@@ -658,7 +653,7 @@ export function outsideAirLayout(proj: Proj, system: System): Schematic | undefi
 function leavingAir(proj: Proj, chain: readonly Asset[]): Point | undefined {
   const last = chain.findLast((a) => OUTSIDE_PARTS[a.type]?.warms);
   return last === undefined ? undefined
-    : pickPoint(last.sourceIds.flatMap((id) => proj.points(id)), OUTSIDE_PARTS[last.type].tag);
+    : pickPoint(pointsOf(proj, last), OUTSIDE_PARTS[last.type].tag);
 }
 
 /**
@@ -970,9 +965,6 @@ const MAX_BRANCHES = 4;
 
 /** Columns between the branches to air handlers. */
 const BRANCH_GAP = 3;
-
-/** Width of the `loads` tile, in cells. */
-const LOADS_COLS = 4;
 
 /** Point types of the space's temperature. */
 const ZONE_TEMP = ["zone_air_temp_sensor"];

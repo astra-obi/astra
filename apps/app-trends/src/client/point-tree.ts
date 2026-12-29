@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName, compareNames } from "@astra-obi/shared/by-name";
 import type { Asset, Point } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
@@ -120,15 +121,8 @@ function pointNode(p: Point): PointNode {
   return { id: p.id, label: p.name, kind: "point", type: "", children: [] };
 }
 
-/** Compare names as people read them: "VAV-2" before "VAV-10". */
-const collator = new Intl.Collator(undefined, { numeric: true });
-
-function byName(a: Asset, b: Asset): number {
-  return collator.compare(a.name, b.name);
-}
-
 function byLabel(a: PointNode, b: PointNode): number {
-  return collator.compare(a.label, b.label);
+  return compareNames(a.label, b.label);
 }
 
 /** Add `value` to the list at `key`, starting one if none. */

@@ -6,7 +6,7 @@ import type { Proj } from "../proj.ts";
 import { outsideAirOf } from "./outside-air.ts";
 import { isAlarm, pickPoint } from "./pick-point.ts";
 import type { PlacedLink, SchematicTone } from "./schematic.ts";
-import { carriedBy, feedersOf, isAway, systemParts, type SystemParts } from "./system-parts.ts";
+import { carriedBy, feedersOf, isAway, pointsOf, systemParts, type SystemParts } from "./system-parts.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // feederLinks
@@ -93,11 +93,11 @@ export function loopTone(system: System): SchematicTone | undefined {
  * what makes it runs.
  */
 export function flowPoints(proj: Proj, { makers, pumps }: SystemParts): string[] {
-  const pointsOf = (a: Asset) => a.sourceIds.flatMap((id) => proj.points(id));
-  if (pumps.length > 0) return pumps.flatMap((a) => pickPoint(pointsOf(a), PUMP_RUN)?.id ?? []);
-  const own = makers.filter((a) => a.type !== "mech.ct").flatMap(pointsOf)
+  const points = (a: Asset) => pointsOf(proj, a);
+  if (pumps.length > 0) return pumps.flatMap((a) => pickPoint(points(a), PUMP_RUN)?.id ?? []);
+  const own = makers.filter((a) => a.type !== "mech.ct").flatMap(points)
     .filter((p) => p.type === "pump_run_sensor" && !isAlarm(p));
-  return own.length > 0 ? own.map((p) => p.id) : makers.flatMap((a) => runPoint(a, pointsOf(a))?.id ?? []);
+  return own.length > 0 ? own.map((p) => p.id) : makers.flatMap((a) => runPoint(a, points(a))?.id ?? []);
 }
 
 /**

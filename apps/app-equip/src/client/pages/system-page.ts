@@ -14,8 +14,8 @@ import { equipTree, systemIcon, treePath } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
 import { systemPieces } from "../proj-systems.ts";
 import { schematicPoints } from "../schematic-points.ts";
-import { systemTypeName } from "../system-type-name.ts";
 import { trendCards } from "../trend-cards.ts";
+import { systemTypeName } from "../type-names.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // SystemPage

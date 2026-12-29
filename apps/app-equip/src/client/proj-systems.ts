@@ -1,9 +1,10 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import type { Asset, System } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
-import { systemParts } from "@astra-obi/shared/systems";
+import { isOutsideAir, systemParts } from "@astra-obi/shared/systems";
 
 //////////////////////////////////////////////////////////////////////////
 // projSystems
@@ -26,18 +27,11 @@ export function projSystems(proj: Proj): System[] {
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return the equipment in `system`, in the order to list it: its
- * head; or what makes its water, then its pumps; or for outside
- * air, what it goes through, in that order, then what takes air
- * the other way, such as a relief fan. The rest is by name. What
- * `isListed` says isn't listed is left out.
+ * Return the equipment in `system`, in the order `systemParts`
+ * gives, but for what `isListed` says isn't listed.
  */
 export function systemPieces(proj: Proj, system: System): Asset[] {
-  const own = system.assetIds.flatMap((id) => proj.asset(id) ?? []).filter(isListed).sort(byName);
-  const { head, makers, pumps } = systemParts(proj, system);
-  const first = isOutsideAir(system) ? inFlowOrder(own)
-    : [...head === undefined ? [] : [head], ...makers, ...pumps].filter(isListed);
-  return [...first, ...own.filter((a) => !first.includes(a))];
+  return systemParts(proj, system).assets.filter(isListed);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -55,13 +49,8 @@ export function pagedSystems(proj: Proj, asset: Asset): System[] {
 }
 
 //////////////////////////////////////////////////////////////////////////
-// Support
+// isListed
 //////////////////////////////////////////////////////////////////////////
-
-/** Return true if `system` brings in outside air. */
-export function isOutsideAir(system: System): boolean {
-  return system.type === "air" && system.props.air_stream === "outside";
-}
 
 /**
  * Return true if `asset` is listed: anything but a duct with no
@@ -71,33 +60,3 @@ export function isOutsideAir(system: System): boolean {
 export function isListed(asset: Asset): boolean {
   return asset.type !== "mech.duct" || asset.sourceIds.length > 0;
 }
-
-/**
- * Return true if `asset` takes air away from what it feeds, or
- * only back to it, as a relief fan or a return fan does.
- */
-export function isAway(asset: Asset): boolean {
-  return ["return", "relief", "exhaust"].includes(asset.props.air_stream ?? "");
-}
-
-/** Compare two of anything by name, "VAV-2" before "VAV-10". */
-export function byName(a: { name: string }, b: { name: string }): number {
-  return collator.compare(a.name, b.name);
-}
-
-/**
- * Return `assets` in the order air goes through them: each after
- * all of them that feed it, and those that take air away last.
- */
-function inFlowOrder(assets: readonly Asset[]): Asset[] {
-  const left = [...assets.filter((a) => !isAway(a)), ...assets.filter(isAway)];
-  const ordered: Asset[] = [];
-  while (left.length > 0) {
-    // in a loop of what feeds what, start with the first
-    const next = left.findIndex((a) => !left.some((b) => b !== a && a.fedByAssetIds.includes(b.id)));
-    ordered.push(...left.splice(Math.max(next, 0), 1));
-  }
-  return ordered;
-}
-
-const collator = new Intl.Collator(undefined, { numeric: true });

@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import type { Asset, Point, PointVal, Space } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 
@@ -82,7 +83,7 @@ export function roomsOf(proj: Proj, within?: string): Room[] {
     const parent = space.parentSpaceId === undefined ? undefined : proj.space(space.parentSpaceId);
     rooms.push({ space, ...(parent && { parent }), assets, points, sourceIds });
   }
-  return rooms.sort((a, b) => collator.compare(a.space.name, b.space.name));
+  return rooms.sort((a, b) => byName(a.space, b.space));
 }
 
 /**
@@ -593,9 +594,3 @@ const OCCUPIED = ["zone_occ_sensor", "occ_sensor", "occ_mode_sensor"];
 
 /** Point types of every point a room shows (see roomsOf). */
 export const ROOM_POINT_TYPES: readonly string[] = [TEMP, SETPOINT, ...HUMIDITY, ...CO2, ...OCCUPIED];
-
-/**
- * Compare names as people read them: "Room 2" before
- * "Room 10".
- */
-export const collator = new Intl.Collator(undefined, { numeric: true });

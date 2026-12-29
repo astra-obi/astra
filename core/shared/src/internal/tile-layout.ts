@@ -5,9 +5,8 @@ import type { Asset, Point, System } from "../model.ts";
 import type { Proj } from "../proj.ts";
 import { handlerLayout, outsideAirLayout, terminalLayout } from "./air-layout.ts";
 import { boardLayout } from "./board-layout.ts";
-import { isOutsideAir } from "./outside-air.ts";
 import type { Schematic } from "./schematic.ts";
-import { systemParts } from "./system-parts.ts";
+import { isOutsideAir, pointsOf, systemParts } from "./system-parts.ts";
 import { drawPlant, plantLayout } from "./water-layout.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -51,7 +50,7 @@ export interface TileLayout {
 export class BlockTileLayout implements TileLayout {
   layout(proj: Proj, asset: Asset): Schematic {
     const layout = LAYOUTS[asset.type] ?? boardLayout;
-    const points = asset.sourceIds.flatMap((id) => proj.points(id));
+    const points = pointsOf(proj, asset);
     return layout(proj, asset, points) ?? boardLayout(proj, asset, points);
   }
 

@@ -3,16 +3,11 @@
 
 import type { Asset, System } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { assetsOf, feedersOf, isAway } from "./system-parts.ts";
+import { assetsOf, feedersOf, isAway, isOutsideAir } from "./system-parts.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Outside air
 //////////////////////////////////////////////////////////////////////////
-
-/** Return true if `system` brings in outside air. */
-export function isOutsideAir(system: System): boolean {
-  return system.type === "air" && system.props.air_stream === "outside";
-}
 
 /**
  * Return the outside air system `asset` is in; undefined if it

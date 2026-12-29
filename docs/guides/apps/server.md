@@ -233,6 +233,7 @@ These are the modules a server side can import:
 | `@astra-obi/shared/model`              | {@link Point}, {@link PointVal}, {@link TrendQuery}, ... |
 | `@astra-obi/shared/trend-frame`        | {@link TrendFrame}, as `cx.trends()` returns             |
 | `@astra-obi/shared/systems`            | {@link systemParts}, what a system is made of and serves |
+| `@astra-obi/shared/by-name`            | {@link byName}, to sort by name: VAV-2 before VAV-10     |
 | `@astra-obi/shared/tz`                 | {@link ianaTz}, a project's `tz` as `Intl` expects it    |
 
 Every type has a page in the API reference, with each of its members.

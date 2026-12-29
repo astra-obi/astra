@@ -3,8 +3,9 @@
 
 import type { Asset } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
+import { isOutsideAir } from "@astra-obi/shared/systems";
 import { equipKind } from "./equip-icon.ts";
-import { isOutsideAir, pagedSystems } from "./proj-systems.ts";
+import { pagedSystems } from "./proj-systems.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // drawsSchematic

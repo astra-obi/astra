@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import type { Asset, System } from "@astra-obi/shared/model";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { html } from "@astra-obi/client/dom";
@@ -8,8 +9,7 @@ import { icon } from "@astra-obi/client/icon";
 import { equipIcon } from "./equip-icon.ts";
 import { systemIcon } from "./equip-tree.ts";
 import { equipUrl } from "./equip-url.ts";
-import { byName } from "./proj-systems.ts";
-import { systemTypeName } from "./system-type-name.ts";
+import { assetTypeName, systemTypeName } from "./type-names.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // cardMore
@@ -76,7 +76,6 @@ export interface MorePanel {
  */
 export function linkLists(cx: AppContext, lists: readonly LinkList[], none: string): HTMLElement {
   const proj = cx.proj();
-  const types = cx.typeDefs().assetTypes;
   const row = (id: string, name: string, iconName: string, type: string) => html`
     <li>
       <a href="${equipUrl(cx, id)}">${icon(iconName)}${name}</a>
@@ -84,8 +83,7 @@ export function linkLists(cx: AppContext, lists: readonly LinkList[], none: stri
     </li>`;
   const shown = lists.map(({ title, systems = [], assets = [] }) => ({ title, rows: [
     ...systems.toSorted(byName).map((s) => row(s.id, s.name, systemIcon(proj, s), systemTypeName(cx, s))),
-    ...assets.toSorted(byName).map((a) => row(a.id, a.name, equipIcon(a.type),
-      types.find((t) => t.id === a.type)?.name ?? a.type)),
+    ...assets.toSorted(byName).map((a) => row(a.id, a.name, equipIcon(a.type), assetTypeName(cx, a))),
   ] })).filter((l) => l.rows.length > 0);
   return shown.length === 0 ? html`<p class="live-vals-none">${none}</p>` : html`
     <div class="asset-connections">

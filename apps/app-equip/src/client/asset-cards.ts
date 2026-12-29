@@ -8,6 +8,7 @@ import { icon } from "@astra-obi/client/icon";
 import { cardPoints } from "./card-points.ts";
 import type { EquipItem } from "./equip-tree.ts";
 import { liveVals } from "./live-vals.ts";
+import { assetTypeName } from "./type-names.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // assetCards
@@ -44,11 +45,10 @@ function card(cx: AppContext, item: EquipItem): HTMLElement {
       </li>`;
   }
   const { run, vals } = cardPoints(asset.type, asset.sourceIds.flatMap((id) => proj.points(id)));
-  const type = cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type;
   return html`
     <li class="group-card">
       ${head(run === undefined ? null : runDot(cx, run))}
-      <p class="group-card-type">${type}${under > 0 && ` · Feeds ${under}`}</p>
+      <p class="group-card-type">${assetTypeName(cx, asset)}${under > 0 && ` · Feeds ${under}`}</p>
       ${vals.length > 0 && liveVals(cx, asset, vals)}
     </li>`;
 }

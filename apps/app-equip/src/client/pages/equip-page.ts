@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName, compareNames } from "@astra-obi/shared/by-name";
 import type { Asset, System } from "@astra-obi/shared/model";
 import { systemParts } from "@astra-obi/shared/systems";
 import { Page } from "@astra-obi/client/page";
@@ -9,8 +10,8 @@ import { icon } from "@astra-obi/client/icon";
 import { equipIcon, equipKind, type EquipKind } from "../equip-icon.ts";
 import { systemIcon } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
-import { byName, projSystems, systemPieces } from "../proj-systems.ts";
-import { systemTypeName } from "../system-type-name.ts";
+import { projSystems, systemPieces } from "../proj-systems.ts";
+import { assetTypeName, systemTypeName } from "../type-names.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // EquipPage
@@ -111,7 +112,7 @@ export default class EquipPage extends Page {
     const about = head === undefined
       ? serves.length === 0 ? systemTypeName(this.cx, system)
         : `Serves ${count(serves.length, "piece", "pieces")} of equipment`
-      : head.name === system.name ? this.#typeName(head.type) : head.name;
+      : head.name === system.name ? assetTypeName(this.cx, head) : head.name;
     return html`
       <li class="equip-system">
         <span class="equip-system-icon">${icon(systemIcon(proj, system))}</span>
@@ -131,15 +132,10 @@ export default class EquipPage extends Page {
   #byType(assets: readonly Asset[]): [string, Asset[]][] {
     const groups = new Map<string, Asset[]>();
     for (const a of assets.toSorted(byName)) {
-      const name = this.#typeName(a.type);
+      const name = assetTypeName(this.cx, a);
       groups.set(name, [...(groups.get(name) ?? []), a]);
     }
-    return [...groups].sort(([x], [y]) => collator.compare(x, y));
-  }
-
-  /** Return the name of type `type`: "Variable Air Volume Unit". */
-  #typeName(type: string): string {
-    return this.cx.typeDefs().assetTypes.find((t) => t.id === type)?.name ?? (type === "" ? "Other" : type);
+    return [...groups].sort(([x], [y]) => compareNames(x, y));
   }
 }
 
@@ -190,6 +186,3 @@ function color(i: number): string {
 function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
-
-/** Compare names as people read them: "VAV-2" before "VAV-10". */
-const collator = new Intl.Collator(undefined, { numeric: true });

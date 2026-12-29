@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import { airWarmth, drawSchematic, isOn, type Schematic } from "@astra-obi/shared/internal/schematic";
 import { TILE_CELL, type TileSet } from "@astra-obi/shared/internal/tile";
 import { BlockTileLayout, type TileLayout } from "@astra-obi/shared/internal/tile-layout";
@@ -468,7 +469,7 @@ function placeMoreIcons(svg: SVGSVGElement, k: number): void {
  */
 function addList(figure: HTMLElement, tile: Element, proj: Proj, href?: (asset: Asset) => string): void {
   const assets = tile.getAttribute("data-assets")!.split(" ").flatMap((id) => proj.asset(id) ?? [])
-    .sort((a, b) => collator.compare(a.name, b.name));
+    .sort(byName);
   const label = tile.querySelector("[data-role=label]")?.textContent ?? "";
   const list = html`
     <div class="astra-schematic-list" popover>
@@ -666,9 +667,6 @@ const LINK_ICON = 14;
 
 /** Pixels between a link's icon, or a label's, and its text. */
 const LINK_GAP = 4;
-
-/** Compare names as people read them: "VAV-2" before "VAV-10". */
-const collator = new Intl.Collator(undefined, { numeric: true });
 
 /** Pixels between the boxes of two links' names. */
 const LINK_APART = 12;

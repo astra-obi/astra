@@ -1,9 +1,9 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset, System } from "../model.ts";
+import type { Asset, Point, System } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { byName } from "./by-name.ts";
+import { byName } from "../by-name.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // systemParts
@@ -28,15 +28,24 @@ export function systemParts(proj: Proj, system: System): SystemParts {
   const serves = proj.assets().filter((a) => !not.has(a.id) && feeds(a)).toArray().sort(byName);
 
   const head = headOf(proj, system, own);
-  return { ...head === undefined ? {} : { head }, makers, pumps, serves };
+  const first = isOutsideAir(system) ? inFlowOrder(own) : [...head === undefined ? [] : [head], ...makers, ...pumps];
+  const assets = [...first, ...own.filter((a) => !first.includes(a))];
+  return { assets, ...head === undefined ? {} : { head }, makers, pumps, serves };
 }
 
 /**
  * What a system is made of, by what each asset does in it, and
- * what it serves, each list by name. What is in it but does none
- * of these, such as a meter, is only in its `assetIds`.
+ * what it serves, each list by name but `assets`.
  */
 export interface SystemParts {
+  /**
+   * All its equipment, in the order to list it: its head, or its
+   * makers then its pumps, then the rest by name, such as a
+   * meter. That of outside air is in the order air goes through
+   * it, then what takes air away, such as a relief fan.
+   */
+  assets: Asset[];
+
   /**
    * For a system of air, what the rest of it hangs under, such
    * as its AHU: its only asset, or the only one that feeds
@@ -67,6 +76,16 @@ export interface SystemParts {
 //////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
+
+/** Return true if `system` brings in outside air. */
+export function isOutsideAir(system: System): boolean {
+  return system.type === "air" && system.props.air_stream === "outside";
+}
+
+/** Return the points of `asset`, from all its sources. */
+export function pointsOf(proj: Proj, asset: Asset): Point[] {
+  return asset.sourceIds.flatMap((id) => proj.points(id));
+}
 
 /** Return the assets in `system`, by name. */
 export function assetsOf(proj: Proj, system: System): Asset[] {
@@ -118,6 +137,22 @@ function headOf(proj: Proj, system: System, own: readonly Asset[]): Asset | unde
   const feeds = (f: Asset, a: Asset) => a.fedByAssetIds.includes(f.id);
   const tops = main.filter((a) => main.some((b) => feeds(a, b)) && !main.some((b) => feeds(b, a)));
   return tops.length === 1 ? tops[0] : undefined;
+}
+
+/**
+ * Return `assets` in the order air goes through them: each after
+ * all of them that feed it, and those that take air away last.
+ */
+function inFlowOrder(assets: readonly Asset[]): Asset[] {
+  const ordered: Asset[] = [];
+  for (const left of [assets.filter((a) => !isAway(a)), assets.filter(isAway)]) {
+    while (left.length > 0) {
+      // in a loop of what feeds what, start with the first
+      const next = left.findIndex((a) => !left.some((b) => b !== a && a.fedByAssetIds.includes(b.id)));
+      ordered.push(...left.splice(Math.max(next, 0), 1));
+    }
+  }
+  return ordered;
 }
 
 /** Return true if `asset` is a pump. */

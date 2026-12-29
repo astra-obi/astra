@@ -139,18 +139,20 @@ its `props` say more: a system of water's `fluid_loop` is `hot_water`,
 `chilled_water`, `condenser_water`, or `domestic_hot_water`, and a system of
 air's `air_stream` is `outside` or `exhaust`, if it is either.
 
-A system lists its equipment, but not what each piece does in it. For that,
-use `systemParts()`:
+A system lists its equipment, in no set order, but not what each piece does in
+it. For that, use `systemParts()`:
 
 ```ts
 import { systemParts } from "@astra-obi/shared/systems";
 
 for (const system of proj.systems()) {
-  const { head, makers, pumps, serves } = systemParts(proj, system);
+  const { assets, head, makers, pumps, serves } = systemParts(proj, system);
   console.log(system.name, serves.map((a) => a.name));
 }
 ```
 
+- `assets` is all its equipment, in the order to list it: an AHU, then its
+  VAVs, or boilers, then their pumps.
 - `head` is the piece the rest of a system of air hangs under, such as its
   AHU. Outside air and exhaust have none.
 - `makers` are what makes the water of a system of water, such as its boilers,

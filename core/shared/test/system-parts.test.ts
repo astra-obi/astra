@@ -35,11 +35,32 @@ function parts(assets: Spec[], systems: Record<string, ["air" | "water", string[
     })),
   });
   return (id: string) => {
-    const { head, makers, pumps, serves } = systemParts(proj, proj.system(id)!);
+    const { assets, head, makers, pumps, serves } = systemParts(proj, proj.system(id)!);
     const names = (list: readonly Asset[]) => list.map((a) => a.name);
-    return { head: head?.name, makers: names(makers), pumps: names(pumps), serves: names(serves) };
+    return { assets: names(assets), head: head?.name, makers: names(makers), pumps: names(pumps),
+      serves: names(serves) };
   };
 }
+
+describe("systemParts lists all of a system's equipment", () => {
+  const of = parts([
+    ["B-1", "boiler"], ["A-P", "pump", ["B-1"]], ["A-M", "btu_meter"], ["VAV-1", "vav", ["Z-AHU"]], ["Z-AHU", "ahu"],
+    ["RA-1", "duct", [], "return"], ["A-EF", "fan", ["ERW-1"], "relief"], ["A-OAF", "fan", ["ERW-1"], "outside"],
+    ["ERW-1", "heat_wheel", ["RA-1"]],
+  ], {
+    Hot: ["water", ["A-M", "A-P", "B-1"]],
+    Air: ["air", ["VAV-1", "Z-AHU"]],
+    OA: ["air", ["A-EF", "A-OAF", "ERW-1", "RA-1"], { air_stream: "outside" }],
+  });
+
+  test("its head, or what makes its water then its pumps, then the rest by name", () => {
+    assert.deepEqual([of("Hot").assets, of("Air").assets], [["B-1", "A-P", "A-M"], ["Z-AHU", "VAV-1"]]);
+  });
+
+  test("for outside air, the way the air goes, then what takes air away", () => {
+    assert.deepEqual(of("OA").assets, ["ERW-1", "A-OAF", "A-EF", "RA-1"]);
+  });
+});
 
 describe("systemParts of a system of water", () => {
   const of = parts([
@@ -54,12 +75,13 @@ describe("systemParts of a system of water", () => {
   });
 
   test("has what makes its water, its pumps, and all it serves, its own equipment too, by name", () => {
-    assert.deepEqual(of("Hot"), { head: undefined, makers: ["B-1"], pumps: ["P-1", "P-2"],
-      serves: ["HX-1", "UH-1", "V-1", "VAV-2", "VAV-10"] });
+    assert.deepEqual(of("Hot"), { assets: ["B-1", "P-1", "P-2", "HX-1", "M-1", "UH-1", "V-1"], head: undefined,
+      makers: ["B-1"], pumps: ["P-1", "P-2"], serves: ["HX-1", "UH-1", "V-1", "VAV-2", "VAV-10"] });
   });
 
   test("a heat exchanger makes the water of the loop it heats, and what it feeds is served by that loop", () => {
-    assert.deepEqual(of("Loop"), { head: undefined, makers: ["CT-1", "HX-1"], pumps: [], serves: ["CH-1", "WSHP-1"] });
+    assert.deepEqual(of("Loop"), { assets: ["CT-1", "HX-1"], head: undefined, makers: ["CT-1", "HX-1"], pumps: [],
+      serves: ["CH-1", "WSHP-1"] });
   });
 
   test("a chiller another system cools still makes its own water", () => {
@@ -91,6 +113,6 @@ describe("systemParts of a system of air", () => {
       ["RA-1", "duct", [], "return"], ["ERW-1", "heat_wheel", ["RA-1"]], ["OAF-1", "fan", ["ERW-1"], "outside"],
       ["EF-1", "fan", ["ERW-1"], "relief"], ["AC-1", "ahu", ["OAF-1", "RA-1"]], ["AC-2", "ahu", ["RA-1"]],
     ], { OA: ["air", ["RA-1", "ERW-1", "OAF-1", "EF-1"], { air_stream: "outside" }] });
-    assert.deepEqual(of("OA"), { head: undefined, makers: [], pumps: [], serves: ["AC-1"] });
+    assert.deepEqual(of("OA").serves, ["AC-1"]);
   });
 });

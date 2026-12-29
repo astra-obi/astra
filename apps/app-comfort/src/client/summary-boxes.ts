@@ -1,13 +1,14 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import type { Asset } from "@astra-obi/shared/model";
 import { ianaTz } from "@astra-obi/shared/tz";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import {
-  collator, type DayScore, type FloorScore, formatPct, issuesOf, rank, type Rollup, type Room, type Score,
+  type DayScore, type FloorScore, formatPct, issuesOf, rank, type Rollup, type Room, type Score,
   STATE_LABELS, type TempState,
 } from "./comfort.ts";
 import type { LiveReadings } from "./live-readings.ts";
@@ -368,7 +369,7 @@ function equipmentOf(rooms: readonly Room[]): Equipment[] {
       }
     }
   }
-  return [...byId.values()].sort((a, b) => collator.compare(a.asset.name, b.asset.name));
+  return [...byId.values()].sort((a, b) => byName(a.asset, b.asset));
 }
 
 /**

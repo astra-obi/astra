@@ -6,7 +6,7 @@ import type { Proj } from "../proj.ts";
 import { flowPoints, loopTone, runPoint } from "./feeds.ts";
 import { isAlarm, pickPoint } from "./pick-point.ts";
 import type { PlacedTag, PlacedTile, Schematic } from "./schematic.ts";
-import { carriedBy, systemParts } from "./system-parts.ts";
+import { carriedBy, pointsOf, systemParts } from "./system-parts.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // plantLayout
@@ -56,9 +56,8 @@ export function drawPlant(proj: Proj, system: System, marked?: Asset): Schematic
   const ret = branch(deep - 1) + 2;
   const loop = system.props.fluid_loop;
   const water = loopTone(system);
-  const pointsOf = (a: Asset) => a.sourceIds.flatMap((id) => proj.points(id));
-  const all = [...plant.makers, ...plant.pumps].flatMap(pointsOf);
-  const runOf = (a: Asset) => runPoint(a, pointsOf(a));
+  const all = [...plant.makers, ...plant.pumps].flatMap((a) => pointsOf(proj, a));
+  const runOf = (a: Asset) => runPoint(a, pointsOf(proj, a));
   const runs = flowPoints(proj, plant);
 
   const tiles: PlacedTile[] = [];
@@ -143,7 +142,7 @@ export function drawPlant(proj: Proj, system: System, marked?: Asset): Schematic
     // boiler, chiller, or cooler spans its branch.
     bank.forEach((a, i) => {
       const row = branch(i);
-      const points = pointsOf(a);
+      const points = pointsOf(proj, a);
       const pump = a.type === "mech.pump";
       const run = runOf(a);
       const shown = pump ? pickPoint(points, PUMP_SPEED)
@@ -174,7 +173,7 @@ export function drawPlant(proj: Proj, system: System, marked?: Asset): Schematic
   // back along the bottom to the first bank.
   const start = banks.length * BANK_COLS;
   const t = loop === undefined ? undefined : temps(loop);
-  const one = plant.makers.length === 1 ? plant.makers.flatMap(pointsOf) : [];
+  const one = plant.makers.length === 1 ? plant.makers.flatMap((a) => pointsOf(proj, a)) : [];
   const supplyTemp = t === undefined ? undefined : pickPoint(all, t.supply) ?? pickPoint(one, t.leaving);
   const returnTemp = t === undefined ? undefined : pickPoint(all, t.ret) ?? pickPoint(one, t.entering);
   const dp = t === undefined ? undefined : pickPoint(all, t.dp);
@@ -206,8 +205,7 @@ export function drawPlant(proj: Proj, system: System, marked?: Asset): Schematic
   // What the loop serves, beside the end, half way down.
   let cols = end + 1;
   if (plant.serves.length > 0) {
-    tiles.push({ tile: "loads", col: cols, row: deep + 1, turn: 0, label: sayLoads(plant.serves),
-      assetIds: plant.serves.map((a) => a.id), slots: {} });
+    tiles.push(loadsTile(plant.serves, cols, deep + 1));
     cols += LOADS_COLS;
   }
 
@@ -226,11 +224,13 @@ export function drawPlant(proj: Proj, system: System, marked?: Asset): Schematic
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return how many things a loop serves, or anything else does,
- * said briefly: "Serves (11)".
+ * Return a tile at `col`, `row` saying briefly how many things a
+ * loop serves, or anything else does, "Serves (11)", from which
+ * a page can list `loads`. It is `LOADS_COLS` wide.
  */
-export function sayLoads(loads: readonly Asset[]): string {
-  return `Serves (${loads.length})`;
+export function loadsTile(loads: readonly Asset[], col: number, row: number): PlacedTile {
+  return { tile: "loads", col, row, turn: 0, label: `Serves (${loads.length})`, assetIds: loads.map((a) => a.id),
+    slots: {} };
 }
 
 /**
@@ -292,7 +292,7 @@ const BANK_COLS = 5;
 const PROBE_GAP = 4;
 
 /** Width of the `loads` tile, in cells. */
-const LOADS_COLS = 4;
+export const LOADS_COLS = 4;
 
 /** The arms of a tee, as drawn, each the slot of its flow. */
 const ARMS = ["left", "right", "down"] as const;

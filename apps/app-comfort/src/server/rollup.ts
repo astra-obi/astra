@@ -1,11 +1,12 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import type { Point } from "@astra-obi/shared/model";
 import type { TrendFrame } from "@astra-obi/shared/trend-frame";
 import { ianaTz } from "@astra-obi/shared/tz";
 import {
-  COMFORT_DEFAULTS, collator, type Rollup, readingBy, type Room, type Score, tempState,
+  COMFORT_DEFAULTS, type Rollup, readingBy, type Room, type Score, tempState,
 } from "../client/comfort.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -38,7 +39,7 @@ export function rollupOf(
     week: score(rooms, days),
     floors: [...floors.values()]
       .map((rs) => ({ id: rs[0].parent!.id, name: rs[0].parent!.name, today: score(rs, [today]), week: score(rs, days) }))
-      .sort((a, b) => collator.compare(a.name, b.name)),
+      .sort(byName),
     at,
   };
 }

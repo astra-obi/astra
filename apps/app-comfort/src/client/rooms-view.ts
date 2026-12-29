@@ -1,12 +1,13 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import type { Space } from "@astra-obi/shared/model";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import {
-  collator, formatCo2, formatHumidity, formatPct, formatRange, formatTemp, type Issue, issuesOf, rank, type Reading,
+  formatCo2, formatHumidity, formatPct, formatRange, formatTemp, type Issue, issuesOf, rank, type Reading,
   type Rollup, type Room, STATE_LABELS, type TempState, tempHeat, tempState,
 } from "./comfort.ts";
 import type { LiveReadings } from "./live-readings.ts";
@@ -184,7 +185,7 @@ export class RoomsView {
   #floors(tiles: readonly RoomTile[]): HTMLElement {
     const groups = [...Map.groupBy(tiles, (t) => t.room.parent?.id ?? "")]
       .map(([id, list]) => ({ id, name: list[0].room.parent?.name ?? "Other", list }))
-      .sort((a, b) => collator.compare(a.name, b.name));
+      .sort(byName);
     const grid = (list: readonly RoomTile[]) => html`<div class="comfort-tiles">${list.map((t) => t.elem)}</div>`;
     const head = (title: string) => html`
       <div class="comfort-floors-head">

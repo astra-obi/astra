@@ -1,9 +1,10 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { byName } from "@astra-obi/shared/by-name";
 import type { Space } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
-import { collator, type Room } from "./comfort.ts";
+import type { Room } from "./comfort.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // spaceTree
@@ -35,7 +36,7 @@ export function spaceTree(proj: Proj, rooms: readonly Room[]): SpaceNode[] {
   }
   const nodes = (parent: string | undefined): SpaceNode[] =>
     (kids.get(parent) ?? [])
-      .toSorted((a, b) => collator.compare(a.name, b.name))
+      .toSorted(byName)
       .map((space) => ({ space, children: nodes(space.id) }));
   return nodes(undefined);
 }
