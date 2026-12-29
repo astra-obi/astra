@@ -46,7 +46,7 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
   lane.push({ tile: "duct-end" }, { tile: "duct" });
   if (inlet !== undefined) {
     overlays.push({ tile: "probe", col: 1, point: inlet });
-    below.push({ col: 1, point: inlet, label: "Inlet air" });
+    below.push({ col: 1, point: inlet, label: "Inlet Air" });
     alarm(1, INLET_TEMP);
   }
 
@@ -100,7 +100,7 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
   }
   if (discharge !== undefined) {
     overlays.push({ tile: "probe", col: probeCol, point: discharge });
-    below.push({ col: probeCol, point: discharge, label: "Discharge air" });
+    below.push({ col: probeCol, point: discharge, label: "Discharge Air" });
     alarm(probeCol, DISCHARGE_TEMP);
   }
 
@@ -234,14 +234,14 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   // above. Its column holds the exhaust damper on the return
   // duct, so there is one if either damper is.
   lane.push({ tile: "duct-end" }, { tile: "duct" });
-  probe(1, OUTSIDE_TEMP, "Outside air", outside);
+  probe(1, OUTSIDE_TEMP, "Outside Air", outside);
   let damperCol: number | undefined;
   if (outsideDamper !== undefined || (hasReturn && exhaustDamper !== undefined)) {
     damperCol = lane.length;
     const damper = outsideDamper === undefined ? { tile: "duct" }
       : { tile: "damper", tone: "outside" as const, main: outsideDamper };
     lane.push(damper, { tile: "duct" });
-    if (outsideDamper !== undefined) band.push({ col: damperCol, point: outsideDamper, label: "Outside damper" });
+    if (outsideDamper !== undefined) band.push({ col: damperCol, point: outsideDamper, label: "Outside Damper" });
     alarm(damperCol, OUTSIDE_DAMPER);
   }
 
@@ -257,8 +257,8 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
     const first = HANDLER_PARTS.find((part) => [...part.main ?? [], ...part.tag ?? []].some((t) => pick([t])));
     lane.push({ tile: "mixing-box" });
     if (returnDamper !== undefined || first?.tile === "coil") lane.push({ tile: "duct" }, { tile: "duct" });
-    probe(mix + 1, MIXED_TEMP, "Mixed air");
-    if (returnDamper !== undefined) band.push({ col: mix + 1.5, point: returnDamper, label: "Return damper" });
+    probe(mix + 1, MIXED_TEMP, "Mixed Air");
+    if (returnDamper !== undefined) band.push({ col: mix + 1.5, point: returnDamper, label: "Return Damper" });
   }
 
   // Each part it has a point for, with a length of duct on each
@@ -340,16 +340,16 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
       });
     }
     if (fanCol !== undefined) {
-      top.push({ col: fanCol, point: pick(RETURN_FAN_SPEED) ?? returnFan!, label: "Return fan" });
+      top.push({ col: fanCol, point: pick(RETURN_FAN_SPEED) ?? returnFan!, label: "Return Fan" });
       alarm(fanCol, [...RETURN_FAN, ...RETURN_FAN_SPEED], row.ret);
     }
     if (damperCol !== undefined && exhaustDamper !== undefined) {
-      top.push({ col: damperCol, point: exhaustDamper, label: "Exhaust damper" });
+      top.push({ col: damperCol, point: exhaustDamper, label: "Exhaust Damper" });
       alarm(damperCol, EXHAUST_DAMPER, row.ret);
     }
     if (ret !== undefined) {
       overlays.push({ tile: "probe", col: outlet - 1, row: row.ret, turn: 180, point: ret });
-      top.push({ col: outlet - 1, point: ret, label: "Return air" });
+      top.push({ col: outlet - 1, point: ret, label: "Return Air" });
       alarm(outlet - 1, RETURN_TEMP, row.ret);
     }
   }
@@ -519,7 +519,7 @@ export function outsideAirLayout(proj: Proj, group: OutsideAir): Schematic {
   // so their tags sit three cells apart.
   duct("duct-end", 0);
   duct("duct", 1);
-  probe(outside, 1, row.lane, "Outside air");
+  probe(outside, 1, row.lane, "Outside Air");
   const before = (wheel === undefined ? chain : chain.slice(0, chain.indexOf(wheel))).filter(drawn);
   const after = (wheel === undefined ? [] : chain.slice(chain.indexOf(wheel) + 1)).filter(drawn);
   let next = 2;
@@ -547,12 +547,12 @@ export function outsideAirLayout(proj: Proj, group: OutsideAir): Schematic {
       if (Number.isInteger(i) && i < relief.length) part(relief[i], c, row.relief, row.top);
       else duct("duct", c, row.relief, 0, true);
     }
-    probe(exhaust, 1, row.relief, "Exhaust air");
+    probe(exhaust, 1, row.relief, "Exhaust Air");
     for (let c = col + 1; c <= col + 3; c++) duct("duct", c, row.relief, 0, true);
     duct("duct-end", col + 4, row.relief, 180);
-    probe(ret, col + 3, row.relief, "Return air");
+    probe(ret, col + 3, row.relief, "Return Air");
     duct("duct", col + 1);
-    probe(leaving, col + 1, row.lane, "Discharge air");
+    probe(leaving, col + 1, row.lane, "Discharge Air");
     next = col + 2;
   }
   for (const a of after) {
@@ -862,8 +862,8 @@ const DUCT_STATIC = ["supply_air_pressure_sensor", "discharge_air_pressure_senso
 
 /** Sensors after an air handler's parts, with their tags. */
 const DISCHARGE_PROBES: readonly [readonly string[], string][] = [
-  [DISCHARGE_TEMP, "Discharge air"],
-  [DUCT_STATIC, "Duct static"],
+  [DISCHARGE_TEMP, "Discharge Air"],
+  [DUCT_STATIC, "Duct Static"],
 ];
 
 /** Parts of an air handler, in the order air reaches them. */
@@ -875,7 +875,7 @@ const HANDLER_PARTS: readonly HandlerPart[] = [
     "cool_cmd", "cool_stage_cmd", "compressor_run_sensor", "compressor_run_cmd"], warms: true },
   { tile: "coil", tone: "heat", label: "Heating", main: ["hot_water_valve_sensor", "hot_water_valve_cmd", "heat_cmd",
     "heat_stage_sensor", "heat_stage_cmd"], warms: true },
-  { tile: "fan", tone: "supply", label: "Supply fan", main: [...SUPPLY_FAN, ...SUPPLY_FAN_SPEED],
+  { tile: "fan", tone: "supply", label: "Supply Fan", main: [...SUPPLY_FAN, ...SUPPLY_FAN_SPEED],
     tag: SUPPLY_FAN_SPEED },
 ];
 

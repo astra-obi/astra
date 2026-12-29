@@ -7,7 +7,7 @@ import { schematic } from "@astra-obi/client/schematic";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import { Systems } from "@astra-obi/shared/systems";
-import { assetDetails, sentenceCase } from "../asset-details.ts";
+import { assetDetails } from "../asset-details.ts";
 import { breadcrumb } from "../breadcrumb.ts";
 import { assetLists, cardMore } from "../card-more.ts";
 import { drawsSchematic } from "../draws-schematic.ts";
@@ -80,12 +80,9 @@ export default class AssetPage extends Page {
     ]);
   }
 
-  /**
-   * Return the name of its type, in sentence case: "Variable air
-   * volume unit".
-   */
+  /** Return the name of its type: "Variable Air Volume Unit". */
   #typeName(asset: Asset): string {
-    return sentenceCase(this.cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type);
+    return this.cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type;
   }
 
   /**

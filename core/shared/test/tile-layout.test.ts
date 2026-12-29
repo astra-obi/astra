@@ -440,7 +440,7 @@ describe("BlockTileLayout for an AHU", () => {
       const s = layout(points, "mech.ahu")!;
       for (const a of s.tags) {
         for (const b of s.tags) {
-          const near = a.label === "Return damper" || b.label === "Return damper" ? 2 : 3;
+          const near = a.label === "Return Damper" || b.label === "Return Damper" ? 2 : 3;
           if (a !== b && a.row === b.row) assert.ok(Math.abs(a.col - b.col) >= near, JSON.stringify([a, b]));
         }
       }
@@ -499,7 +499,7 @@ describe("BlockTileLayout for an AHU fed outside air", () => {
     const s = fed();
     const probe = s.tiles.find((t) => t.tile === "probe" && t.col === 1)!;
     assert.equal(probe.slots.main, "s.3.2");
-    assert.deepEqual(s.tags.filter((t) => t.col === 1).map((t) => [t.label, t.pointId]), [["Outside air", "s.3.2"]]);
+    assert.deepEqual(s.tags.filter((t) => t.col === 1).map((t) => [t.label, t.pointId]), [["Outside Air", "s.3.2"]]);
     assert.equal(s.tiles.find((t) => t.col === 2 && t.row === SUPPLY)!.slots.air, "s.3.2");
   });
 
@@ -586,10 +586,10 @@ describe("BlockTileLayout for outside air", () => {
 
   test("tags what the wheel does to each stream, and names each asset as a link", () => {
     const s = outsideAir();
-    assert.deepEqual(named(s, 0), [[1, "Exhaust air", undefined, "s.3.4"], [4, "EF-1", "a.4", "s.4.2"],
-      [7, "ERW-1", "a.3", undefined], [10, "Return air", undefined, "s.3.3"]]);
-    assert.deepEqual(named(s, 5), [[1, "Outside air", undefined, id(PACKAGED, "oat")],
-      [8, "Discharge air", undefined, "s.3.2"]]);
+    assert.deepEqual(named(s, 0), [[1, "Exhaust Air", undefined, "s.3.4"], [4, "EF-1", "a.4", "s.4.2"],
+      [7, "ERW-1", "a.3", undefined], [10, "Return Air", undefined, "s.3.3"]]);
+    assert.deepEqual(named(s, 5), [[1, "Outside Air", undefined, id(PACKAGED, "oat")],
+      [8, "Discharge Air", undefined, "s.3.2"]]);
   });
 
   test("each stream takes its temperature before and past the wheel", () => {
@@ -1002,7 +1002,7 @@ describe("BlockTileLayout for a plant", () => {
     ];
     const s = plant(others);
     assert.deepEqual(s.tags.filter((t) => t.assetId === undefined && !t.mark).map((t) => [t.label, t.col, t.row]), [
-      ["Supply", 11, 0], ["Differential pressure", 15, 0], ["Return", 11, 4],
+      ["Supply", 11, 0], ["Differential Pressure", 15, 0], ["Return", 11, 4],
     ]);
     assert.deepEqual(placed(s, "probe"), [["probe", 11, 1], ["probe", 11, 3], ["probe", 15, 1]]);
   });

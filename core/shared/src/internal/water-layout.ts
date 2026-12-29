@@ -180,7 +180,7 @@ export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
   probe(supplyTemp, "Supply", 1);
   probe(returnTemp, "Return", ret);
   if (supplyTemp !== undefined || returnTemp !== undefined) col += PROBE_GAP;
-  probe(dp, "Differential pressure", 1);
+  probe(dp, "Differential Pressure", 1);
   if (dp !== undefined) col += PROBE_GAP;
   const end = Math.max(col, start + 2);
   for (let c = start; c < end; c++) pipe("pipe", c, 1);

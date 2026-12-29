@@ -40,8 +40,8 @@ export function assetDetails(proj: Proj, defs: readonly PropDef[], asset: Asset)
 }
 
 /**
- * Return `name` in sentence case: "Variable air volume unit". A
- * word in capitals, such as "VAV", stays so.
+ * Return `name` in sentence case: "Serial number". A word in
+ * capitals, such as "VAV", stays so.
  */
 export function sentenceCase(name: string): string {
   return name.replace(/ ([A-Z][a-z]+)\b/g, (_, word: string) => ` ${word.toLowerCase()}`);

@@ -5,7 +5,6 @@ import type { Asset } from "@astra-obi/shared/model";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { html } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
-import { sentenceCase } from "./asset-details.ts";
 import { equipIcon } from "./equip-icon.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -67,7 +66,7 @@ export interface MorePanel {
  */
 export function assetLists(cx: AppContext, lists: readonly AssetList[], none: string): HTMLElement {
   const types = cx.typeDefs().assetTypes;
-  const typeName = (a: Asset) => sentenceCase(types.find((t) => t.id === a.type)?.name ?? a.type);
+  const typeName = (a: Asset) => types.find((t) => t.id === a.type)?.name ?? a.type;
   const shown = lists.filter((l) => l.assets.length > 0);
   return shown.length === 0 ? html`<p class="live-vals-none">${none}</p>` : html`
     <div class="asset-connections">

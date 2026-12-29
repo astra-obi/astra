@@ -70,7 +70,7 @@ export default class OutsideAirPage extends Page {
         ])}
         <header class="nameplate">
           <div class="nameplate-title">
-            <p class="nameplate-type">${icon(equipIcon(group.assets[0].type))}Outside air</p>
+            <p class="nameplate-type">${icon(equipIcon(group.assets[0].type))}Outside Air</p>
             <h1>${group.name}</h1>
           </div>
         </header>

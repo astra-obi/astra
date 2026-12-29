@@ -6,7 +6,6 @@ import { Page } from "@astra-obi/client/page";
 import { html } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import type { TreeItem } from "@astra-obi/client/tree";
-import { sentenceCase } from "../asset-details.ts";
 import { breadcrumb } from "../breadcrumb.ts";
 import { cardPoints } from "../card-points.ts";
 import { equipTree, treePath } from "../equip-tree.ts";
@@ -81,7 +80,7 @@ export default class GroupPage extends Page {
         </li>`;
     }
     const { run, vals } = cardPoints(asset.type, asset.sourceIds.flatMap((id) => proj.points(id)));
-    const type = sentenceCase(this.cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type);
+    const type = this.cx.typeDefs().assetTypes.find((t) => t.id === asset.type)?.name ?? asset.type;
     return html`
       <li class="group-card">
         ${head(run === undefined ? null : this.#dot(run))}
