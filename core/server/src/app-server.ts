@@ -18,7 +18,7 @@ export class AppServer {
 // Construction
 //////////////////////////////////////////////////////////////////////////
 
-  /** Construct a new AppServer instance. */
+  /** @nodoc Framework use only. */
   constructor(app: AppDef, log: Log) {
     this.app = app;
     this.log = log;

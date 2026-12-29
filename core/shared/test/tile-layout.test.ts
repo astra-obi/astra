@@ -51,7 +51,7 @@ function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav", others:
   fedBy = others.map((o) => o.id), name = "VAV-1", whole = false): Schematic | undefined {
   const proj = testProj(points, type, others, fedBy, name);
   const a = proj.asset("a.1")!;
-  return whole ? new BlockTileLayout().layoutPlant(proj, Systems.of(proj).plantOf(a)!)
+  return whole ? new BlockTileLayout().layoutSystem(proj, Systems.of(proj).systemOf(a)!)
     : new BlockTileLayout().layout(proj, a);
 }
 
@@ -578,7 +578,7 @@ function outsideAir(more = 1, others = OUTSIDE_AIR): Schematic {
   const ahus: Other[] = Array.from({ length: more }, (_, i) => ({ id: `a.${5 + i}`, name: `AHU-${2 + i}`,
     type: "mech.ahu", fedBy: ["a.2"], points: [pt("oad", "outside_damper_cmd")] }));
   const proj = testProj(PACKAGED, "mech.ahu", [...others, ...ahus], ["a.2"], "AHU-1");
-  return new BlockTileLayout().layoutOutsideAir(proj, Systems.of(proj).outsideAir()[0]);
+  return new BlockTileLayout().layoutSystem(proj, Systems.of(proj).systemOf(proj.asset("a.2")!)!);
 }
 
 /** Rows of outside air with a heat wheel. */

@@ -51,7 +51,10 @@ export class TrendFrame {
   /** Interval of the samples results. */
   readonly interval: Exclude<TrendInterval, "auto">;
 
-  /** Agreggate function used to resample results, or "none" for raw data. */
+  /**
+   * Aggregate function used to resample results, or "none" for
+   * raw data.
+   */
   readonly aggregate: Exclude<TrendAggregate, "auto"> | "none";
 
   /** Timestamps for each sample row. */

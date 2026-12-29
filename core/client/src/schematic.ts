@@ -3,10 +3,10 @@
 
 import { airWarmth, drawSchematic, isOn, type Schematic } from "@astra-obi/shared/internal/schematic";
 import { TILE_CELL, type TileSet } from "@astra-obi/shared/internal/tile";
-import { BlockTileLayout } from "@astra-obi/shared/internal/tile-layout";
+import { BlockTileLayout, type TileLayout } from "@astra-obi/shared/internal/tile-layout";
 import type { Asset, Point, PointVal } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
-import { type OutsideAir, type Plant, Systems } from "@astra-obi/shared/systems";
+import { type System, Systems } from "@astra-obi/shared/systems";
 import type { AppContext } from "./app-context.ts";
 import { html, placeUnder } from "./dom.ts";
 import { fetchJson } from "./fetch-json.ts";
@@ -19,7 +19,9 @@ import { icon } from "./icon.ts";
 /**
  * Return a schematic of `asset`: a diagram of the equipment,
  * laid out from its points, with their values kept live through
- * `cx`. Return null if there is no schematic for its type yet.
+ * `cx`. A type with no layout of its own gets a simple one, of
+ * the asset and its main readings in a row, so every type has a
+ * schematic for now. Return `null` if one ever has none.
  *
  *     const elem = schematic(this.cx, asset);
  *     if (elem !== null) this.elem.append(elem);
@@ -37,10 +39,9 @@ import { icon } from "./icon.ts";
  * air at its inlet, and each loop of water under the coil it
  * serves, which takes its water's colour while any of its pumps
  * runs. Each is a link to `opts.href` of the asset it names, if
- * given, or for a loop or outside air, to `opts.groupHref` of
- * its plant or outside air group, if given. Only the mouse can
- * follow these, so a page should list what feeds the asset
- * apart too.
+ * given, or for a loop or outside air, to `opts.systemHref` of
+ * its system, if given. Only the mouse can follow these, so a
+ * page should list what feeds the asset apart too.
  *
  * The drawing is centred in its container, as large as fits up
  * to twice its own size, while its text stays the page's size.
@@ -54,32 +55,24 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
 }
 
 /**
- * Return a schematic of `plant`, one loop of water: what makes
- * the water, then its pumps, each a link to `opts.href` of it,
- * if given, along the supply to a tile of what it serves, and
- * back along the return. It is kept live, and fits, as
- * `schematic` does.
+ * Return a schematic of `system`, kept live, and sized to fit,
+ * as `schematic` does.
  *
- *     const plant = Systems.of(this.cx.proj()).plants()[0];
- *     this.elem.append(plantSchematic(this.cx, plant));
- */
-export function plantSchematic(cx: AppContext, plant: Plant, opts: SchematicOpts = {}): HTMLElement {
-  return live(cx, LAYOUT.layoutPlant(cx.proj(), plant), plant.name, [], opts);
-}
-
-/**
- * Return a schematic of `group`, the fans and heat wheels that
- * bring outside air to air handlers: outside air in, through
- * each in turn, each a link to `opts.href` of it, if given, then
- * a branch to each air handler it serves, named and linked as
- * its assets are. It is kept live, and fits, as `schematic`
- * does.
+ *     const system = Systems.of(this.cx.proj()).systemOf(asset);
+ *     if (system !== undefined) {
+ *       this.elem.append(systemSchematic(this.cx, system));
+ *     }
  *
- *     const group = Systems.of(this.cx.proj()).outsideAir()[0];
- *     this.elem.append(outsideAirSchematic(this.cx, group));
+ * A system with a head, such as an AHU, is drawn as `schematic`
+ * draws its head. A plant is drawn whole: what makes the water,
+ * then its pumps, along the supply to a tile of what it serves,
+ * and back along the return. Outside air comes in through each
+ * of its fans and heat wheels in turn, then branches to each air
+ * handler it serves. Each asset named is a link to `opts.href`
+ * of it, if given.
  */
-export function outsideAirSchematic(cx: AppContext, group: OutsideAir, opts: SchematicOpts = {}): HTMLElement {
-  return live(cx, LAYOUT.layoutOutsideAir(cx.proj(), group), group.name, [], opts);
+export function systemSchematic(cx: AppContext, system: System, opts: SchematicOpts = {}): HTMLElement {
+  return live(cx, LAYOUT.layoutSystem(cx.proj(), system), system.name, system.head?.sourceIds ?? [], opts);
 }
 
 /**
@@ -160,13 +153,13 @@ function live(cx: AppContext, laid: Schematic, label: string, own: readonly stri
 
   loadTiles().then(
     (tiles) => {
-      const { href, groupHref } = opts;
+      const { href, systemHref } = opts;
       const linkHref = href === undefined ? undefined : (id: string, feeds?: string) => {
         const to = proj.asset(id);
         if (to === undefined) return undefined;
-        const systems = Systems.of(proj);
-        const group = feeds === "water" ? systems.plantOf(to) : feeds === "air" ? systems.outsideAirOf(to) : undefined;
-        return group !== undefined && groupHref !== undefined ? groupHref(group) : href(to);
+        const system = feeds === undefined ? undefined : Systems.of(proj).systemOf(to);
+        const whole = system !== undefined && system.head === undefined;
+        return whole && systemHref !== undefined ? systemHref(system) : href(to);
       };
       elem.innerHTML = drawSchematic(laid, tiles, { label, linkHref });
       const svg = elem.querySelector("svg")!;
@@ -191,7 +184,7 @@ function live(cx: AppContext, laid: Schematic, label: string, own: readonly stri
   return elem;
 }
 
-/** Options for `schematic`. */
+/** Options for `schematic` and `systemSchematic`. */
 export interface SchematicOpts {
   /**
    * Return the URL of an asset's page, which a link to what
@@ -201,12 +194,12 @@ export interface SchematicOpts {
   href?: (asset: Asset) => string;
 
   /**
-   * Return the URL of the page of a plant or outside air group,
-   * which a link to a loop of water or to outside air goes to.
-   * Without one, a loop's goes to `href` of what makes its
-   * water, and outside air's to `href` of what feeds the air.
+   * Return the URL of the page of a system with no head, which
+   * a link to a loop of water or to outside air goes to. Without
+   * one, a loop's goes to `href` of what makes its water, and
+   * outside air's to `href` of what feeds the air.
    */
-  groupHref?: (group: Plant | OutsideAir) => string;
+  systemHref?: (system: System) => string;
 }
 
 /**
@@ -672,4 +665,4 @@ const collator = new Intl.Collator(undefined, { numeric: true });
 const LINK_APART = 12;
 
 /** The layout every schematic is laid out by. */
-const LAYOUT = new BlockTileLayout();
+const LAYOUT: TileLayout = new BlockTileLayout();

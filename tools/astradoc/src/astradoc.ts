@@ -23,6 +23,10 @@
 // may follow, such as why. `@nodoc` anywhere else is an error,
 // so one misplaced is not quietly ignored.
 //
+// A private module, one its package doesn't export, is not
+// documented. But what a public module re-exports from it is, as
+// that public module's own, since that is where to import it.
+//
 
 import { SourceMap } from "node:module";
 import { posix } from "node:path";
@@ -61,6 +65,9 @@ export interface SourceModule {
 
   /** Its header comment, as headerDoc() returns it. */
   header: string;
+
+  /** Whether its package doesn't export it; false if not given. */
+  private?: boolean;
 }
 
 /** The docs: each package, with its types. */
@@ -83,6 +90,7 @@ export function makeDocs(pkgs: DocPackageInfo[], modules: SourceModule[]): Docs 
   const packages = pkgs.map((info): DocPackage => {
     const pkg: DocPackage = { ...info, modules: [], types: [] };
     for (const mod of linker.modules.filter((m) => m.src.pkg === info.id)) {
+      const published = linker.published(mod.id);
       const docMod: DocModule = {
         name: importPath(info, mod.src.path),
         file: mod.src.file,
@@ -90,17 +98,19 @@ export function makeDocs(pkgs: DocPackageInfo[], modules: SourceModule[]): Docs 
         types: [],
         members: [],
         reexports: mod.dts.reexports
-          .filter((r) => r.as !== "*")
+          .filter((r) => r.as !== "*" && !published.some((p) => p.decl.name === r.as))
           .map((r) => ({ name: r.as, ref: linker.ref(mod.id, r.as) })),
       };
       checkNodoc(linker, mod.id, mod.dts.decls);
-      for (const d of mod.dts.decls.filter((d) => d.exported && !isNodoc(d.doc))) {
+      for (const p of published) checkNodoc(linker, p.id, [p.decl]);
+      const decls = [...mod.dts.decls.map((decl) => ({ id: mod.id, decl })), ...published];
+      for (const { id, decl: d } of decls.filter(({ decl }) => decl.exported && !isNodoc(decl.doc))) {
         if (d.kind === "function" || d.kind === "const") {
           docMod.members.push({
             name: d.name,
             kind: d.kind,
-            sig: linker.sig(mod.id, d.head),
-            line: linker.line(mod.id, d.at),
+            sig: linker.sig(id, d.head),
+            line: linker.line(id, d.at),
             doc: d.doc,
           });
           continue;
@@ -110,7 +120,7 @@ export function makeDocs(pkgs: DocPackageInfo[], modules: SourceModule[]): Docs 
         if (type !== undefined) {
           throw new Error(`astradoc: two types named ${d.name}, in ${type.module} and ${docMod.name}`);
         }
-        const made = docType(linker, info, mod.id, docMod.name, d);
+        const made = docType(linker, info, id, docMod.name, d);
         types.set(ref, made.type);
         copies.set(ref, made.copy);
         docMod.types.push(d.name);
@@ -316,25 +326,110 @@ interface Module {
   map: SourceMap;
 }
 
+/** A declaration, and the module it is in. */
+interface Declared {
+  /** Id of the module. */
+  id: string;
+
+  /** The declaration. */
+  decl: DtsDecl;
+}
+
 /** What each name means in each module, to link signatures. */
 class Linker {
-  /** Every module, in the order given. */
+  /** Every public module, in the order given. */
   readonly modules: Module[];
 
-  /** Every module, by id. */
+  /**
+   * Every public module, and each private one they re-export
+   * from, by id. No other private module is read.
+   */
   readonly #byId = new Map<string, Module>();
+
+  /**
+   * What each public module re-exports from private ones, by
+   * its id. Each is under the first module to re-export it.
+   */
+  readonly #published = new Map<string, Declared[]>();
+
+  /** Every declaration in `#published`. */
+  readonly #isPublished = new Set<DtsDecl>();
 
   /** Ctor, for `modules`. */
   constructor(modules: SourceModule[]) {
-    this.modules = modules.map((src) => {
-      const id = `${src.pkg}/${src.path}`;
-      try {
-        return { id, src, dts: readDts(src.dts), map: new SourceMap(JSON.parse(src.dtsMap)) };
-      } catch (err) {
-        throw new Error(`astradoc: ${id}.d.ts: ${(err as Error).message}`);
-      }
-    });
+    this.modules = modules.filter((m) => m.private !== true).map(readModule);
     for (const m of this.modules) this.#byId.set(m.id, m);
+
+    // the private modules re-exported from, and any they
+    // re-export from in turn
+    const unread = new Map(modules.filter((m) => m.private === true).map((m) => [`${m.pkg}/${m.path}`, m]));
+    const read = [...this.modules];
+    for (const mod of read) {
+      for (const r of mod.dts.reexports) {
+        const id = moduleId(mod, r.from);
+        const src = id === undefined ? undefined : unread.get(id);
+        if (id === undefined || src === undefined || this.#byId.has(id)) continue;
+        const found = readModule(src);
+        this.#byId.set(id, found);
+        read.push(found);
+      }
+    }
+
+    for (const mod of this.modules) {
+      const found = this.#privateExports(mod).filter(({ decl }) => !this.#isPublished.has(decl));
+      for (const { decl } of found) this.#isPublished.add(decl);
+      this.#published.set(mod.id, found);
+    }
+  }
+
+  /**
+   * Return what public module `id` re-exports from private ones
+   * and documents as its own.
+   */
+  published(id: string): readonly Declared[] {
+    return this.#published.get(id) ?? [];
+  }
+
+  /**
+   * Return what `mod` re-exports that a private module declares.
+   * Throw if it renames one, as its page is by its own name.
+   */
+  #privateExports(mod: Module): Declared[] {
+    return mod.dts.reexports.flatMap((r) => {
+      const from = this.#resolve(mod, r.from);
+      if (from === undefined) return [];
+      const source = this.#byId.get(from)!;
+      if (r.as === "*") {
+        if (source.src.private !== true) return [];
+        return [
+          ...source.dts.decls.filter((d) => d.exported).map((decl) => ({ id: from, decl })),
+          ...this.#privateExports(source),
+        ];
+      }
+      const found = this.#declared(from, r.name, 0);
+      if (found === undefined || this.#byId.get(found.id)!.src.private !== true) return [];
+      if (found.decl.name !== r.as) {
+        throw new Error(`astradoc: ${mod.id} exports ${found.decl.name}, of private ${found.id}, as ${r.as}`);
+      }
+      return [found];
+    });
+  }
+
+  /**
+   * Return what module `id` exports as `name`, following
+   * re-exports; undefined if nothing read declares it.
+   */
+  #declared(id: string, name: string, hops: number): Declared | undefined {
+    const mod = this.#byId.get(id);
+    if (mod === undefined || hops > 20) return undefined;
+    const decl = mod.dts.decls.find((d) => d.exported && d.name === name);
+    if (decl !== undefined) return { id, decl };
+    for (const r of mod.dts.reexports) {
+      const from = r.as === name || r.as === "*" ? this.#resolve(mod, r.from) : undefined;
+      const found = from === undefined ? undefined : this.#declared(from, r.as === "*" ? name : r.name, hops + 1);
+      if (found !== undefined) return found;
+    }
+    return undefined;
   }
 
   /**
@@ -393,7 +488,8 @@ class Linker {
 
   /** Return whether `mod` declares a documented type `name`. */
   #declares(mod: Module, name: string): boolean {
-    return mod.dts.decls.some((d) => d.exported && !isNodoc(d.doc) && d.name === name && isType(d));
+    return mod.dts.decls.some((d) => d.exported && !isNodoc(d.doc) && d.name === name && isType(d)
+      && (mod.src.private !== true || this.#isPublished.has(d)));
   }
 
   /**
@@ -416,20 +512,33 @@ class Linker {
 
   /**
    * Return the id of the module `spec` names, from `mod`;
-   * undefined if not documented.
+   * undefined if it was not read.
    */
   #resolve(mod: Module, spec: string): string | undefined {
-    let id: string;
-    if (spec.startsWith(".")) {
-      id = posix.join(posix.dirname(mod.id), spec);
-    } else if (spec.startsWith("@astra-obi/")) {
-      id = spec.slice("@astra-obi/".length);
-    } else {
-      return undefined;
-    }
-    id = id.replace(/\.(ts|js)$/, "");
-    return this.#byId.has(id) ? id : undefined;
+    const id = moduleId(mod, spec);
+    return id !== undefined && this.#byId.has(id) ? id : undefined;
   }
+}
+
+/** Return module `src`, read. Throw if its .d.ts can't be. */
+function readModule(src: SourceModule): Module {
+  const id = `${src.pkg}/${src.path}`;
+  try {
+    return { id, src, dts: readDts(src.dts), map: new SourceMap(JSON.parse(src.dtsMap)) };
+  } catch (err) {
+    throw new Error(`astradoc: ${id}.d.ts: ${(err as Error).message}`);
+  }
+}
+
+/**
+ * Return the id of the module `spec` names, from `mod`;
+ * undefined if it isn't one of Astra's.
+ */
+function moduleId(mod: Module, spec: string): string | undefined {
+  const id = spec.startsWith(".") ? posix.join(posix.dirname(mod.id), spec)
+    : spec.startsWith("@astra-obi/") ? spec.slice("@astra-obi/".length)
+    : undefined;
+  return id?.replace(/\.(ts|js)$/, "");
 }
 
 /** Return whether doc comment `doc` starts with `@nodoc`. */

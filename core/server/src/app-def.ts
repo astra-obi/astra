@@ -52,7 +52,7 @@ export class AppDef {
 
   /**
    * Path of its app.json `icon`, relative to `dir`, if it has
-   * one: a one-color SVG, which the shell draws in its own colors.
+   * one: an SVG, shown in its own colors.
    */
   readonly icon: string | undefined;
 
@@ -73,9 +73,6 @@ export class AppDef {
    */
   readonly appCss: readonly string[];
 
-  /**
-   * Server-side app instance.
-   * See {@link AppServer}.
-   * */
+  /** @nodoc Server-side app instance. */
   readonly server: AppServer;
 }

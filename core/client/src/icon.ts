@@ -7,7 +7,7 @@
 
 /**
  * Return icon for given `name` as SVG element.  If the name is
- * not found, returns an blank placeholder.
+ * not found, returns a blank placeholder.
  *
  *     button.append(icon("refresh"));
  *

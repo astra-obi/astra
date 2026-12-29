@@ -520,15 +520,14 @@ async function indexHtml(astrad: Astrad, user: User): Promise<string> {
 
   // the import map: the client and shared packages by name, then
   // every module by its canonical URL. The shared package's names
-  // include its folders, "@astra-obi/shared/internal/tile", as its
-  // exports do.
+  // include "@astra-obi/shared/internal/tile", as its exports do.
   const modules = [...urls].filter(([url]) => /\.(ts|js)$/.test(url));
   const byName = (pkg: string, base: string, path: RegExp) => modules
     .filter(([url]) => url.startsWith(base) && path.test(url.slice(base.length)))
     .map(([url, versioned]) => [`${pkg}/${url.slice(base.length, -3)}`, versioned]);
   const imports = Object.fromEntries([
     ...byName("@astra-obi/client", "/static/js/", /^[^/]+\.ts$/),
-    ...byName("@astra-obi/shared", "/static/shared/", /\.ts$/),
+    ...byName("@astra-obi/shared", "/static/shared/", /^(internal\/)?[^/]+\.ts$/),
     ...modules,
   ]);
 

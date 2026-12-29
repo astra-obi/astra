@@ -64,7 +64,7 @@ export class Proj {
     return this.#zones.get(id);
   }
 
-  /** Return a new interator for zones in this project. */
+  /** Return a new iterator for zones in this project. */
   zones(): IteratorObject<Zone> {
     return this.#zones.values();
   }
@@ -83,7 +83,7 @@ export class Proj {
     return this.#spaces.get(id);
   }
 
-  /** Return a new interator for spaces in this project. */
+  /** Return a new iterator for spaces in this project. */
   spaces(): IteratorObject<Space> {
     return this.#spaces.values();
   }
@@ -102,12 +102,12 @@ export class Proj {
     return this.#assets.get(id);
   }
 
-  /** Return a new interator for assets in this project. */
+  /** Return a new iterator for assets in this project. */
   assets(): IteratorObject<Asset> {
     return this.#assets.values();
   }
 
-  /** Return the number of asset in this project. */
+  /** Return the number of assets in this project. */
   assetSize(): number {
     return this.#assets.size;
   }
@@ -121,7 +121,7 @@ export class Proj {
     return this.#sources.get(id);
   }
 
-  /** Return a new interator for sources in this project. */
+  /** Return a new iterator for sources in this project. */
   sources(): IteratorObject<Source> {
     return this.#sources.values();
   }
@@ -140,7 +140,7 @@ export class Proj {
     return this.#sourceMaps.get(id);
   }
 
-  /** Return a new interator for source maps in this project. */
+  /** Return a new iterator for source maps in this project. */
   sourceMaps(): IteratorObject<SourceMap> {
     return this.#sourceMaps.values();
   }
@@ -155,8 +155,8 @@ export class Proj {
 //////////////////////////////////////////////////////////////////////////
 
   /**
-   * Return resolved point list for a given `sourceId`, or
-   * `undefined` if not found.
+   * Return resolved point list for a given `sourceId`; empty if
+   * there is no such source, or it has no source map.
    */
   points(sourceId: string): readonly Point[] {
     let points = this.#points.get(sourceId);

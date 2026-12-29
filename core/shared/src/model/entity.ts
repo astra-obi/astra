@@ -9,7 +9,7 @@
  * Entity is the base class for block model objects in a project.
  */
 export interface Entity {
-  /** Entity id which is unqiue within the parent project. */
+  /** Entity id which is unique within the parent project. */
   id: string;
 
   /** Display name of entity. */

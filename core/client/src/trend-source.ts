@@ -22,12 +22,18 @@ import { dayOf } from "./time.ts";
 // trendSource
 //////////////////////////////////////////////////////////////////////////
 
-/** @nodoc Options for `AppContext.trends`. */
+/** Options for `AppContext.trends`. */
 export interface TrendOpts {
-  /** Interval between samples; defaults to "auto". */
+  /**
+   * Interval between samples, such as "15min". Defaults to
+   * "auto", which picks one for the time range.
+   */
   interval?: TrendInterval;
 
-  /** How samples are aggregated; defaults to "auto". */
+  /**
+   * How samples roll up into each interval, such as "mean" or
+   * "max". Defaults to "auto", which picks one for each point.
+   */
   aggregate?: TrendAggregate;
 }
 

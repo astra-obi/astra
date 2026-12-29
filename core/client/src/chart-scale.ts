@@ -14,7 +14,7 @@ import { addDays, DAY, dayOf, localToUtc, startOfDay, tzOffset } from "./time.ts
 // Ranges
 //////////////////////////////////////////////////////////////////////////
 
-/** @nodoc Named time range: see `Chart`'s `RangePreset`. */
+/** @nodoc Named time range, as `Chart`'s `RangePreset`. */
 export type ScalePreset = "today" | "yesterday" | "week" | "month" | "year";
 
 /**

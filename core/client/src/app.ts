@@ -18,7 +18,7 @@ export class App {
 // Construction
 //////////////////////////////////////////////////////////////////////////
 
-  /** Constructor. */
+  /** @nodoc Framework use only. */
   constructor(info: AppInfo) {
     this.info = info;
   }
@@ -45,7 +45,7 @@ export class App {
   }
 
   /**
-   * Return this app's sidebar, or 'null' for none.
+   * Return this app's sidebar, or `null` for none.
    */
   sidebar(cx: AppContext): HTMLElement | null {
     return null;

@@ -3,7 +3,7 @@
 
 import type { Asset } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import type { OutsideAir, Plant } from "../systems.ts";
+import { type System, Systems } from "../systems.ts";
 import { handlerLayout, outsideAirLayout, terminalLayout } from "./air-layout.ts";
 import { boardLayout } from "./board-layout.ts";
 import type { Schematic } from "./schematic.ts";
@@ -27,16 +27,11 @@ export interface TileLayout {
   layout(proj: Proj, asset: Asset): Schematic | undefined;
 
   /**
-   * Return the schematic of `plant` in `proj`, with none of its
-   * assets marked.
+   * Return the schematic of `system` in `proj`: its head's, if
+   * it has one; or a plant's whole loop, with none of its assets
+   * marked; or outside air, out to the air handlers it serves.
    */
-  layoutPlant(proj: Proj, plant: Plant): Schematic;
-
-  /**
-   * Return the schematic of outside air group `group` in `proj`,
-   * out to the air handlers it serves.
-   */
-  layoutOutsideAir(proj: Proj, group: OutsideAir): Schematic;
+  layoutSystem(proj: Proj, system: System): Schematic;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -51,18 +46,16 @@ export interface TileLayout {
  * own gets a board, so every asset has a schematic.
  */
 export class BlockTileLayout implements TileLayout {
-  layout(proj: Proj, asset: Asset): Schematic | undefined {
+  layout(proj: Proj, asset: Asset): Schematic {
     const layout = LAYOUTS[asset.type] ?? boardLayout;
     const points = asset.sourceIds.flatMap((id) => proj.points(id));
     return layout(proj, asset, points);
   }
 
-  layoutPlant(proj: Proj, plant: Plant): Schematic {
-    return drawPlant(proj, plant);
-  }
-
-  layoutOutsideAir(proj: Proj, group: OutsideAir): Schematic {
-    return outsideAirLayout(proj, group);
+  layoutSystem(proj: Proj, system: System): Schematic {
+    if (system.head !== undefined) return this.layout(proj, system.head);
+    const plant = Systems.of(proj).plants().find((p) => p.id === system.id);
+    return plant === undefined ? outsideAirLayout(proj, system) : drawPlant(proj, plant);
   }
 }
 

@@ -145,6 +145,56 @@ describe("makeDocs", () => {
     });
   });
 
+  describe("private modules", () => {
+    const priv = (path: string, dts: string): SourceModule => ({ ...mod("client", path, dts), private: true });
+    const opts = priv("opts", [
+      "/** Some opts. */",
+      "export interface Opts {",
+      "    kind: Kind;",
+      "}",
+      "/** A kind. */",
+      'export type Kind = "a" | "b";',
+      "/** Make some. */",
+      "export declare function make(): Opts;",
+    ].join("\n"));
+    const uses = [
+      'import type { Kind, Opts } from "./opts.ts";',
+      'export { make, type Opts } from "./opts.ts";',
+      "export declare function use(opts: Opts, kind: Kind): void;",
+    ].join("\n");
+
+    test("what a public module re-exports is documented as its own; the rest is not, nor linked to", () => {
+      const docs = makeDocs(PKGS, [mod("client", "uses", uses), opts]);
+      const [uses1, ...others] = docs.packages[1].modules;
+      assert.deepEqual(others, []);
+      assert.deepEqual([uses1.types, uses1.reexports], [["Opts"], []]);
+      assert.deepEqual(uses1.members.map((m) => [m.name, text(m.sig)]), [
+        ["use", "function use(opts: [Opts→client/Opts], kind: Kind): void"],
+        ["make", "function make(): [Opts→client/Opts]"],
+      ]);
+      const type = docs.types.get("client/Opts")!;
+      assert.deepEqual([type.module, type.file, type.line], ["@astra-obi/client/uses", "core/client/src/opts.ts", 2]);
+      assert.equal(docs.types.has("client/Kind"), false);
+    });
+
+    test("a second module that re-exports it is listed as re-exporting it", () => {
+      const more = mod("client", "more", 'export type { Opts } from "./opts.ts";');
+      const docs = makeDocs(PKGS, [mod("client", "uses", uses), more, opts]);
+      assert.deepEqual(docs.packages[1].modules[1].types, []);
+      assert.deepEqual(docs.types.get("client/Opts")!.reexportedBy, ["@astra-obi/client/more"]);
+    });
+
+    test("one no public module re-exports from is not read", () => {
+      const docs = makeDocs(PKGS, [priv("bad", "export declare enum E {\n}")]);
+      assert.deepEqual(docs.packages[1].modules, []);
+    });
+
+    test("throws if a re-export renames it", () => {
+      const renames = mod("client", "renames", 'export type { Opts as Options } from "./opts.ts";');
+      assert.throws(() => makeDocs(PKGS, [renames, opts]), /exports Opts, of private client\/opts, as Options/);
+    });
+  });
+
   test("leaves out what says @nodoc, and does not link to it", () => {
     const docs = makeDocs(PKGS, [mod("client", "hidden", [
       "/** @nodoc Not the API. */",

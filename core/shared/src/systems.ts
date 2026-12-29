@@ -11,18 +11,20 @@ import type { Proj } from "./proj.ts";
 
 /**
  * How a project's equipment works together, worked out from what
- * feeds what: its plants, which make and pump water; its outside
- * air, the fans and heat wheels that bring air to its air
- * handlers; and what the rest of its equipment hangs under.
+ * feeds what: its systems of air, such as an AHU and its VAVs;
+ * its plants, which make and pump water; and what each piece of
+ * equipment hangs under.
  *
  *     const systems = Systems.of(cx.proj());
- *     for (const plant of systems.plants()) console.log(plant.name);
+ *     for (const s of systems.all()) console.log(s.name);
  *
  * What feeds what mixes air and water: a VAV is fed air by its
  * AHU and hot water by a pump. So a plant is apart from the
  * equipment its water serves, and equipment hangs under what
  * feeds it air, never under a pump. An air handler heads its
- * system, though fans feed it, as people look for it first.
+ * system, though fans feed it, as people look for it first. The
+ * fans and heat wheels that bring it outside air are a system
+ * of their own, as they often serve several air handlers.
  * Nothing needs to be set up for this, but it is only as right
  * as what feeds what.
  */
@@ -47,22 +49,23 @@ export class Systems {
     this.#proj = proj;
     const found: Plant[] = [];
     for (const a of proj.assets().toArray().sort(byName)) {
-      if (!isPlantAsset(a) || this.#plantOf.has(a.id)) continue;
+      if (!isPlantAsset(a) || this.#systemOf.has(a.id)) continue;
       const plant = gather(proj, a);
       found.push(plant);
-      for (const m of [...plant.makers, ...plant.pumps]) this.#plantOf.set(m.id, plant);
+      for (const m of plant.assets) this.#systemOf.set(m.id, plant);
     }
 
     // Each plant's terminals: what feeds nothing and is fed by
     // nothing but it, and isn't an air handler.
     const feeds = new Set(proj.assets().toArray().flatMap((a) => a.fedByAssetIds));
     for (const a of proj.assets().toArray().sort(byName)) {
-      if (this.#plantOf.has(a.id) || HANDLER_TYPES.has(a.type) || feeds.has(a.id)) continue;
-      const plants = new Set(a.fedByAssetIds.map((id) => this.#plantOf.get(id)));
-      const [plant] = plants;
-      if (plants.size !== 1 || plant === undefined) continue;
+      if (this.#systemOf.has(a.id) || HANDLER_TYPES.has(a.type) || feeds.has(a.id)) continue;
+      const by = new Set(a.fedByAssetIds.map((id) => this.#systemOf.get(id)));
+      const plant = by.size === 1 ? found.find((p) => by.has(p)) : undefined;
+      if (plant === undefined) continue;
       plant.terminals.push(a);
-      this.#plantOf.set(a.id, plant);
+      plant.assets.push(a);
+      this.#systemOf.set(a.id, plant);
     }
 
     // Name each plant for its water, and for its first asset too
@@ -77,17 +80,44 @@ export class Systems {
     // Outside air: each set of parts joined by what feeds what,
     // named as plants are.
     const parts = outsideAirParts(proj);
-    const groups: OutsideAir[] = [];
+    const outside: System[] = [];
     for (const a of proj.assets().toArray().sort(byName)) {
-      if (!parts.has(a.id) || this.#airOf.has(a.id)) continue;
-      const group = gatherAir(proj, a, parts);
-      groups.push(group);
-      for (const m of group.assets) this.#airOf.set(m.id, group);
+      if (!parts.has(a.id) || this.#systemOf.has(a.id)) continue;
+      const system = gatherAir(proj, a, parts);
+      outside.push(system);
+      for (const m of system.assets) this.#systemOf.set(m.id, system);
     }
-    for (const g of groups) {
-      if (groups.length > 1) g.name = `Outside Air (${g.assets[0].name})`;
+    for (const s of outside) {
+      if (outside.length > 1) s.name = `Outside Air (${s.assets[0].name})`;
     }
-    this.#outsideAir = groups;
+    this.#outsideParts = new Set(outside.flatMap((s) => s.assets.map((a) => a.id)));
+
+    // Each air handler's system, then what is under it, down to
+    // any air handler it feeds, which heads its own.
+    const headed = new Map<string, System>();
+    for (const a of proj.assets().toArray().sort(byName)) {
+      if (!HANDLER_TYPES.has(a.type)) continue;
+      const system: System = { id: `air:${a.id}`, name: a.name, kind: "air", head: a, assets: [a], serves: [] };
+      headed.set(a.id, system);
+      this.#systemOf.set(a.id, system);
+    }
+    for (const a of proj.assets().toArray().sort(byName)) {
+      const above = this.path(a).findLast((up) => headed.has(up.id));
+      if (above === undefined) continue;
+      const system = headed.get(above.id)!;
+      system.serves.push(a);
+      if (!headed.has(a.id)) this.#systemOf.set(a.id, system);
+    }
+    this.#all = [...outside, ...headed.values(), ...found];
+  }
+
+  /**
+   * Return every system, each named: the outside air, then each
+   * air handler's, then the plants, each by the name of its
+   * first asset.
+   */
+  all(): readonly System[] {
+    return this.#all;
   }
 
   /** Return the plants, each named, by the name of its first asset. */
@@ -96,114 +126,66 @@ export class Systems {
   }
 
   /**
-   * Return the plant `asset` is in, as what makes its water, such
-   * as a boiler, as one of its pumps, or as one of its terminals;
-   * undefined if none.
+   * Return the system `asset` is in; undefined if none. An air
+   * handler is in the one it heads, and a VAV in that of the
+   * nearest air handler above it. A boiler, a pump, or a unit
+   * heater that only one plant feeds is in its plant, and a fan
+   * or heat wheel that brings air to an air handler is in the
+   * outside air. What is under no air handler and in neither of
+   * those, such as a return main, is in none.
    */
-  plantOf(asset: Asset): Plant | undefined {
-    return this.#plantOf.get(asset.id);
+  systemOf(asset: Asset): System | undefined {
+    return this.#systemOf.get(asset.id);
   }
 
   /**
-   * Return the outside air groups, each named, by the name of its
-   * first asset.
-   */
-  outsideAir(): readonly OutsideAir[] {
-    return this.#outsideAir;
-  }
-
-  /**
-   * Return the outside air group `asset` is in, as a fan or heat
-   * wheel that brings air to an air handler; undefined if none.
-   */
-  outsideAirOf(asset: Asset): OutsideAir | undefined {
-    return this.#airOf.get(asset.id);
-  }
-
-  /**
-   * Return the outside air assets air goes through on its way to
-   * air handler `asset`, in that order, such as an outside air
-   * fan then a heat wheel; empty if no outside air feeds it. It
-   * follows the outside air up from `asset`, by each asset's
-   * first feed that brings it outside air, so a relief fan,
-   * which takes air the other way, is never in it.
+   * @nodoc Return the outside air assets air goes through on
+   * its way to air handler `asset`, in that order, such as an
+   * outside air fan then a heat wheel; empty if no outside air
+   * feeds it. It follows the outside air up from `asset`, by
+   * each asset's first feed that brings it outside air, so a
+   * relief fan, which takes air the other way, is never in it.
    */
   outsideAirTo(asset: Asset): Asset[] {
     const chain: Asset[] = [];
-    const parts = new Set(this.#airOf.keys());
-    for (let a = airFeed(this.#proj, asset, parts); a !== undefined && !chain.some((c) => c.id === a!.id);
-      a = airFeed(this.#proj, a, parts)) {
+    for (let a = airFeed(this.#proj, asset, this.#outsideParts); a !== undefined && !chain.some((c) => c.id === a!.id);
+      a = airFeed(this.#proj, a, this.#outsideParts)) {
       chain.unshift(a);
     }
     return chain;
   }
 
   /**
-   * Return what brings the building's air back to `asset`, as a
-   * return main does to an AHU or a heat wheel's other side: the
-   * first that feeds it that `isReturn` says does; undefined if
-   * none.
+   * @nodoc Return what brings the building's air back to
+   * `asset`, as a return main does to an AHU or a heat wheel's
+   * other side: the first that feeds it whose `air_stream` is
+   * "return", and that isn't an air handler; undefined if none.
    */
   returnAirTo(asset: Asset): Asset | undefined {
     return asset.fedByAssetIds.flatMap((id) => this.#proj.asset(id) ?? []).find(isReturn);
   }
 
   /**
-   * Return true if `asset` brings the building's air back to
-   * what it feeds, as a return main does: its `air_stream` is
-   * "return", and it isn't an air handler. It is in no outside
-   * air group, though it feeds a heat wheel's other side.
-   */
-  isReturn(asset: Asset): boolean {
-    return isReturn(asset);
-  }
-
-  /**
-   * Return the plant or outside air group `asset` is in;
-   * undefined if neither.
-   */
-  groupOf(asset: Asset): Plant | OutsideAir | undefined {
-    return this.plantOf(asset) ?? this.outsideAirOf(asset);
-  }
-
-  /**
-   * Return true if `asset` conditions air and so heads a system,
-   * as an AHU, RTU, or heat pump does.
-   */
-  isHandler(asset: Asset): boolean {
-    return HANDLER_TYPES.has(asset.type);
-  }
-
-  /**
-   * Return true if `asset` takes air out of the building for a
-   * local load: a fan whose `air_stream` is "exhaust", or a
-   * kitchen or fume hood. A relief fan is not, as it balances the
-   * outside air an air handler takes in.
-   */
-  isExhaust(asset: Asset): boolean {
-    return EXHAUST_TYPES.has(asset.type) || (asset.type === "mech.fan" && asset.props.air_stream === "exhaust");
-  }
-
-  /**
    * Return what `asset` hangs under in its system: the first
    * asset that feeds it air, or else the first that feeds it
    * anything but water; undefined if none does, or if it is in a
-   * plant or outside air group. A VAV hangs under its AHU, never
+   * plant or the outside air. A VAV hangs under its AHU, never
    * under the pump that feeds its reheat, and an AHU under
    * nothing, though an outside air fan or return main feeds it.
    */
   parent(asset: Asset): Asset | undefined {
-    if (this.groupOf(asset) !== undefined) return undefined;
+    const system = this.systemOf(asset);
+    if (system !== undefined && system.head === undefined) return undefined;
     const feeders = asset.fedByAssetIds.flatMap((id) => this.#proj.asset(id) ?? [])
-      .filter((a) => !isPlantAsset(a) && !this.#airOf.has(a.id) && !isReturn(a));
+      .filter((a) => !isPlantAsset(a) && !this.#outsideParts.has(a.id) && !isReturn(a));
     return feeders.find((a) => loopOf(this.#proj, a) === "air") ?? feeders[0];
   }
 
   /**
    * Return the assets above `asset` in its system, top first:
    * what it hangs under, what that hangs under, and so on; empty
-   * if it hangs under nothing, as an asset in a plant or outside
-   * air group doesn't.
+   * if it hangs under nothing, as an asset in a plant or the
+   * outside air doesn't.
    */
   path(asset: Asset): Asset[] {
     const path: Asset[] = [];
@@ -216,10 +198,60 @@ export class Systems {
   }
 
   readonly #proj: Proj;
+  readonly #all: System[];
   readonly #plants: Plant[];
-  readonly #plantOf = new Map<string, Plant>();
-  readonly #outsideAir: OutsideAir[];
-  readonly #airOf = new Map<string, OutsideAir>();
+  readonly #outsideParts: ReadonlySet<string>;
+  readonly #systemOf = new Map<string, System>();
+}
+
+//////////////////////////////////////////////////////////////////////////
+// System
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Equipment that works together to move air or water, and what
+ * it serves. There are three sorts:
+ *
+ * - An air handler, its `head`, which serves what hangs under
+ *   it, such as an AHU and its VAVs.
+ * - Outside air: the fans, heat wheels, and such that bring
+ *   outside air to the air handlers they serve. It has no head.
+ * - A loop of water, which is a `Plant`. It has no head either.
+ */
+export interface System {
+  /**
+   * Id of the system, made from its first asset's: "air:a.3", or
+   * "plant:a.34" for a plant.
+   */
+  id: string;
+
+  /**
+   * Name of the system: its head's, such as "AHU-1"; "Outside
+   * Air"; or a plant's water, such as "Hot Water". If two would
+   * be named the same, each of those with no head has its first
+   * asset's name too: "Outside Air (OAF-1)".
+   */
+  name: string;
+
+  /** What it moves. */
+  kind: "air" | "water";
+
+  /** Air handler that heads it, if one does. */
+  head?: Asset;
+
+  /**
+   * Its own equipment: its head; or for outside air, each fan
+   * and such, in the order air goes through them; or for a
+   * plant, what makes its water, its pumps, then its terminals.
+   */
+  assets: Asset[];
+
+  /**
+   * Equipment it serves, by name. An air handler that another
+   * one feeds is here, but what hangs under it is in its own
+   * system. A plant's terminals are here too.
+   */
+  serves: Asset[];
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -227,18 +259,12 @@ export class Systems {
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * A loop of water and the assets on it: what makes its water,
- * such as boilers, and the pumps that move it.
+ * A system of water: one loop, with what makes its water, such
+ * as boilers, and the pumps that move it.
  */
-export interface Plant {
-  /** Id of the plant, made from its first asset's: "plant:a.34". */
-  id: string;
-
-  /**
-   * Name of the plant, for its water: "Hot Water", or "Hot Water
-   * (B-3)" if the project has another.
-   */
-  name: string;
+export interface Plant extends System {
+  /** What it moves, always water. */
+  kind: "water";
 
   /** Water it carries, if known. */
   loop?: PlantLoop;
@@ -254,42 +280,10 @@ export interface Plant {
    * isn't an air handler, such as unit heaters, by name.
    */
   terminals: Asset[];
-
-  /** What its water serves, its terminals too, by name. */
-  loads: Asset[];
 }
 
 /** Water a plant carries. */
 export type PlantLoop = "hot" | "chilled" | "condenser";
-
-//////////////////////////////////////////////////////////////////////////
-// OutsideAir
-//////////////////////////////////////////////////////////////////////////
-
-/**
- * The fans, heat wheels, and such that bring outside air to air
- * handlers, joined by what feeds what: an outside air fan and
- * the heat wheel it feeds, which feeds two AHUs.
- */
-export interface OutsideAir {
-  /** Id of the group, made from its first asset's: "air:a.32". */
-  id: string;
-
-  /**
-   * Name of the group: "Outside Air", or "Outside Air (OAF-1)" if
-   * the project has another.
-   */
-  name: string;
-
-  /**
-   * Its assets, in the order air goes through them, such as its
-   * fan, then its heat wheel.
-   */
-  assets: Asset[];
-
-  /** Air handlers it feeds, by name. */
-  serves: Asset[];
-}
 
 //////////////////////////////////////////////////////////////////////////
 // Support
@@ -320,10 +314,11 @@ const AWAY_STREAMS: ReadonlySet<string> = new Set(["relief", "exhaust", "return"
  */
 const WHEEL_TYPES: ReadonlySet<string> = new Set(["mech.heat_wheel", "mech.erv", "mech.hrv"]);
 
-/** Types of asset that are exhaust whatever their props. */
-const EXHAUST_TYPES: ReadonlySet<string> = new Set(["mech.kitchen_hood", "mech.fume_hood"]);
-
-/** Return true if `a` is return air, as `Systems.isReturn` says. */
+/**
+ * Return true if `a` brings the building's air back to what it
+ * feeds, as a return main does: its `air_stream` is "return",
+ * and it isn't an air handler.
+ */
 function isReturn(a: Asset): boolean {
   return a.props.air_stream === "return" && !HANDLER_TYPES.has(a.type);
 }
@@ -384,11 +379,13 @@ function gather(proj: Proj, start: Asset): Plant {
   return {
     id: `plant:${first.id}`,
     name: "",
+    kind: "water",
     ...loop === undefined ? {} : { loop },
+    assets: [...sorted(makers), ...sorted(pumps)],
     makers: sorted(makers),
     pumps: sorted(pumps),
     terminals: [],
-    loads: assets.filter((a) => !has(a.id) && a.fedByAssetIds.some(has)).sort(byName),
+    serves: assets.filter((a) => !has(a.id) && a.fedByAssetIds.some(has)).sort(byName),
   };
 }
 
@@ -421,8 +418,8 @@ function outsideAirParts(proj: Proj): Set<string> {
 }
 
 /**
- * Return the outside air group of `start`, one of `parts`, named
- * "Outside Air".
+ * Return the outside air system `start` is in, one of `parts`,
+ * named "Outside Air".
  *
  * It takes in each of `parts` that feeds or is fed by one that
  * is in, until no more join, then puts them in the order air
@@ -431,7 +428,7 @@ function outsideAirParts(proj: Proj): Set<string> {
  * then the rest, such as a relief fan, by name where the order
  * doesn't say.
  */
-function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): OutsideAir {
+function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): System {
   const assets = proj.assets().toArray().filter((a) => parts.has(a.id)).sort(byName);
   const ins = new Set([start.id]);
   for (let grew = true; grew;) {
@@ -468,5 +465,5 @@ function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): Outsid
 
   const serves = proj.assets().toArray()
     .filter((a) => HANDLER_TYPES.has(a.type) && a.fedByAssetIds.some((id) => ins.has(id))).sort(byName);
-  return { id: `air:${ordered[0].id}`, name: "Outside Air", assets: ordered, serves };
+  return { id: `air:${ordered[0].id}`, name: "Outside Air", kind: "air", assets: ordered, serves };
 }

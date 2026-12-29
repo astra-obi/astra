@@ -20,9 +20,10 @@
 // that commit's.
 //
 // A package's public modules are those its package.json
-// "exports" names, other than under "./internal/": only they are
-// documented. An export's path is its module's path in src/:
-// "./log" is src/log.ts, so a module is named by either.
+// "exports" names, other than under "./internal/". Only they are
+// documented, with what they re-export from the rest. An
+// export's path is its module's path in src/: "./log" is
+// src/log.ts, so a module is named by either.
 //
 // --release makes these errors: a release's docs must be of a
 // tag, matching each package's version, and nothing else.
@@ -91,7 +92,7 @@ try {
     const emitted = join(tmp, p.id);
     emitDts(p.config, emitted);
     const all = await readModules(p.id, join(emitted, "core", p.id, "src"));
-    modules.push(...all.filter((m) => isPublic(exports.get(p.id)!, m.path)));
+    modules.push(...all.map((m) => ({ ...m, private: !isPublic(exports.get(p.id)!, m.path) })));
   }
   const docs = makeDocs(infos, modules);
 
@@ -151,14 +152,10 @@ async function readModules(pkg: string, dir: string): Promise<SourceModule[]> {
 /**
  * Return whether module `path` ("store/store") is public by
  * package `exports`: exported at its own path, other than under
- * "./internal/", and not in a package's own `src/internal/`.
- * Throw if one is exported at another path, which the links, by
- * import path, would miss.
+ * "./internal/". Throw if one is exported at another path, which
+ * the links, by import path, would miss.
  */
 function isPublic(exports: Record<string, string>, path: string): boolean {
-  if (path.startsWith("internal/")) {
-    return false;
-  }
   const file = `./src/${path}.ts`;
   for (const [key, target] of Object.entries(exports)) {
     const [pre, post] = target.split("*");

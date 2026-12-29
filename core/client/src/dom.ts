@@ -163,9 +163,14 @@ function nodes(v: Value): Node[] {
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * @nodoc Place a popover under its button each time it opens,
- * aligned to the button's left or right edge, moved to fit the
- * viewport.
+ * Place `popover` under `button` each time it opens, with their
+ * left or right edges in line, as `align` says. If it doesn't
+ * fit under the button, it goes above it, and it moves in from
+ * the edges of the window. Call this once for each popover:
+ *
+ *     const button = html`<button popovertarget="more">More</button>`;
+ *     const popup = html`<div id="more" popover>Details</div>`;
+ *     placeUnder(popup, button, "left");
  */
 export function placeUnder(popover: HTMLElement, button: Element, align: "left" | "right"): void {
   place(popover, button, align, "under");

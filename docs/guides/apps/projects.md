@@ -120,21 +120,33 @@ override render(): HTMLElement {
 
 Fed by mixes air and water: a VAV is fed air by its AHU, and hot water by a
 pump. To see how equipment works together, `Systems` from
-`@astra-obi/shared/systems` works it out from fed by. Its plants each group
-what makes a loop's water, such as boilers, with the pumps that move it, the
-unit heaters and such that only it serves, and what else it serves. Its
-outside air groups each hold the fans and heat wheels that bring air to air
-handlers. Other equipment hangs under what feeds it air, never under a pump,
-and an air handler heads its own system:
+`@astra-obi/shared/systems` works it out from fed by. Each {@link System} has
+a name, its own equipment in `assets`, and the equipment it `serves`. There
+are three sorts:
+
+- An air handler, such as an AHU, is a system with what it feeds, such as its
+  VAVs. The air handler is also the system's `head`.
+- The fans and heat wheels that bring outside air to the air handlers are a
+  system named Outside Air. It has no `head`.
+- A loop of water is a {@link Plant}. It has what makes its water, such as
+  boilers, the pumps that move it, and the unit heaters and such that only it
+  serves. It has no `head` either.
+
+Equipment hangs under what feeds it air, never under a pump, and an air
+handler is at the top of its own system:
 
 ```ts
 import { Systems } from "@astra-obi/shared/systems";
 
 const systems = Systems.of(proj);
+for (const system of systems.all()) {
+  console.log(system.name, system.serves.map((a) => a.name));
+}
 for (const plant of systems.plants()) {
   console.log(plant.name, plant.pumps.map((a) => a.name));
 }
-const path = systems.path(vav);   // the AHU above it
+const system = systems.systemOf(vav);   // its AHU's
+const path = systems.path(vav);         // the AHU above it
 ```
 
 Nothing needs to be set up for this, but it is only as right as fed by.

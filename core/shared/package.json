@@ -4,6 +4,12 @@
   "type": "module",
   "description": "Astra code shared by the browser and the server",
   "exports": {
-    "./*": "./src/*.ts"
+    "./model": "./src/model.ts",
+    "./proj": "./src/proj.ts",
+    "./systems": "./src/systems.ts",
+    "./trend-frame": "./src/trend-frame.ts",
+    "./type-defs": "./src/type-defs.ts",
+    "./tz": "./src/tz.ts",
+    "./internal/*": "./src/internal/*.ts"
   }
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Page } from "@astra-obi/client/page";
-import { plantSchematic } from "@astra-obi/client/schematic";
+import { systemSchematic } from "@astra-obi/client/schematic";
 import { html } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import { type Plant, Systems } from "@astra-obi/shared/systems";
@@ -43,11 +43,10 @@ export default class PlantPage extends Page {
     const cx = this.cx;
     const proj = cx.proj();
     const plant = this.#plant!;
-    const members = [...plant.makers, ...plant.pumps, ...plant.terminals];
-    const serves = plant.loads;
-    const drawn = plantSchematic(cx, plant, { href: (a) => cx.pageUrl(a.id) });
+    const { assets, serves } = plant;
+    const drawn = systemSchematic(cx, plant, { href: (a) => cx.pageUrl(a.id) });
     const more = cardMore([
-      { name: "Equipment", icon: "box-multiple", count: members.length, make: () => assetLists(cx, [
+      { name: "Equipment", icon: "box-multiple", count: assets.length, make: () => assetLists(cx, [
         { title: "Makes the water", assets: plant.makers },
         { title: "Pumps", assets: plant.pumps },
         { title: "Terminals", assets: plant.terminals },
@@ -66,7 +65,7 @@ export default class PlantPage extends Page {
         ${breadcrumb([{ label: "Equipment", href: cx.pageUrl() }, { label: plant.name }])}
         <header class="nameplate">
           <div class="nameplate-title">
-            <p class="nameplate-type">${icon(equipIcon(members[0].type))}Plant</p>
+            <p class="nameplate-type">${icon(equipIcon(assets[0].type))}Plant</p>
             <h1>${plant.name}</h1>
           </div>
         </header>

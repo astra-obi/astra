@@ -173,7 +173,7 @@ bands: [{ from: "s.3.14", to: "s.3.15" }],
 
 `cx.trends()` picks how far apart samples are for the range, and how to roll
 them up. Give `interval`, such as `15min` or `1hr`, and `aggregate`, such as
-`mean`, `max`, or `sum`, to choose:
+`mean`, `max`, or `sum`, to choose (see {@link TrendOpts}):
 
 ```ts
 const usage = this.cx.trends(["s.7.2"], { interval: "1day", aggregate: "sum" });
@@ -214,11 +214,12 @@ The drawing links to what feeds the equipment. `href` returns the URL for
 each link, here the bin of the feed's type. Without it, the drawing only
 names what feeds it.
 
-Two more functions draw the groups that {@link Systems} finds, which
-{@link guides/apps/projects#how-they-connect} describes. `plantSchematic()`
-draws a water loop, and `outsideAirSchematic()` draws the fans and heat wheels
-that bring in outside air. For a link to one of those groups, give
-`groupHref` too, if your app has a page for it.
+`systemSchematic()` draws one of the systems that {@link Systems} finds, which
+{@link guides/apps/projects#how-they-connect} describes. For a system with a
+`head`, such as an AHU, it draws the head. For a plant it draws the whole
+water loop, and for outside air, each fan and heat wheel on the way to the air
+handlers. Those two have no `head`, so if your app has a page for them, give
+`systemHref` too, for the links to them.
 
 A drawing is laid out by general rules from the model, so it shows how the
 equipment works, not exactly how it was built.

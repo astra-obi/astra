@@ -1,48 +1,59 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-//
-// Log: Astra's terminal output. Callers say what a line is (info, ok, warn,
-// err, a block of props); Log decides how it looks. Colors come from Node's
-// util.styleText: on only for a terminal, and off with NO_COLOR (FORCE_COLOR
-// turns them on). Works in Windows 10+ terminals too.
-//
-
 import { styleText } from "node:util";
 
+//////////////////////////////////////////////////////////////////////////
+// Log
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Astra's log, which writes to the terminal. Callers say what a
+ * line is, such as a warning, and the log decides how it looks.
+ *
+ * Colors show only in a terminal. The `NO_COLOR` environment
+ * variable turns them off, and `FORCE_COLOR` turns them on.
+ */
 export class Log {
   /** The name each line starts with, such as "astra" or an app's id. */
   readonly name: string;
 
+  /** @nodoc Framework use only. */
   constructor(name: string) {
     this.name = name;
   }
 
-  /** A line of information. */
+  /** Write a line of information. */
   info(msg: string): void {
     console.log(`${this.name} ${msg}`);
   }
 
-  /** A line saying something worked, such as "listening on ...". */
+  /** Write that something worked, such as "listening on ...". */
   ok(msg: string): void {
     console.log(styleText("green", `${this.name} ${msg}`));
   }
 
-  /** Something wrong that Astra carries on past. */
+  /**
+   * Write a warning: something wrong that Astra carries on past.
+   */
   warn(msg: string): void {
     console.error(styleText("yellow", `${this.name}: ${msg}`, { stream: process.stderr }));
   }
 
-  /** Something that failed; `err`, if given, adds its message. */
+  /**
+   * Write that something failed, with the message of `err`, if
+   * given.
+   */
   err(msg: string, err?: unknown): void {
     const why = err === undefined ? "" : `: ${err instanceof Error ? err.message : String(err)}`;
     console.error(styleText("red", `${this.name}: ${msg}${why}`, { stream: process.stderr }));
   }
 
   /**
-   * A titled block of name/value lines, with the names lined
-   * up. Give `props` as pairs to keep their order: an object
-   * puts number-like names, such as project ids, first, sorted.
+   * Write a titled block of name/value lines, with the names
+   * lined up. Give `props` as pairs to keep their order: an
+   * object puts number-like names, such as project ids, first,
+   * sorted.
    */
   props(title: string, props: Record<string, string> | readonly (readonly [string, string])[]): void {
     console.log(styleText("bold", `${this.name} ${title}:`));

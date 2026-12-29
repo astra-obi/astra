@@ -6,10 +6,11 @@ import { Page } from "@astra-obi/client/page";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import type { TreeItem } from "@astra-obi/client/tree";
-import { Systems } from "@astra-obi/shared/systems";
+import { type System, Systems } from "@astra-obi/shared/systems";
 import { equipIcon, equipKind, type EquipKind } from "../equip-icon.ts";
 import { equipTree } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
+import { outsideAir } from "../system-group.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // EquipPage
@@ -19,9 +20,9 @@ import { equipUrl } from "../equip-url.ts";
  * The Equipment home page: an overview of the project's
  * equipment. Its header counts it, over a bar of its mix by
  * kind; a tile per kind counts that kind and opens a popup
- * listing it by type, with a link to each; then each outside
- * air group, each system, from its top, and each plant, with the
- * kinds of equipment it is made of.
+ * listing it by type, with a link to each; then the outside
+ * air, each system, from its top, and each plant, with the kinds
+ * of equipment it is made of.
  *
  * It will grow into an overview of what needs attention.
  */
@@ -41,7 +42,7 @@ export default class EquipPage extends Page {
     const kinds = byKind(assets);
     const systems = equipTree(this.cx.proj(), (id) => this.cx.pageUrl(id))
       .flatMap((item) => item.children).filter((item) => item.group !== true && item.children.length > 0);
-    const air = Systems.of(this.cx.proj()).outsideAir();
+    const air = outsideAir(this.cx.proj());
     const plants = Systems.of(this.cx.proj()).plants();
     const total = systems.length + air.length + plants.length;
     return html`
@@ -62,10 +63,9 @@ export default class EquipPage extends Page {
           <section>
             <h2 class="astra-overline">Systems</h2>
             <ul class="equip-systems">
-              ${air.map((g) => this.#group(g.name, g.assets, g.serves, equipUrl(this.cx, g.id)))}
+              ${air.map((s) => this.#group(s))}
               ${systems.map((s) => this.#system(s))}
-              ${plants.map((p) => this.#group(p.name, [...p.makers, ...p.pumps, ...p.terminals],
-                p.loads, equipUrl(this.cx, p.id)))}
+              ${plants.map((p) => this.#group(p))}
             </ul>
           </section>`}
       </div>`;
@@ -126,24 +126,23 @@ export default class EquipPage extends Page {
   }
 
   /**
-   * Return the plant or outside air group `name`, of `members`
-   * and serving `serves`: the icon of its first member, its name,
-   * a link to `href`, then a chip per kind of equipment in it,
-   * and how many pieces it has.
+   * Return plant or outside air `system`: the icon of its first
+   * asset, its name, a link to its page, then a chip per kind of
+   * equipment in it, and how many pieces it has.
    */
-  #group(name: string, members: readonly Asset[], serves: readonly Asset[], href: string): HTMLElement {
-    const first = members[0];
+  #group(system: System): HTMLElement {
+    const { assets, serves } = system;
     return html`
       <li class="equip-system">
-        <span class="equip-system-icon">${icon(equipIcon(first.type))}</span>
+        <span class="equip-system-icon">${icon(equipIcon(assets[0].type))}</span>
         <div class="equip-system-title">
-          <a href="${href}">${name}</a>
+          <a href="${equipUrl(this.cx, system.id)}">${system.name}</a>
           <span>Serves ${count(serves.length, "piece", "pieces")} of equipment</span>
         </div>
         <ul class="equip-system-mix">
-          ${byKind(members).map((k) => html`<li title="${k.kind.label}">${icon(k.kind.icon)}${k.assets.length}</li>`)}
+          ${byKind(assets).map((k) => html`<li title="${k.kind.label}">${icon(k.kind.icon)}${k.assets.length}</li>`)}
         </ul>
-        <span class="equip-system-size">${count(members.length, "piece", "pieces")}</span>
+        <span class="equip-system-size">${count(assets.length, "piece", "pieces")}</span>
       </li>`;
   }
 

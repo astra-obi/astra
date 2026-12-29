@@ -22,6 +22,6 @@ export interface AppInfo {
   /** App version. */
   readonly version: string;
 
-  /** URL of the app's `app` module. */
+  /** @nodoc URL of the app's `app` module. */
   readonly appJs: string;
 }

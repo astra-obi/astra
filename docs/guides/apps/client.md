@@ -238,6 +238,23 @@ import { icon } from "@astra-obi/client/icon";
 const button = html`<button type="button">${icon("refresh")} Refresh</button>`;
 ```
 
+## Popups
+
+A popup is an element with the browser's own `popover` attribute, which a
+button opens by its id. `placeUnder()` puts it under its button each time it
+opens, and keeps it inside the window:
+
+```ts
+import { html, placeUnder } from "@astra-obi/client/dom";
+
+const button = html`<button type="button" popovertarget="bin-info">Details</button>`;
+const popup = html`<div id="bin-info" popover>12 pieces of equipment</div>`;
+placeUnder(popup, button, "left");
+```
+
+Put both in the page. The last argument says which edges line up, `left` or
+`right`.
+
 ## Styles
 
 Stylesheets listed in `app_css` load with the app. Each of its pages and
@@ -287,22 +304,22 @@ These are the modules a client side can import:
 | ------------------------------- | ---------------------------------------------------------------------- |
 | `@astra-obi/client/app`         | {@link App}                                                            |
 | `@astra-obi/client/app-route`   | {@link AppRoute}                                                       |
-| `@astra-obi/client/app-context` | {@link AppContext}, the context, `this.cx`                             |
+| `@astra-obi/client/app-context` | {@link AppContext}, `this.cx`; {@link WatchOpts}, {@link TrendOpts}    |
 | `@astra-obi/client/app-info`    | {@link AppInfo}, as in `cx.app` and `cx.apps`                          |
 | `@astra-obi/client/user-info`   | {@link UserInfo}, as in `cx.user`                                      |
 | `@astra-obi/client/page`        | {@link Page}                                                           |
-| `@astra-obi/client/dom`         | {@link html}                                                           |
+| `@astra-obi/client/dom`         | {@link html}, {@link placeUnder}                                       |
 | `@astra-obi/client/tree`        | {@link Tree}, {@link TreeItem}, {@link TreeOpts}                       |
 | `@astra-obi/client/icon`        | {@link icon}                                                           |
 | `@astra-obi/client/format-prop` | {@link formatProp}, a prop's value as text to show                     |
 | `@astra-obi/client/chart`       | {@link Chart}, {@link ChartOpts}, {@link SeriesOpts}                   |
-| `@astra-obi/client/schematic`   | {@link schematic}, {@link plantSchematic}, {@link outsideAirSchematic} |
+| `@astra-obi/client/schematic`   | {@link schematic}, {@link systemSchematic}                             |
 | `@astra-obi/client/series`      | {@link Series}, {@link SeriesSource}, {@link TimeRange}                |
 | `@astra-obi/client/fetch-json`  | {@link HttpError}, as `cx.fetchJson()` throws                          |
 | `@astra-obi/shared/proj`        | {@link Proj}, the project                                              |
 | `@astra-obi/shared/model`       | {@link Space}, {@link Zone}, {@link Asset}, {@link Point}, ...         |
 | `@astra-obi/shared/type-defs`   | {@link TypeDefs}, as `cx.typeDefs()` returns                           |
-| `@astra-obi/shared/systems`     | {@link Systems}, {@link Plant}, {@link OutsideAir}                     |
+| `@astra-obi/shared/systems`     | {@link Systems}, {@link System}, {@link Plant}                         |
 | `@astra-obi/shared/tz`          | {@link ianaTz}, a project's `tz` as `Intl` expects it                  |
 
 The `@astra-obi/shared` modules work on the server side too. Every type has

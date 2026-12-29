@@ -452,7 +452,7 @@ export type SeriesPlot = "line" | "step" | "area";
  * "yesterday", or the last 7, 30, or 365 days including today:
  * "week", "month", or "year".
  */
-export type RangePreset = ScalePreset;
+export type RangePreset = "today" | "yesterday" | "week" | "month" | "year";
 
 //////////////////////////////////////////////////////////////////////////
 // Support

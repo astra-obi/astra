@@ -10,8 +10,8 @@ import type { Props } from "./props.ts";
 /**
  * Point models the resolved point on a `Source`. Sources define
  * points using a reusable `SourceMap`.  The `Point` echos most
- * of what the source map has defined, but will add the resovled
- * qualfied point `id`, eg: `s.1.3`
+ * of what the source map has defined, but will add the resolved
+ * qualified point `id`, eg: `s.1.3`
  */
 export interface Point {
   /** Resolved point id on parent source, eg: "s.1.2". */
@@ -70,7 +70,7 @@ export interface Point {
 
 /** An enumerated state value for a `bool` or `enum` point. */
 export interface EnumState {
-  /** Ordingal value of state. */
+  /** Ordinal value of state. */
   val: number;
 
   /** Human readable name of state, eg: "Occupied", "On". */

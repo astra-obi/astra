@@ -12,10 +12,19 @@
  * have types but no props; sources have neither.
  */
 export interface TypeDefs {
-  zoneTypes:  TypeDef[];
+  /** Types of zone, such as "hvac". */
+  zoneTypes: TypeDef[];
+
+  /** Types of space, such as "room". */
   spaceTypes: TypeDef[];
+
+  /** Props a space can have. */
   spaceProps: PropDef[];
+
+  /** Types of asset, such as "mech.vav". */
   assetTypes: TypeDef[];
+
+  /** Props an asset can have, such as "manufacturer". */
   assetProps: PropDef[];
 }
 

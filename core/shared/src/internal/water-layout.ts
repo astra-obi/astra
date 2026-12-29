@@ -33,7 +33,8 @@ import type { PlacedTag, PlacedTile, Schematic } from "./schematic.ts";
  * runs.
  */
 export function plantLayout(proj: Proj, asset: Asset, _points: readonly Point[]): Schematic {
-  return drawPlant(proj, Systems.of(proj).plantOf(asset)!, asset);
+  const plant = Systems.of(proj).plants().find((p) => p.assets.some((a) => a.id === asset.id));
+  return drawPlant(proj, plant!, asset);
 }
 
 /**
@@ -186,7 +187,7 @@ export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
   for (let c = start; c < end; c++) pipe("pipe", c, 1);
   pipe("pipe-elbow", end, 1);
   for (let row = 2; row < ret; row++) {
-    if (row === deep + 1 && plant.loads.length > 0) {
+    if (row === deep + 1 && plant.serves.length > 0) {
       tiles.push({ tile: "load", col: end, row, turn: 0, tone: water ?? "run", runs, slots: {} });
     } else {
       pipe("pipe", end, row, 90);
@@ -197,9 +198,9 @@ export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
 
   // What the loop serves, beside the end, half way down.
   let cols = end + 1;
-  if (plant.loads.length > 0) {
-    tiles.push({ tile: "loads", col: cols, row: deep + 1, turn: 0, label: sayLoads(plant.loads),
-      assetIds: plant.loads.map((a) => a.id), slots: {} });
+  if (plant.serves.length > 0) {
+    tiles.push({ tile: "loads", col: cols, row: deep + 1, turn: 0, label: sayLoads(plant.serves),
+      assetIds: plant.serves.map((a) => a.id), slots: {} });
     cols += LOADS_COLS;
   }
 

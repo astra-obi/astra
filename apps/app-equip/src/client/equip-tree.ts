@@ -5,7 +5,9 @@ import type { Asset } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
 import { Systems } from "@astra-obi/shared/systems";
 import type { TreeItem } from "@astra-obi/client/tree";
+import { isExhaust, isReturn } from "./air-stream.ts";
 import { equipIcon, equipKind } from "./equip-icon.ts";
+import { outsideAir, systemGroup } from "./system-group.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // equipTree
@@ -16,27 +18,26 @@ import { equipIcon, equipKind } from "./equip-icon.ts";
  * a group for each plant, named for its water, then a group
  * "Exhaust", then a group for each kind of the rest that has
  * one, such as "Sensors", then what is left in a group "Other".
- * Each item links to `href(id)`: an asset by its id, a plant by
- * `Plant.id`, "plant:a.34", and any other group by its own:
- * "air", "air:a.32" for an outside air group, "exhaust",
- * "sensors", or "other". Each has the icon of its type
- * (equipIcon).
+ * Each item links to `href(id)`: an asset by its id, a plant or
+ * outside air by its `System.id`, "plant:a.34" or "air:a.32",
+ * and any other group by its own: "air", "exhaust", "sensors",
+ * or "other". Each has the icon of its type (equipIcon).
  *
- * "Air" holds each outside air group, then any return air that
- * hangs under nothing, as `Systems.isReturn` says, such as a
- * return fan, then each air handler with its system, as
- * `Systems.parent` says: each asset under what feeds it air, or
- * else what first feeds it anything but water, so a VAV is
- * under its AHU, never under the pump feeding its reheat. A
- * plant holds what makes its water, its pumps, then its
- * terminals, such as unit heaters. "Exhaust" holds, by name,
- * each exhaust fan or hood that hangs under nothing, as
- * `Systems.isExhaust` says, with what hangs under it, such as a
- * hood's fan. Each kind's group, and then "Other", holds, by
- * name, each asset that hangs under nothing, with what hangs
- * under it, and any in a fed-by loop with no top. An asset with
- * others under it shows how many, as a group does. A duct with
- * no points, such as a return main, isn't in it.
+ * "Air" holds the outside air, then any return air that hangs
+ * under nothing, as `isReturn` says, such as a return fan, then
+ * each air handler with what hangs under it, as `Systems.parent`
+ * says: each asset under what feeds it air, or else what first
+ * feeds it anything but water, so a VAV is under its AHU, never
+ * under the pump feeding its reheat. A plant holds what makes
+ * its water, its pumps, then its terminals, such as unit
+ * heaters. "Exhaust" holds, by name, each exhaust fan or hood
+ * that hangs under nothing, as `isExhaust` says, with what hangs
+ * under it, such as a hood's fan. Each kind's group, and then
+ * "Other", holds, by name, each asset that hangs under nothing,
+ * with what hangs under it, and any in a fed-by loop with no
+ * top. An asset with others under it shows how many, as a group
+ * does. A duct with no points, such as a return main, isn't in
+ * it.
  */
 export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] {
   const systems = Systems.of(proj);
@@ -48,7 +49,7 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
   const kids = new Map<string, Asset[]>();
   const tops: Asset[] = [];
   for (const a of assets) {
-    if (systems.groupOf(a) !== undefined) continue;
+    if (systemGroup(proj, a) !== undefined) continue;
     const parent = systems.parent(a);
     if (parent !== undefined) {
       push(kids, parent.id, a);
@@ -68,7 +69,7 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
   };
   const nodes = tops.map((a) => [a, node(a)] as const);
   for (const a of assets) {
-    if (!placed.has(a.id) && systems.groupOf(a) === undefined) nodes.push([a, node(a)]);
+    if (!placed.has(a.id) && systemGroup(proj, a) === undefined) nodes.push([a, node(a)]);
   }
 
   // a group of members, a link to its page
@@ -76,23 +77,22 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
     children.length === 0 ? [] : [{ id, label, group: true, href: href(id), icon, children }];
 
   // air: its outside air, its return air, then its air handlers
-  const outside = systems.outsideAir().flatMap((g) => group(g.id, g.name, equipIcon(g.assets[0].type),
+  const outside = outsideAir(proj).flatMap((g) => group(g.id, g.name, equipIcon(g.assets[0].type),
     g.assets.filter(listed).map(leaf)));
-  const returns = nodes.filter(([a]) => systems.isReturn(a)).map(([, item]) => item);
-  const handlers = nodes.filter(([a]) => systems.isHandler(a)).map(([, item]) => item);
+  const heads = (a: Asset) => systems.systemOf(a)?.head?.id === a.id;
+  const handlers = nodes.filter(([a]) => heads(a)).map(([, item]) => item);
+  const others = nodes.filter(([a]) => !heads(a));
+  const returns = others.filter(([a]) => isReturn(a)).map(([, item]) => item);
   const air = group("air", "Air", equipIcon("mech.ahu"), [...outside, ...returns, ...handlers]);
 
   // each plant: what makes its water, its pumps, its terminals
-  const plants = systems.plants().flatMap((p) => {
-    const members = [...p.makers, ...p.pumps, ...p.terminals];
-    return group(p.id, p.name, equipIcon(members[0].type), members.map(leaf));
-  });
+  const plants = systems.plants().flatMap((p) => group(p.id, p.name, equipIcon(p.assets[0].type), p.assets.map(leaf)));
 
   // exhaust, then the rest by kind, then what is left
-  const rest = nodes.filter(([a]) => !systems.isHandler(a) && !systems.isReturn(a));
+  const rest = others.filter(([a]) => !isReturn(a));
   const exhaust = group("exhaust", "Exhaust", equipIcon("mech.fan"),
-    rest.filter(([a]) => systems.isExhaust(a)).map(([, item]) => item));
-  const left = rest.filter(([a]) => !systems.isExhaust(a));
+    rest.filter(([a]) => isExhaust(a)).map(([, item]) => item));
+  const left = rest.filter(([a]) => !isExhaust(a));
   const kinds = KIND_GROUPS.flatMap((label) => {
     const of = left.filter(([a]) => equipKind(a.type).label === label);
     return of.length === 0 ? [] : group(label.toLowerCase(), label, equipKind(of[0][0].type).icon,
