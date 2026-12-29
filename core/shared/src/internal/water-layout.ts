@@ -218,10 +218,10 @@ export function drawPlant(proj: Proj, plant: Plant, marked?: Asset): Schematic {
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return what a loop serves, said briefly: "AHU-1", "AHU-1 and
- * AHU-2", or "AHU-1 and 10 more".
+ * Return what a loop serves, or anything else, said briefly:
+ * "AHU-1", "AHU-1 and AHU-2", or "AHU-1 and 10 more".
  */
-function sayLoads(loads: readonly Asset[]): string {
+export function sayLoads(loads: readonly Asset[]): string {
   if (loads.length <= 2) return loads.map((a) => a.name).join(" and ");
   return `${loads[0].name} and ${loads.length - 1} more`;
 }

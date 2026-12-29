@@ -6,8 +6,11 @@ import { describe, test } from "node:test";
 import { Proj } from "../src/proj.ts";
 import { Systems } from "../src/systems.ts";
 
-/** An asset of a test project: id, name, type, and what feeds it. */
-type Spec = [id: string, name: string, type: string, fedBy?: string[]];
+/**
+ * An asset of a test project: id, name, type, what feeds it, and
+ * its props.
+ */
+type Spec = [id: string, name: string, type: string, fedBy?: string[], props?: Record<string, string>];
 
 /** Return a project of `specs`, with no points. */
 function proj(specs: Spec[]): Proj {
@@ -15,22 +18,24 @@ function proj(specs: Spec[]): Proj {
     meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [],
-    assets: specs.map(([id, name, type, fedBy = []]) => ({ id, name, type, parentZoneIds: [], fedByAssetIds: fedBy,
-      sourceIds: [], props: {} })),
+    assets: specs.map(([id, name, type, fedBy = [], props = {}]) => ({ id, name, type, parentZoneIds: [],
+      fedByAssetIds: fedBy, sourceIds: [], props })),
     sources: [],
     sourceMaps: [],
   });
 }
 
 /**
- * A building as STM is modelled: an outside air fan and relief
- * fan through a heat wheel feeding two AHUs, a heat pump fed
- * condenser water, and two plants, one serving a unit heater.
+ * A building as STM is modelled: a heat wheel feeding an outside
+ * air fan, which feeds two AHUs, and a relief fan, each pulling
+ * air through it; a return main feeding both AHUs and the
+ * wheel's other side; a heat pump fed condenser water; and two
+ * plants, one serving a unit heater.
  */
 const STM: Spec[] = [
-  ["a.1", "OAF-1", "mech.fan"],
-  ["a.2", "ERW-1", "mech.heat_wheel", ["a.1", "a.15"]],
-  ["a.3", "AC-1", "mech.ahu", ["a.8", "a.9", "a.2"]],
+  ["a.1", "OAF-1", "mech.fan", ["a.2"]],
+  ["a.2", "ERW-1", "mech.heat_wheel", ["a.16"]],
+  ["a.3", "AC-1", "mech.ahu", ["a.8", "a.9", "a.16", "a.1"]],
   ["a.4", "VAV-1-01", "mech.vav", ["a.11", "a.3"]],
   ["a.5", "WSHP-1", "mech.hp", ["a.8"]],
   ["a.6", "VAV-3-01", "mech.vav", ["a.5"]],
@@ -41,8 +46,9 @@ const STM: Spec[] = [
   ["a.11", "HWP-1", "mech.pump", ["a.10"]],
   ["a.12", "HWP-2", "mech.pump", ["a.10"]],
   ["a.13", "CUH-1", "mech.unit_heater", ["a.11"]],
-  ["a.14", "AC-2", "mech.ahu", ["a.2"]],
-  ["a.15", "EF-1", "mech.fan"],
+  ["a.14", "AC-2", "mech.ahu", ["a.16", "a.1"]],
+  ["a.15", "EF-1", "mech.fan", ["a.2"], { air_stream: "relief" }],
+  ["a.16", "RA-1", "mech.duct", [], { air_stream: "return" }],
 ];
 
 /** Return the names of `assets`. */
@@ -98,7 +104,7 @@ describe("Systems", () => {
   test("finds outside air: the fans and heat wheels that feed air handlers, in the order air goes", () => {
     const groups = Systems.of(proj(STM)).outsideAir();
     assert.deepEqual(groups.map((g) => [g.id, g.name, names(g.assets), names(g.serves)]), [
-      ["air:a.1", "Outside Air", ["OAF-1", "ERW-1", "EF-1"], ["AC-1", "AC-2"]],
+      ["air:a.2", "Outside Air", ["ERW-1", "OAF-1", "EF-1"], ["AC-1", "AC-2"]],
     ]);
   });
 
@@ -112,10 +118,44 @@ describe("Systems", () => {
     assert.equal(systems.groupOf(p.asset("a.11")!)?.name, "Hot Water");
   });
 
+  test("a return main brings air back to what it feeds, and is in no outside air group, though a wheel is", () => {
+    const p = proj(STM);
+    const systems = Systems.of(p);
+    const back = (id: string) => systems.returnAirTo(p.asset(id)!)?.name;
+    assert.deepEqual(["a.3", "a.14", "a.2", "a.5"].map(back), ["RA-1", "RA-1", "RA-1", undefined]);
+    assert.deepEqual(["a.16", "a.15", "a.3"].map((id) => systems.isReturn(p.asset(id)!)), [true, false, false]);
+    assert.equal(systems.groupOf(p.asset("a.16")!), undefined);
+    assert.equal(systems.parent(p.asset("a.16")!), undefined);
+  });
+
   test("outside air is in the order air goes through it, not by name", () => {
     const p = proj([["a.1", "Z-OAF", "mech.fan"], ["a.2", "A-ERW", "mech.heat_wheel", ["a.1"]],
       ["a.3", "AHU-1", "mech.ahu", ["a.2"]]]);
     assert.deepEqual(names(Systems.of(p).outsideAir()[0].assets), ["Z-OAF", "A-ERW"]);
+  });
+
+  test("the outside air to an air handler is what its air comes through, in order, without the relief fan", () => {
+    const p = proj(STM);
+    const to = (id: string) => names(Systems.of(p).outsideAirTo(p.asset(id)!));
+    assert.deepEqual(["a.3", "a.14", "a.5"].map(to), [["ERW-1", "OAF-1"], ["ERW-1", "OAF-1"], []]);
+  });
+
+  test("a relief fan listed first is passed over for the fan bringing outside air", () => {
+    const p = new Proj({
+      meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
+      zones: [],
+      spaces: [],
+      assets: ([["a.1", "EF-1", "mech.fan", [], "relief"], ["a.2", "OAF-1", "mech.fan", [], "outside"],
+        ["a.3", "ERW-1", "mech.heat_wheel", ["a.1", "a.2"], undefined],
+        ["a.4", "AHU-1", "mech.ahu", ["a.3"], undefined]] as const)
+        .map(([id, name, type, fedBy, stream]) => ({ id, name, type, parentZoneIds: [], fedByAssetIds: [...fedBy],
+          sourceIds: [], props: stream === undefined ? {} : { air_stream: stream } as Record<string, string> })),
+      sources: [],
+      sourceMaps: [],
+    });
+    const systems = Systems.of(p);
+    assert.deepEqual(names(systems.outsideAirTo(p.asset("a.4")!)), ["OAF-1", "ERW-1"]);
+    assert.deepEqual(names(systems.outsideAir()[0].assets), ["OAF-1", "ERW-1", "EF-1"]);
   });
 
   test("an AHU or heat pump is an air handler, a fan or VAV isn't", () => {

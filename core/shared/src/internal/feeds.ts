@@ -13,10 +13,12 @@ import type { PlacedLink, SchematicTone } from "./schematic.ts";
 /**
  * Return links to what feeds `asset`, each placed where it
  * joins the drawing, at the cells in `at`: what feeds it air at
- * its inlet, and each loop of water it takes under the coil
- * the water serves. Hot water serves the heating coil, and
- * chilled or condenser water the cooling coil. What has nowhere
- * to join gets no link, and a page lists it apart.
+ * its inlet, but never return air, whose `air_stream` is
+ * "return", as a return main's is; and each loop of water it
+ * takes under the coil the water serves. Hot water serves the
+ * heating coil, and chilled or condenser water the cooling
+ * coil. What has nowhere to join gets no link, and a page lists
+ * it apart.
  *
  * A loop gets one link, named for its water, however many pumps
  * feed it, as which pump runs is the plant's concern, not the
@@ -35,7 +37,7 @@ export function feederLinks(proj: Proj, asset: Asset, at: FeederCells): PlacedLi
   const feeders = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
   const links: PlacedLink[] = [];
 
-  const air = feeders.find((a) => loopOf(proj, a) === "air");
+  const air = feeders.find((a) => loopOf(proj, a) === "air" && a.props.air_stream !== "return");
   if (air !== undefined && at.inlet !== undefined) {
     links.push({ assetId: air.id, label: air.name, feeds: "air", ...at.inlet, labelCol: at.inlet.col,
       pointIds: [] });

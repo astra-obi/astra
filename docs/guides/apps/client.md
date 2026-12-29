@@ -277,26 +277,26 @@ size of the app's own.
 
 These are the modules a client side can import:
 
-| Module                          | Has                                                            |
-| ------------------------------- | -------------------------------------------------------------- |
-| `@astra-obi/client/app`         | {@link App}                                                    |
-| `@astra-obi/client/app-route`   | {@link AppRoute}                                               |
-| `@astra-obi/client/app-context` | {@link AppContext}, the context, `this.cx`                     |
-| `@astra-obi/client/app-info`    | {@link AppInfo}, as in `cx.app` and `cx.apps`                  |
-| `@astra-obi/client/user-info`   | {@link UserInfo}, as in `cx.user`                              |
-| `@astra-obi/client/page`        | {@link Page}                                                   |
-| `@astra-obi/client/dom`         | {@link html}                                                   |
-| `@astra-obi/client/tree`        | {@link Tree}, {@link TreeItem}, {@link TreeOpts}               |
-| `@astra-obi/client/icon`        | {@link icon}                                                   |
-| `@astra-obi/client/format-prop` | {@link formatProp}, a prop's value as text to show             |
-| `@astra-obi/client/chart`       | {@link Chart}, {@link ChartOpts}, {@link SeriesOpts}           |
-| `@astra-obi/client/schematic`   | {@link schematic}, {@link plantSchematic}, live diagrams       |
-| `@astra-obi/client/series`      | {@link Series}, {@link SeriesSource}, {@link TimeRange}        |
-| `@astra-obi/client/fetch-json`  | {@link HttpError}, as `cx.fetchJson()` throws                  |
-| `@astra-obi/shared/proj`        | {@link Proj}, the project                                      |
-| `@astra-obi/shared/model`       | {@link Space}, {@link Zone}, {@link Asset}, {@link Point}, ... |
-| `@astra-obi/shared/type-defs`   | {@link TypeDefs}, as `cx.typeDefs()` returns                   |
-| `@astra-obi/shared/systems`     | {@link Systems}, {@link Plant}, {@link OutsideAir}             |
+| Module                          | Has                                                                    |
+| ------------------------------- | ---------------------------------------------------------------------- |
+| `@astra-obi/client/app`         | {@link App}                                                            |
+| `@astra-obi/client/app-route`   | {@link AppRoute}                                                       |
+| `@astra-obi/client/app-context` | {@link AppContext}, the context, `this.cx`                             |
+| `@astra-obi/client/app-info`    | {@link AppInfo}, as in `cx.app` and `cx.apps`                          |
+| `@astra-obi/client/user-info`   | {@link UserInfo}, as in `cx.user`                                      |
+| `@astra-obi/client/page`        | {@link Page}                                                           |
+| `@astra-obi/client/dom`         | {@link html}                                                           |
+| `@astra-obi/client/tree`        | {@link Tree}, {@link TreeItem}, {@link TreeOpts}                       |
+| `@astra-obi/client/icon`        | {@link icon}                                                           |
+| `@astra-obi/client/format-prop` | {@link formatProp}, a prop's value as text to show                     |
+| `@astra-obi/client/chart`       | {@link Chart}, {@link ChartOpts}, {@link SeriesOpts}                   |
+| `@astra-obi/client/schematic`   | {@link schematic}, {@link plantSchematic}, {@link outsideAirSchematic} |
+| `@astra-obi/client/series`      | {@link Series}, {@link SeriesSource}, {@link TimeRange}                |
+| `@astra-obi/client/fetch-json`  | {@link HttpError}, as `cx.fetchJson()` throws                          |
+| `@astra-obi/shared/proj`        | {@link Proj}, the project                                              |
+| `@astra-obi/shared/model`       | {@link Space}, {@link Zone}, {@link Asset}, {@link Point}, ...         |
+| `@astra-obi/shared/type-defs`   | {@link TypeDefs}, as `cx.typeDefs()` returns                           |
+| `@astra-obi/shared/systems`     | {@link Systems}, {@link Plant}, {@link OutsideAir}                     |
 
 The `@astra-obi/shared` modules work on the server side too. Every type has
 a page in the API reference, with each of its members.

@@ -6,7 +6,7 @@ import { TILE_CELL, type TileSet } from "@astra-obi/shared/internal/tile";
 import { BlockTileLayout } from "@astra-obi/shared/internal/tile-layout";
 import type { Asset, Point, PointVal } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
-import { type Plant, Systems } from "@astra-obi/shared/systems";
+import { type OutsideAir, type Plant, Systems } from "@astra-obi/shared/systems";
 import type { AppContext } from "./app-context.ts";
 import { html, placeUnder } from "./dom.ts";
 import { fetchJson } from "./fetch-json.ts";
@@ -37,8 +37,8 @@ import { icon } from "./icon.ts";
  * air at its inlet, and each loop of water under the coil it
  * serves, which takes its water's colour while any of its pumps
  * runs. Each is a link to `opts.href` of the asset it names, if
- * given, or for a loop, to `opts.plantHref` of its plant, or
- * else `opts.href` of what makes its water. Only the mouse can
+ * given, or for a loop or outside air, to `opts.groupHref` of
+ * its plant or outside air group, if given. Only the mouse can
  * follow these, so a page should list what feeds the asset
  * apart too.
  *
@@ -65,6 +65,21 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
  */
 export function plantSchematic(cx: AppContext, plant: Plant, opts: SchematicOpts = {}): HTMLElement {
   return live(cx, LAYOUT.layoutPlant(cx.proj(), plant), plant.name, [], opts);
+}
+
+/**
+ * Return a schematic of `group`, the fans and heat wheels that
+ * bring outside air to air handlers: outside air in, through
+ * each in turn, each a link to `opts.href` of it, if given, then
+ * a branch to each air handler it serves, named and linked as
+ * its assets are. It is kept live, and fits, as `schematic`
+ * does.
+ *
+ *     const group = Systems.of(this.cx.proj()).outsideAir()[0];
+ *     this.elem.append(outsideAirSchematic(this.cx, group));
+ */
+export function outsideAirSchematic(cx: AppContext, group: OutsideAir, opts: SchematicOpts = {}): HTMLElement {
+  return live(cx, LAYOUT.layoutOutsideAir(cx.proj(), group), group.name, [], opts);
 }
 
 /**
@@ -145,12 +160,13 @@ function live(cx: AppContext, laid: Schematic, label: string, own: readonly stri
 
   loadTiles().then(
     (tiles) => {
-      const { href, plantHref } = opts;
+      const { href, groupHref } = opts;
       const linkHref = href === undefined ? undefined : (id: string, feeds?: string) => {
         const to = proj.asset(id);
         if (to === undefined) return undefined;
-        const plant = feeds === "water" ? Systems.of(proj).plantOf(to) : undefined;
-        return plant !== undefined && plantHref !== undefined ? plantHref(plant) : href(to);
+        const systems = Systems.of(proj);
+        const group = feeds === "water" ? systems.plantOf(to) : feeds === "air" ? systems.outsideAirOf(to) : undefined;
+        return group !== undefined && groupHref !== undefined ? groupHref(group) : href(to);
       };
       elem.innerHTML = drawSchematic(laid, tiles, { label, linkHref });
       const svg = elem.querySelector("svg")!;
@@ -184,11 +200,12 @@ export interface SchematicOpts {
   href?: (asset: Asset) => string;
 
   /**
-   * Return the URL of a plant's page, which a link to a loop of
-   * water goes to. Without one, it goes to `href` of what makes
-   * the water.
+   * Return the URL of the page of a plant or outside air group,
+   * which a link to a loop of water or to outside air goes to.
+   * Without one, a loop's goes to `href` of what makes its
+   * water, and outside air's to `href` of what feeds the air.
    */
-  plantHref?: (plant: Plant) => string;
+  groupHref?: (group: Plant | OutsideAir) => string;
 }
 
 /**

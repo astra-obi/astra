@@ -22,22 +22,25 @@ import { equipIcon, equipKind } from "./equip-icon.ts";
  * "sensors", or "other". Each has the icon of its type
  * (equipIcon).
  *
- * "Air" holds each outside air group, then each air handler with
- * its system, as `Systems.parent` says: each asset under what
- * feeds it air, or else what first feeds it anything but water,
- * so a VAV is under its AHU, never under the pump feeding its
- * reheat. A plant holds what makes its water, its pumps, then
- * its terminals, such as unit heaters. "Exhaust" holds, by name,
+ * "Air" holds each outside air group, then any return air that
+ * hangs under nothing, as `Systems.isReturn` says, such as a
+ * return fan, then each air handler with its system, as
+ * `Systems.parent` says: each asset under what feeds it air, or
+ * else what first feeds it anything but water, so a VAV is
+ * under its AHU, never under the pump feeding its reheat. A
+ * plant holds what makes its water, its pumps, then its
+ * terminals, such as unit heaters. "Exhaust" holds, by name,
  * each exhaust fan or hood that hangs under nothing, as
  * `Systems.isExhaust` says, with what hangs under it, such as a
  * hood's fan. Each kind's group, and then "Other", holds, by
  * name, each asset that hangs under nothing, with what hangs
  * under it, and any in a fed-by loop with no top. An asset with
- * others under it shows how many, as a group does.
+ * others under it shows how many, as a group does. A duct with
+ * no points, such as a return main, isn't in it.
  */
 export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] {
   const systems = Systems.of(proj);
-  const assets = [...proj.assets()].sort(byName);
+  const assets = [...proj.assets()].filter(listed).sort(byName);
   const leaf = (a: Asset): TreeItem => ({ id: a.id, label: a.name, href: href(a.id), icon: equipIcon(a.type),
     children: [] });
 
@@ -72,11 +75,12 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
   const group = (id: string, label: string, icon: string, children: TreeItem[]): TreeItem[] =>
     children.length === 0 ? [] : [{ id, label, group: true, href: href(id), icon, children }];
 
-  // air: its outside air, then its air handlers
+  // air: its outside air, its return air, then its air handlers
   const outside = systems.outsideAir().flatMap((g) => group(g.id, g.name, equipIcon(g.assets[0].type),
-    g.assets.map(leaf)));
+    g.assets.filter(listed).map(leaf)));
+  const returns = nodes.filter(([a]) => systems.isReturn(a)).map(([, item]) => item);
   const handlers = nodes.filter(([a]) => systems.isHandler(a)).map(([, item]) => item);
-  const air = group("air", "Air", equipIcon("mech.ahu"), [...outside, ...handlers]);
+  const air = group("air", "Air", equipIcon("mech.ahu"), [...outside, ...returns, ...handlers]);
 
   // each plant: what makes its water, its pumps, its terminals
   const plants = systems.plants().flatMap((p) => {
@@ -85,7 +89,7 @@ export function equipTree(proj: Proj, href: (id: string) => string): TreeItem[] 
   });
 
   // exhaust, then the rest by kind, then what is left
-  const rest = nodes.filter(([a]) => !systems.isHandler(a));
+  const rest = nodes.filter(([a]) => !systems.isHandler(a) && !systems.isReturn(a));
   const exhaust = group("exhaust", "Exhaust", equipIcon("mech.fan"),
     rest.filter(([a]) => systems.isExhaust(a)).map(([, item]) => item));
   const left = rest.filter(([a]) => !systems.isExhaust(a));
@@ -120,6 +124,15 @@ export function treePath(items: readonly TreeItem[], id: string): TreeItem[] {
 //////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return true if asset `a` is in the tree: anything but a duct
+ * with no points, such as a return main, which is in the model
+ * only to say where air goes, and is nothing to service.
+ */
+function listed(a: Asset): boolean {
+  return a.type !== "mech.duct" || a.sourceIds.length > 0;
+}
 
 /** Compare names as people read them: "VAV-2" before "VAV-10". */
 const collator = new Intl.Collator(undefined, { numeric: true });

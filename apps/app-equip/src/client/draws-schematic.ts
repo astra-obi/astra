@@ -13,12 +13,13 @@ import { equipKind } from "./equip-icon.ts";
 /**
  * Return true if the page of `asset` shows its schematic. An
  * asset in a plant doesn't, as its plant's page draws it with
- * the rest of the plant, and nor does an asset of a kind with
- * no flow to draw, such as a sensor or a meter: their pages
- * show their values instead.
+ * the rest of the plant; nor does one in an outside air group,
+ * as each air handler it feeds draws it at its inlet; nor does
+ * an asset of a kind with no flow to draw, such as a sensor or
+ * a meter. Their pages show their values instead.
  */
 export function drawsSchematic(proj: Proj, asset: Asset): boolean {
-  return Systems.of(proj).plantOf(asset) === undefined && !UNDRAWN_KINDS.includes(equipKind(asset.type).label);
+  return Systems.of(proj).groupOf(asset) === undefined && !UNDRAWN_KINDS.includes(equipKind(asset.type).label);
 }
 
 /** Kinds, as `equipKind` names them, with no flow to draw. */

@@ -9,13 +9,14 @@ import type { AppContext } from "@astra-obi/client/app-context";
 
 /**
  * Return the URL of the page of `id` in the app of `cx`: an
- * asset's, by its id; a plant's, by the id `Plant` gives it,
- * such as "plant:a.34"; or else a group's in the equipment
- * tree, by its id there, such as "air", as `groupSlug` writes
- * it.
+ * asset's, by its id; a plant's or outside air group's, by the
+ * id `Plant` or `OutsideAir` gives it, such as "plant:a.34" or
+ * "air:a.32"; or else a group's in the equipment tree, by its
+ * id there, such as "air", as `groupSlug` writes it.
  */
 export function equipUrl(cx: AppContext, id: string): string {
   if (id.startsWith(PLANT)) return cx.pageUrl("plant", id.slice(PLANT.length));
+  if (id.startsWith(OUTSIDE_AIR)) return cx.pageUrl("air", id.slice(OUTSIDE_AIR.length));
   if (cx.proj().asset(id) !== undefined) return cx.pageUrl(id);
   return cx.pageUrl("group", groupSlug(id));
 }
@@ -30,3 +31,6 @@ export function groupSlug(id: string): string {
 
 /** Start of the id of a plant. */
 export const PLANT = "plant:";
+
+/** Start of the id of an outside air group. */
+export const OUTSIDE_AIR = "air:";

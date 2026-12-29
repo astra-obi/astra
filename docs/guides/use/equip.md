@@ -58,6 +58,9 @@ it, shows how many it holds.
   under its AHU.
 - Outside Air, first in Air, is the fans and heat wheels that bring outside
   air to the air handlers, in the order the air goes through them.
+- A duct with no points, such as a return main, isn't listed, as it is
+  nothing to service. The model has it only to say where air goes, and the
+  drawings use it for that.
 - Each water loop, such as Hot Water, holds what makes its water, its pumps,
   then what only it serves, such as unit heaters. If two loops carry the same
   water, each is named for its first piece too: Hot Water (B-1).
@@ -79,10 +82,21 @@ has them. Click them for a list of everything the model says about it, such
 as when it was installed and when its warranty ends.
 
 Under that is its schematic: a live drawing of the piece, with what feeds it
-drawn where it joins, each a link to its page. Some pieces show their main
-points instead, each with its value now: a piece in a water loop, which links
-to its loop's page, where the whole loop is drawn, and sensors, meters,
-controls, and the like, which have nothing flowing through them to draw.
+drawn where it joins, each a link to its page. Outside air and water loops
+link to their own pages instead. The air coming into an air handler from
+outside air shows the temperature it left the heat wheel at, if it says.
+
+A return main is a duct whose air stream in the model is return, which
+brings the building's air back to the air handlers and heat wheels it feeds.
+If an air handler fed by one has no exhaust damper, what it doesn't take goes
+on along the main, so the left end of its return duct is a link to what else
+the main feeds, such as the heat wheel in Outside Air. Ducts themselves are
+never drawn.
+
+Some pieces show their main points instead, each with its value now: a piece
+in a water loop or in outside air, which links to its group's page, where the
+whole group is drawn, and sensors, meters, controls, and the like, which have
+nothing flowing through them to draw.
 
 Values stay current:
 
@@ -111,9 +125,26 @@ Under the drawing, Equipment lists what is in the loop, and Serves what it
 serves. Charts below show the trends of what makes its water and of its pumps,
 each line named for its piece.
 
+## Outside Air page
+
+Outside Air has a page too. It draws the air's way in, as what feeds what
+says: past the outdoor temperature, through each piece in turn, such as a heat
+wheel and the outside air fan that pulls air through it, then a branch to each
+air handler it serves, named with how open its outside damper is. With more
+than four, a tile names them instead; click it for the list.
+
+A heat wheel spans two ducts. Above the outside air, the building's air comes
+in from the right, through the wheel's other side and out past what pulls it,
+such as a relief fan. Each stream's temperature is shown before and after the
+wheel, so you can see the heat it passes from one to the other. The air flows
+while its fan runs, and each piece is a link to its page.
+
+Under the drawing, Equipment lists what is in it, and Serves what it serves.
+Charts below show the trends of its pieces, each line named for its piece.
+
 ## Group page
 
-Every other group, such as Air, Outside Air, Exhaust, or Sensors, has a page
+Every other group, such as Air, Exhaust, or Sensors, has a page
 with a card for each piece in it. A card shows the piece's type, how many it
 feeds, and its first few values now, the ones its drawing would show. A dot
 beside its name says whether it is running: filled while it runs, hollow while

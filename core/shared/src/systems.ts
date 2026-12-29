@@ -121,6 +121,44 @@ export class Systems {
   }
 
   /**
+   * Return the outside air assets air goes through on its way to
+   * air handler `asset`, in that order, such as an outside air
+   * fan then a heat wheel; empty if no outside air feeds it. It
+   * follows the outside air up from `asset`, by each asset's
+   * first feed that brings it outside air, so a relief fan,
+   * which takes air the other way, is never in it.
+   */
+  outsideAirTo(asset: Asset): Asset[] {
+    const chain: Asset[] = [];
+    const parts = new Set(this.#airOf.keys());
+    for (let a = airFeed(this.#proj, asset, parts); a !== undefined && !chain.some((c) => c.id === a!.id);
+      a = airFeed(this.#proj, a, parts)) {
+      chain.unshift(a);
+    }
+    return chain;
+  }
+
+  /**
+   * Return what brings the building's air back to `asset`, as a
+   * return main does to an AHU or a heat wheel's other side: the
+   * first that feeds it that `isReturn` says does; undefined if
+   * none.
+   */
+  returnAirTo(asset: Asset): Asset | undefined {
+    return asset.fedByAssetIds.flatMap((id) => this.#proj.asset(id) ?? []).find(isReturn);
+  }
+
+  /**
+   * Return true if `asset` brings the building's air back to
+   * what it feeds, as a return main does: its `air_stream` is
+   * "return", and it isn't an air handler. It is in no outside
+   * air group, though it feeds a heat wheel's other side.
+   */
+  isReturn(asset: Asset): boolean {
+    return isReturn(asset);
+  }
+
+  /**
    * Return the plant or outside air group `asset` is in;
    * undefined if neither.
    */
@@ -152,12 +190,12 @@ export class Systems {
    * anything but water; undefined if none does, or if it is in a
    * plant or outside air group. A VAV hangs under its AHU, never
    * under the pump that feeds its reheat, and an AHU under
-   * nothing, though an outside air fan feeds it.
+   * nothing, though an outside air fan or return main feeds it.
    */
   parent(asset: Asset): Asset | undefined {
     if (this.groupOf(asset) !== undefined) return undefined;
     const feeders = asset.fedByAssetIds.flatMap((id) => this.#proj.asset(id) ?? [])
-      .filter((a) => !isPlantAsset(a) && !this.#airOf.has(a.id));
+      .filter((a) => !isPlantAsset(a) && !this.#airOf.has(a.id) && !isReturn(a));
     return feeders.find((a) => loopOf(this.#proj, a) === "air") ?? feeders[0];
   }
 
@@ -270,12 +308,39 @@ const PART_TYPES: ReadonlySet<string> = new Set([
   "mech.fan", "mech.heat_wheel", "mech.erv", "mech.hrv", "mech.damper", "mech.filter", "mech.duct",
 ]);
 
+/**
+ * Values of a fan's `air_stream` for air it takes out of the
+ * building, against the way outside air comes in.
+ */
+const AWAY_STREAMS: ReadonlySet<string> = new Set(["relief", "exhaust", "return"]);
+
+/**
+ * Types of asset that pass outside air in and the building's air
+ * out side by side, as a heat wheel does.
+ */
+const WHEEL_TYPES: ReadonlySet<string> = new Set(["mech.heat_wheel", "mech.erv", "mech.hrv"]);
+
 /** Types of asset that are exhaust whatever their props. */
 const EXHAUST_TYPES: ReadonlySet<string> = new Set(["mech.kitchen_hood", "mech.fume_hood"]);
+
+/** Return true if `a` is return air, as `Systems.isReturn` says. */
+function isReturn(a: Asset): boolean {
+  return a.props.air_stream === "return" && !HANDLER_TYPES.has(a.type);
+}
 
 /** Return true if asset `a` is in a plant: it makes or pumps water. */
 function isPlantAsset(a: Asset): boolean {
   return makesWater(a) || a.type === "mech.pump";
+}
+
+/**
+ * Return the first asset of `parts` that feeds `a` outside air:
+ * one that feeds it, but isn't a fan taking air the other way,
+ * as a relief or exhaust fan is; undefined if none does.
+ */
+function airFeed(proj: Proj, a: Asset, parts: ReadonlySet<string>): Asset | undefined {
+  return a.fedByAssetIds.flatMap((id) => parts.has(id) ? proj.asset(id) ?? [] : [])
+    .find((f) => !AWAY_STREAMS.has(f.props.air_stream ?? ""));
 }
 
 /**
@@ -330,20 +395,27 @@ function gather(proj: Proj, start: Asset): Plant {
 /**
  * Return the ids of the assets in `proj` that are outside air:
  * each asset of a part type that feeds an air handler, or feeds
- * one that is outside air.
+ * one that is outside air; and each fed by a heat wheel that is,
+ * as a relief fan is, which takes the building's air out
+ * through the wheel's other side. Return air is never outside
+ * air, though it feeds both, as a return main does.
  */
 function outsideAirParts(proj: Proj): Set<string> {
   const parts = new Set<string>();
   const add = (fed: Asset) => {
     for (const id of fed.fedByAssetIds) {
       const a = proj.asset(id);
-      if (a === undefined || !PART_TYPES.has(a.type) || parts.has(a.id)) continue;
+      if (a === undefined || !PART_TYPES.has(a.type) || isReturn(a) || parts.has(a.id)) continue;
       parts.add(a.id);
       add(a);
     }
   };
   for (const a of proj.assets()) {
     if (HANDLER_TYPES.has(a.type)) add(a);
+  }
+  for (const a of proj.assets()) {
+    const wheel = a.fedByAssetIds.some((id) => parts.has(id) && WHEEL_TYPES.has(proj.asset(id)?.type ?? ""));
+    if (wheel && PART_TYPES.has(a.type)) parts.add(a.id);
   }
   return parts;
 }
@@ -376,18 +448,18 @@ function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): Outsid
   }
 
   // In order: first the way outside air comes, from what feeds a
-  // handler up by each one's first feed; then the rest, each once
-  // all that feed it are, and any left, as in a loop of what
-  // feeds what, after
+  // handler up by each one's first feed of outside air; then the
+  // rest, each once all that feed it are, and any left, as in a
+  // loop of what feeds what, after.
   const left = assets.filter((a) => ins.has(a.id));
   const ordered: Asset[] = [];
   const take = (a: Asset) => ordered.unshift(...left.splice(left.indexOf(a), 1));
   const handlers = proj.assets().toArray().filter((a) => HANDLER_TYPES.has(a.type)).sort(byName);
-  let main = left.find((a) => handlers.some((h) => h.fedByAssetIds.includes(a.id)));
-  while (main !== undefined) {
-    take(main);
-    const up = main.fedByAssetIds[0];
-    main = left.find((a) => a.id === up);
+  const handler = handlers.find((h) => airFeed(proj, h, ins) !== undefined);
+  let main = handler === undefined ? undefined : airFeed(proj, handler, ins);
+  while (main !== undefined && left.some((a) => a.id === main!.id)) {
+    take(left.find((a) => a.id === main!.id)!);
+    main = airFeed(proj, main, ins);
   }
   while (left.length > 0) {
     const i = left.findIndex((a) => !a.fedByAssetIds.some((id) => left.some((b) => b.id === id)));

@@ -3,9 +3,11 @@
 
 import type { Asset, Point, Space } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { feederLinks } from "./feeds.ts";
-import { alarmPoints, pickPoint } from "./pick-point.ts";
-import type { PlacedTag, PlacedTile, Schematic, SchematicTone } from "./schematic.ts";
+import { type OutsideAir, Systems } from "../systems.ts";
+import { byName, feederLinks } from "./feeds.ts";
+import { alarmPoints, isAlarm, pickPoint } from "./pick-point.ts";
+import type { PlacedLink, PlacedTag, PlacedTile, Schematic, SchematicTone } from "./schematic.ts";
+import { sayLoads } from "./water-layout.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // terminalLayout
@@ -142,10 +144,10 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
     ...above.map((t) => ({ col: t.col, row: row.above, pointId: t.point.id, label: t.label, align: "bottom" as const })),
     ...below.map((t) => ({ col: t.col, row: row.below, pointId: t.point.id, label: t.label, align: "top" as const })),
   ];
-  const links = feederLinks(proj, asset, {
+  const links = groupLinks(proj, feederLinks(proj, asset, {
     inlet: { col: 0, row: row.lane },
     ...coil === undefined ? {} : { heat: { col: coil, row: row.lane } },
-  });
+  }));
   return { title: sayList(named), cols, rows: 3, tiles, tags, links };
 }
 
@@ -163,12 +165,25 @@ export function terminalLayout(proj: Proj, asset: Asset, points: readonly Point[
  * shows no space, as an air handler feeds its terminal units,
  * not a space.
  *
+ * Outside air that comes through a group of fans and heat
+ * wheels, as `outsideAirLayout` draws it, is a link to the
+ * group at its inlet, named for it. The air coming in then
+ * takes the temperature it leaves the group at, past its heat
+ * wheel, if it says, rather than the handler's own outside air
+ * temperature, which is outdoors, not in its duct.
+ *
  * An air handler with a return fan, return air temperature, or
  * return or exhaust damper has a return duct too, above the
  * supply, which runs right to left: in from the space, through
  * the return fan, to the mixing box, and out past the exhaust
  * damper. The mixing box joins the two, with the return damper
- * between them.
+ * between them. If its return air comes from a return main, as
+ * `Systems.returnAirTo` says, and it has no exhaust damper, what
+ * it doesn't take goes on along the main, to what else the main
+ * feeds that isn't an air handler, such as a heat wheel's other
+ * side. Its return duct's outlet is a link to that, the first
+ * by name, named for its group if it is in one. The main itself
+ * isn't drawn, as it is only there to say where the air goes.
  *
  * Supply parts are tagged above the supply duct, and its sensors
  * below it. Return parts and sensors are tagged above the return
@@ -189,11 +204,12 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   const outsideDamper = pick(OUTSIDE_DAMPER);
   const returnDamper = pick(RETURN_DAMPER);
   const exhaustDamper = pick(EXHAUST_DAMPER);
-  const outside = pick(OUTSIDE_TEMP);
+  const outside = leavingAir(proj, Systems.of(proj).outsideAirTo(asset)) ?? pick(OUTSIDE_TEMP);
   const mixed = pick(MIXED_TEMP);
   const ret = pick(RETURN_TEMP);
   const discharge = pick(DISCHARGE_TEMP);
   const hasReturn = [returnFan, returnDamper, exhaustDamper, ret].some((p) => p !== undefined);
+  const onward = exhaustDamper === undefined ? returnOnward(proj, asset) : undefined;
   // With a return duct, the supply duct's tags sit in the lower
   // of two rows between the ducts, so they have room to breathe.
   const row = hasReturn ? { top: 0, ret: 1, band: 3, lane: 4, below: 5 } : { top: 0, ret: 0, band: 0, lane: 1, below: 2 };
@@ -204,10 +220,9 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
     if (found !== undefined) overlays.push({ tile: "alarm", col, row: r, point: found });
   };
 
-  // Probe column `col` of the supply duct for the first of
-  // `types` it has, tagged below it as `label`.
-  const probe = (col: number, types: readonly string[], label: string) => {
-    const point = pick(types);
+  // Probe column `col` of the supply duct for `point`, or else
+  // the first of `types` it has, tagged below it as `label`.
+  const probe = (col: number, types: readonly string[], label: string, point = pick(types)) => {
     if (point === undefined) return;
     overlays.push({ tile: "probe", col, point });
     below.push({ col, point, label });
@@ -218,7 +233,7 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   // holds the exhaust damper on the return duct, so there is
   // one if either damper is.
   lane.push({ tile: "duct-end" }, { tile: "duct" });
-  probe(1, OUTSIDE_TEMP, "Outside air");
+  probe(1, OUTSIDE_TEMP, "Outside air", outside);
   let damperCol: number | undefined;
   if (outsideDamper !== undefined || (hasReturn && exhaustDamper !== undefined)) {
     damperCol = lane.length + 1;
@@ -341,13 +356,20 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
   // What feeds it: air at the outside air inlet, hot water to
   // the last heating coil, which is the preheat coil only if it
   // has no other, and chilled or condenser water to the cooling
-  // coil.
+  // coil. Then where the return air goes on to, at the return
+  // duct's outlet.
   const cell = (col: number | undefined) => col === undefined ? undefined : { col, row: row.lane };
-  const links = feederLinks(proj, asset, {
-    inlet: cell(0),
-    heat: cell(coils.heat),
-    cool: cell(coils.cool),
-  });
+  const links = groupLinks(proj, [
+    ...feederLinks(proj, asset, {
+      inlet: cell(0),
+      heat: cell(coils.heat),
+      cool: cell(coils.cool),
+    }),
+    ...mix === undefined || onward === undefined ? [] : [{
+      assetId: onward.id, label: onward.name, feeds: "air" as const, col: 0, row: row.ret, labelCol: 0,
+      pointIds: [],
+    }],
+  ]);
 
   return {
     title: hasReturn ? "Supply and return air" : "Supply air",
@@ -364,8 +386,257 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
 }
 
 //////////////////////////////////////////////////////////////////////////
+// outsideAirLayout
+//////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return the schematic of outside air group `group`, with every
+ * asset in it a link, as for the group's own page.
+ *
+ * Its supply duct runs left to right: outside air in, past the
+ * outdoor temperature, then through each asset the air goes
+ * through on its way to the air handlers, such as a heat wheel
+ * and the outside air fan that pulls air through it. Each is
+ * named above it, a link to its page, with its speed. Then a
+ * header, with a branch down to each air handler it serves,
+ * which ends in the handler's name, a link to its page, with
+ * how open its outside damper is. With more than
+ * `MAX_BRANCHES`, the duct ends instead, beside a tile naming
+ * what it serves, from which a page can list it all.
+ *
+ * A heat wheel spans two ducts. Above the supply, the building's
+ * air comes in from the right, through the wheel's other side,
+ * then through what the wheel feeds that doesn't bring outside
+ * air, such as a relief fan, flipped to face the way the air
+ * goes, and out to the left. Its temperature is tagged above it
+ * as it comes in and goes out, and the outside air's below the
+ * supply as it leaves the wheel, so a page shows what the wheel
+ * does to each.
+ *
+ * Ducts in the group aren't drawn, as each is only there to say
+ * where the air goes, though the air is followed through them.
+ *
+ * Each duct flows while any fan along it runs, or with none,
+ * while the supply does, which with no fan flows while any
+ * handler's supply fan runs. The outdoor temperature is its
+ * assets', or else the first handler's that has one.
+ */
+export function outsideAirLayout(proj: Proj, group: OutsideAir): Schematic {
+  const pointsOf = (a: Asset) => a.sourceIds.flatMap((id) => proj.points(id));
+  const first = group.serves[0];
+  const chain = first === undefined ? group.assets : Systems.of(proj).outsideAirTo(first);
+  const on = new Set(chain.map((a) => a.id));
+  const wheel = chain.find((a) => OUTSIDE_PARTS[a.type]?.tile === "wheel");
+
+  // What takes the building's air out through the wheel: what
+  // it feeds that isn't on the way to the handlers, and on.
+  const away: Asset[] = [];
+  for (let up = wheel; up !== undefined;) {
+    const from: Asset = up;
+    up = group.assets.find((a) => !on.has(a.id) && !away.includes(a) && a.fedByAssetIds.includes(from.id));
+    if (up !== undefined) away.push(up);
+  }
+  const relief = away.filter(drawn);
+
+  const runOf = (a: Asset) => {
+    const part = OUTSIDE_PARTS[a.type];
+    return part === undefined ? undefined : pickPoint(pointsOf(a), part.run);
+  };
+  const fanRuns = (assets: readonly Asset[]) =>
+    assets.flatMap((a) => OUTSIDE_PARTS[a.type]?.tile === "fan" ? runOf(a)?.id ?? [] : []);
+  const handlerRuns = group.serves.flatMap((h) => pickPoint(pointsOf(h), SUPPLY_FAN)?.id ?? []);
+  const supplyRuns = fanRuns(chain).length > 0 ? fanRuns(chain) : handlerRuns;
+  const reliefRuns = fanRuns(relief).length > 0 ? fanRuns(relief) : supplyRuns;
+  const outside = pickPoint(chain.flatMap(pointsOf), OUTSIDE_TEMP)
+    ?? group.serves.map((h) => pickPoint(pointsOf(h), OUTSIDE_TEMP)).find((p) => p !== undefined);
+  const wheelPoints = wheel === undefined ? [] : pointsOf(wheel);
+  const leaving = leavingAir(proj, chain);
+  const ret = pickPoint(wheelPoints, RETURN_TEMP);
+  const exhaust = pickPoint(wheelPoints, EXHAUST_TEMP);
+  const row = wheel === undefined ? { top: 0, relief: 0, band: 0, lane: 1, below: 2 }
+    : { top: 0, relief: 1, band: 3, lane: 4, below: 5 };
+  const tiles: PlacedTile[] = [];
+  const tags: PlacedTag[] = [];
+
+  // The wheel's column, once placed: the supply takes the
+  // outdoor temperature before it and the temperature it leaves
+  // the wheel at past it, and the building's air the return
+  // temperature before it and the exhaust past it.
+  let at: number | undefined;
+  const airAt = (col: number, r: number) => r !== row.relief || wheel === undefined
+    ? at === undefined || col < at ? outside : leaving
+    : col > at! ? ret : exhaust;
+
+  // A length of duct, or a fitting, at `col`, `r`, flowing while
+  // `runs` say. On the building's air, it runs against how it is
+  // drawn, unless turned to face the other way.
+  const duct = (tile: string, col: number, r = row.lane, turn: PlacedTile["turn"] = 0, reverse = false) => {
+    const lane = r !== row.relief || wheel === undefined;
+    tiles.push({
+      tile, col, row: r, turn, tone: lane ? "outside" : at === undefined || col < at ? "exhaust" : "return",
+      ...reverse ? { reverse } : {}, runs: lane ? supplyRuns : reliefRuns, slots: slots({ air: airAt(col, r) }),
+    });
+  };
+
+  // Asset `a` at `col`, `r`, as its part, named above `tagRow`
+  // as a link, with its alarm; flipped on the building's air.
+  const part = (a: Asset, col: number, r: number, tagRow: number) => {
+    const p = OUTSIDE_PARTS[a.type];
+    const points = pointsOf(a);
+    const run = runOf(a);
+    const shown = p === undefined || p.tile === "wheel" ? undefined : pickPoint(points, p.tag);
+    const flip = r === row.relief && wheel !== undefined;
+    if (run === undefined && p?.tile !== "wheel") {
+      duct(p?.tile ?? "duct", col, r);
+    } else {
+      tiles.push({ tile: p!.tile, col, row: r, turn: 0, tone: flip && p!.tile !== "wheel" ? "exhaust" : "outside",
+        ...flip && p!.tile === "fan" ? { flip } : {},
+        slots: slots({ main: run, air: p!.tile === "wheel" ? undefined : airAt(col, r) }) });
+    }
+    const alarm = points.find(isAlarm);
+    if (alarm !== undefined) tiles.push({ tile: "alarm", col, row: r, turn: 0, slots: { main: alarm.id } });
+    tags.push({ col, row: tagRow, label: a.name, assetId: a.id, align: "bottom",
+      ...shown === undefined ? {} : { pointId: shown.id } });
+  };
+
+  // A probe at `col`, `r` for `point`, tagged as `label`: below
+  // the supply, or above the building's air, pointing up to it.
+  const probe = (point: Point | undefined, col: number, r: number, label: string) => {
+    if (point === undefined) return;
+    const up = r === row.relief;
+    tiles.push({ tile: "probe", col, row: r, turn: up ? 180 : 0, slots: { main: point.id } });
+    tags.push({ col, row: up ? row.top : row.below, pointId: point.id, label, align: up ? "bottom" : "top" });
+  };
+
+  // Outside air in, past the outdoor temperature, then each
+  // asset before the wheel with a length of duct on each side,
+  // so their tags sit three cells apart.
+  duct("duct-end", 0);
+  duct("duct", 1);
+  probe(outside, 1, row.lane, "Outside air");
+  const before = (wheel === undefined ? chain : chain.slice(0, chain.indexOf(wheel))).filter(drawn);
+  const after = (wheel === undefined ? [] : chain.slice(chain.indexOf(wheel) + 1)).filter(drawn);
+  let next = 2;
+  for (const a of before) {
+    duct("duct", next);
+    part(a, next + 1, row.lane, row.band);
+    duct("duct", next + 2);
+    next += 3;
+  }
+
+  // The wheel, far enough along for what the building's air
+  // goes through after it, each three cells from the next, the
+  // last three from the exhaust temperature's tag. Then the
+  // building's air: in from the right past its return
+  // temperature, and out to the left past its exhaust
+  // temperature.
+  if (wheel !== undefined) {
+    const col = Math.max(next, 4 + 3 * relief.length);
+    for (; next < col; next++) duct("duct", next);
+    at = col;
+    part(wheel, col, row.relief, row.top);
+    duct("duct-end", 0, row.relief, 0, true);
+    for (let c = 1; c < col; c++) {
+      const i = (col - c) / 3 - 1;
+      if (Number.isInteger(i) && i < relief.length) part(relief[i], c, row.relief, row.top);
+      else duct("duct", c, row.relief, 0, true);
+    }
+    probe(exhaust, 1, row.relief, "Exhaust air");
+    for (let c = col + 1; c <= col + 3; c++) duct("duct", c, row.relief, 0, true);
+    duct("duct-end", col + 4, row.relief, 180);
+    probe(ret, col + 3, row.relief, "Return air");
+    duct("duct", col + 1);
+    probe(leaving, col + 1, row.lane, "Discharge air");
+    next = col + 2;
+  }
+  for (const a of after) {
+    duct("duct", next);
+    part(a, next + 1, row.lane, row.band);
+    duct("duct", next + 2);
+    next += 3;
+  }
+
+  // A header, then a branch down from it to each air handler,
+  // or with too many, an outlet beside a tile naming them.
+  duct("duct", next);
+  const start = next + 1;
+  const n = group.serves.length;
+  const width = (cols: number) => Math.max(cols, at === undefined ? 0 : at + 5);
+  if (n === 0 || n > MAX_BRANCHES) {
+    duct("duct-end", start, row.lane, 180, true);
+    if (n > 0) {
+      tiles.push({ tile: "loads", col: start + 1, row: row.lane, turn: 0, label: sayLoads(group.serves),
+        assetIds: group.serves.map((h) => h.id), slots: {} });
+    }
+    return { title: group.name, cols: width(start + 1 + (n > 0 ? LOADS_COLS : 0)), rows: row.below + 1, tiles,
+      tags, links: [] };
+  }
+  const last = start + (n - 1) * BRANCH_GAP;
+  for (let col = start; col <= last; col++) {
+    const branch = (col - start) % BRANCH_GAP === 0;
+    duct(col === last ? "duct-elbow" : branch ? "duct-tee" : "duct", col);
+  }
+  group.serves.forEach((h, i) => {
+    const col = start + i * BRANCH_GAP;
+    const damper = pickPoint(pointsOf(h), OUTSIDE_DAMPER);
+    duct("duct", col, row.below, 90);
+    duct("duct-end", col, row.below + 1, 270, true);
+    tags.push({ col, row: row.below + 2, label: h.name, assetId: h.id, align: "top",
+      ...damper === undefined ? {} : { pointId: damper.id } });
+  });
+  return { title: group.name, cols: width(last + 2), rows: row.below + 3, tiles, tags, links: [] };
+}
+
+//////////////////////////////////////////////////////////////////////////
 // Support
 //////////////////////////////////////////////////////////////////////////
+
+/**
+ * Return the point of the temperature the air leaves `chain` at,
+ * the assets of outside air in the order it goes through them:
+ * that of the last that changes it, such as a heat wheel;
+ * undefined if none does, or the last has no such point.
+ */
+function leavingAir(proj: Proj, chain: readonly Asset[]): Point | undefined {
+  const last = chain.findLast((a) => OUTSIDE_PARTS[a.type]?.warms);
+  return last === undefined ? undefined
+    : pickPoint(last.sourceIds.flatMap((id) => proj.points(id)), OUTSIDE_PARTS[last.type].tag);
+}
+
+/**
+ * Return true if asset `a` is drawn among outside air: anything
+ * but a duct, which is only there to say where the air goes.
+ */
+function drawn(a: Asset): boolean {
+  return a.type !== "mech.duct";
+}
+
+/**
+ * Return what the return main feeding air handler `asset` goes
+ * on to, past it: the first by name of what else the main feeds
+ * that isn't an air handler, such as a heat wheel; undefined if
+ * no return main feeds it, or the main feeds only air handlers.
+ */
+function returnOnward(proj: Proj, asset: Asset): Asset | undefined {
+  const systems = Systems.of(proj);
+  const main = systems.returnAirTo(asset);
+  if (main === undefined) return undefined;
+  return proj.assets().toArray().filter((a) => a.fedByAssetIds.includes(main.id) && !systems.isHandler(a))
+    .sort(byName)[0];
+}
+
+/**
+ * Return `links` with each link to outside air in a group named
+ * for its group, as it goes to the group's page.
+ */
+function groupLinks(proj: Proj, links: PlacedLink[]): PlacedLink[] {
+  const systems = Systems.of(proj);
+  return links.map((l) => {
+    const to = l.feeds === "air" && l.assetId !== undefined ? proj.asset(l.assetId) : undefined;
+    const group = to === undefined ? undefined : systems.outsideAirOf(to);
+    return group === undefined ? l : { ...l, label: group.name };
+  });
+}
 
 /** Return `words` as a list: "Airflow, fan and reheat". */
 function sayList(words: readonly string[]): string {
@@ -474,6 +745,27 @@ interface Part {
   warms?: boolean;
 }
 
+/** An asset of outside air, as a part of its duct. */
+interface OutsidePart {
+  /** Name of its tile. */
+  tile: string;
+
+  /** Point types for its state, the first the asset has. */
+  run: readonly string[];
+
+  /**
+   * Point types for the tag above it, the first the asset has.
+   */
+  tag: readonly string[];
+
+  /**
+   * Whether it changes the air's temperature, as a heat wheel
+   * does, so the air past it takes the temperature its tag
+   * shows.
+   */
+  warms?: boolean;
+}
+
 /** A part of an air handler, along its supply duct. */
 interface HandlerPart {
   /** Name of its tile. */
@@ -556,6 +848,9 @@ const MIXED_TEMP = ["mixed_air_temp_sensor"];
 /** Point types of the air coming back from the space. */
 const RETURN_TEMP = ["return_air_temp_sensor"];
 
+/** Point types of the air going out of the building. */
+const EXHAUST_TEMP = ["exhaust_air_temp_sensor"];
+
 /** Point types of the supply duct's static pressure. */
 const DUCT_STATIC = ["supply_air_pressure_sensor", "discharge_air_pressure_sensor"];
 
@@ -577,6 +872,45 @@ const HANDLER_PARTS: readonly HandlerPart[] = [
   { tile: "fan", tone: "supply", label: "Supply fan", main: [...SUPPLY_FAN, ...SUPPLY_FAN_SPEED],
     tag: SUPPLY_FAN_SPEED },
 ];
+
+/**
+ * A heat wheel, or an ERV or HRV, as a part of the duct of
+ * outside air. Its tag's types are those of the temperature of
+ * the outside air leaving it, which a page shows on the duct
+ * past it.
+ */
+const WHEEL: OutsidePart = {
+  tile: "wheel",
+  run: ["heat_wheel_run_sensor", "heat_wheel_run_cmd", "run_sensor", "run_cmd", "enable_sensor", "enable_cmd"],
+  tag: ["discharge_air_temp_sensor", "supply_air_temp_sensor"],
+  warms: true,
+};
+
+/**
+ * Each type of asset of outside air, as a part of its duct; any
+ * other is a length of duct, named.
+ */
+const OUTSIDE_PARTS: Readonly<Record<string, OutsidePart>> = {
+  "mech.fan": { tile: "fan", run: [...SUPPLY_FAN, ...SUPPLY_FAN_SPEED],
+    tag: [...SUPPLY_FAN_SPEED, "outside_air_flow_sensor", "discharge_air_flow_sensor"] },
+  "mech.heat_wheel": WHEEL,
+  "mech.erv": WHEEL,
+  "mech.hrv": WHEEL,
+  "mech.damper": { tile: "damper", run: ["damper_sensor", "damper_cmd"], tag: ["damper_sensor", "damper_cmd"] },
+  "mech.filter": { tile: "filter", run: [], tag: ["filter_pressure_sensor", "filter_sensor"] },
+};
+
+/**
+ * Most air handlers outside air branches to; with more, its
+ * duct ends beside a tile naming them.
+ */
+const MAX_BRANCHES = 4;
+
+/** Columns between the branches to air handlers. */
+const BRANCH_GAP = 3;
+
+/** Width of the `loads` tile, in cells. */
+const LOADS_COLS = 4;
 
 /** Point types of the space's temperature. */
 const ZONE_TEMP = ["zone_air_temp_sensor"];

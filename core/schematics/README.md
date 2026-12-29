@@ -28,6 +28,11 @@ either is turned. Give a curved flow line, as an elbow's,
 as a straight line's do. A tee's arms are each half a cell.
 
 Keep the rotor circular and the discharge housing stationary.
+A heat wheel spans two ducts, as the mixing box does: 1 × 4,
+with outside air through its bottom cell and the building's air
+through its top. Its housing crosses both, with its media in
+each duct and its rotor face on between them, its spokes in
+`state`, turning while it runs.
 Probes point down to their readings. On a return duct, whose
 readings are above it, Astra turns them to point up.
 

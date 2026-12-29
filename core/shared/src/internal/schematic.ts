@@ -181,22 +181,23 @@ export interface PlacedTag {
  */
 export interface PlacedLink {
   /**
-   * Id of the asset it goes to: what feeds air, or what makes a
-   * loop's water, such as its boiler. None if that isn't known,
-   * or if more than one asset makes the water.
+   * Id of the asset it goes to: what feeds air, what air goes on
+   * to, as at a return duct's outlet, or what makes a loop's
+   * water, such as its boiler. None if that isn't known, or if
+   * more than one asset makes the water.
    */
   assetId?: string;
 
   /** Its name, which it shows: "AHU-1" or "Hot Water". */
   label: string;
 
-  /** What it feeds this one: "air" or "water". */
+  /** What it carries to or from this one: "air" or "water". */
   feeds: "air" | "water";
 
   /**
-   * Column of the cell it joins: the inlet's, which an air link
-   * ends just before, or the coil's, which a water link's line
-   * comes down from.
+   * Column of the cell it joins: the inlet or outlet's, which an
+   * air link ends just before, or the coil's, which a water
+   * link's line comes down from.
    */
   col: number;
 
@@ -491,10 +492,10 @@ function drawTag(tag: PlacedTag, val?: string, href?: string): string {
 /**
  * Return the group for link `link`, going to `href` if given.
  *
- * An air link's name ends just before its inlet. A water link
- * hangs below its coil: a line down from the coil, across to
- * its name, and down to it. A link is marked with its tone and
- * its points, so it can show while its water flows.
+ * An air link's name ends just before its inlet or outlet. A
+ * water link hangs below its coil: a line down from the coil,
+ * across to its name, and down to it. A link is marked with its
+ * tone and its points, so it can show while its water flows.
  *
  * Its icon is a placeholder, named by `data-icon`, and its icon
  * and name are placed at the page's text size by whoever shows

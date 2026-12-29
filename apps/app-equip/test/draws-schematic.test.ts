@@ -24,6 +24,9 @@ const proj = new Proj({
     asset("a.6", "EF-1", "mech.fan"),
     asset("a.7", "IAQ-1", "mech.iaq"),
     asset("a.8", "M-1", "elec.meter"),
+    asset("a.9", "OAF-1", "mech.fan"),
+    asset("a.10", "ERW-1", "mech.heat_wheel", ["a.9"]),
+    asset("a.11", "AHU-2", "mech.ahu", ["a.10"]),
   ],
 });
 
@@ -32,11 +35,16 @@ describe("drawsSchematic", () => {
     assert.deepEqual(["a.1", "a.2", "a.3"].map((id) => drawsSchematic(proj, proj.asset(id)!)), [false, false, false]);
   });
 
+  test("is false for outside air, which each air handler it feeds draws", () => {
+    assert.deepEqual(["a.9", "a.10"].map((id) => drawsSchematic(proj, proj.asset(id)!)), [false, false]);
+  });
+
   test("is false for sensors and meters, which have no flow to draw", () => {
     assert.deepEqual(["a.7", "a.8"].map((id) => drawsSchematic(proj, proj.asset(id)!)), [false, false]);
   });
 
   test("is true for the rest, even what a plant serves", () => {
-    assert.deepEqual(["a.4", "a.5", "a.6"].map((id) => drawsSchematic(proj, proj.asset(id)!)), [true, true, true]);
+    assert.deepEqual(["a.4", "a.5", "a.6", "a.11"].map((id) => drawsSchematic(proj, proj.asset(id)!)),
+      [true, true, true, true]);
   });
 });

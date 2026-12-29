@@ -49,7 +49,19 @@ interface Other {
  */
 function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav", others: Other[] = [],
   fedBy = others.map((o) => o.id), name = "VAV-1", whole = false): Schematic | undefined {
-  const proj = new Proj({
+  const proj = testProj(points, type, others, fedBy, name);
+  const a = proj.asset("a.1")!;
+  return whole ? new BlockTileLayout().layoutPlant(proj, Systems.of(proj).plantOf(a)!)
+    : new BlockTileLayout().layout(proj, a);
+}
+
+/**
+ * Return the test project `layout` lays asset "a.1" out from,
+ * as it says.
+ */
+function testProj(points: Omit<SourceMapPoint, "id">[], type: string, others: Other[], fedBy: string[],
+  name: string): Proj {
+  return new Proj({
     meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [{ id: "sp.1", name: "Room 101", type: "room", parentZoneIds: [], containsAssetIds: [],
@@ -67,9 +79,6 @@ function layout(points: Omit<SourceMapPoint, "id">[], type = "mech.vav", others:
       ...others.flatMap((o) => o.points === undefined ? [] : [{ id: `sm.${o.id.slice(2)}`, name: o.name,
         points: o.points.map((p, i) => ({ ...p, id: i + 1 })) }])],
   });
-  const a = proj.asset("a.1")!;
-  return whole ? new BlockTileLayout().layoutPlant(proj, Systems.of(proj).plantOf(a)!)
-    : new BlockTileLayout().layout(proj, a);
 }
 
 /** Return the id of the point named `name` among `points`. */
@@ -427,6 +436,208 @@ describe("BlockTileLayout for an AHU", () => {
     const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
     for (const points of [BUILT_UP, PACKAGED, OUTSIDE_ONLY, []]) {
       assert.doesNotThrow(() => drawSchematic(layout(points, "mech.ahu")!, tiles));
+    }
+  });
+});
+
+/**
+ * Outside air as STM has it: a heat wheel, with an outside air
+ * fan pulling outside air through it to the AHU laid out, and a
+ * relief fan pulling the building's air through its other side.
+ */
+const OUTSIDE_AIR: Other[] = [
+  { id: "a.2", name: "OAF-1", type: "mech.fan", fedBy: ["a.3"], props: { air_stream: "outside" }, points: [
+    pt("oaf", "fan_run_sensor"), pt("oaf-speed", "fan_speed_cmd"), pt("oaf-fail", "fan_run_sensor",
+      { modifier: "alarm" }),
+  ] },
+  { id: "a.3", name: "ERW-1", type: "mech.heat_wheel", points: [
+    pt("erw", "heat_wheel_run_sensor"), pt("erw-dat", "discharge_air_temp_sensor"),
+    pt("erw-rat", "return_air_temp_sensor"), pt("erw-eat", "exhaust_air_temp_sensor"),
+  ] },
+  { id: "a.4", name: "EF-1", type: "mech.fan", fedBy: ["a.3"], props: { air_stream: "relief" }, points: [
+    pt("ef", "fan_run_sensor"), pt("ef-speed", "fan_speed_cmd"),
+  ] },
+];
+
+/**
+ * A return main, as STM's L-RA-1 is: a duct with no points,
+ * bringing the building's air back to what it feeds.
+ */
+const RETURN_MAIN: Other = { id: "a.9", name: "RA-1", type: "mech.duct", props: { air_stream: "return" } };
+
+/** `OUTSIDE_AIR` with its heat wheel fed by `RETURN_MAIN`. */
+const WITH_RETURN: Other[] = [...OUTSIDE_AIR.map((o) => o.id === "a.3" ? { ...o, fedBy: ["a.9"] } : o),
+  RETURN_MAIN];
+
+describe("BlockTileLayout for an AHU fed outside air", () => {
+  /**
+   * Return the schematic of an AHU with `PACKAGED`'s points,
+   * fed by the heat wheel.
+   */
+  const fed = () => layout(PACKAGED, "mech.ahu", OUTSIDE_AIR, ["a.2"], "AHU-1")!;
+
+  test("links the outside air at its inlet, named for its group", () => {
+    assert.deepEqual(fed().links.map((l) => [l.label, l.feeds, l.assetId, l.col]), [["Outside Air", "air", "a.2", 0]]);
+  });
+
+  test("the air coming in takes the temperature it leaves the heat wheel at", () => {
+    const s = fed();
+    const probe = s.tiles.find((t) => t.tile === "probe" && t.col === 1)!;
+    assert.equal(probe.slots.main, "s.3.2");
+    assert.deepEqual(s.tags.filter((t) => t.col === 1).map((t) => [t.label, t.pointId]), [["Outside air", "s.3.2"]]);
+    assert.equal(s.tiles.find((t) => t.col === 2 && t.row === SUPPLY)!.slots.air, "s.3.2");
+  });
+
+  test("draws only its own parts", () => {
+    const s = fed();
+    const alone = layout(PACKAGED, "mech.ahu")!;
+    assert.deepEqual(s.tiles.map((t) => t.tile), alone.tiles.map((t) => t.tile));
+  });
+
+  test("links where the main's air goes on to at its return duct's outlet, never the main itself", () => {
+    const s = layout(PACKAGED, "mech.ahu", WITH_RETURN, ["a.9", "a.2"], "AHU-1")!;
+    assert.deepEqual(s.links.map((l) => [l.label, l.assetId, l.col, l.row]), [
+      ["Outside Air", "a.2", 0, SUPPLY], ["Outside Air", "a.3", 0, RET],
+    ]);
+    assert.deepEqual(cells(s, RET), cells(layout(PACKAGED, "mech.ahu")!, RET));
+  });
+
+  test("a main that feeds only air handlers goes on to nothing past the outlet", () => {
+    assert.deepEqual(layout(PACKAGED, "mech.ahu", [RETURN_MAIN])!.links, []);
+  });
+
+  test("with an exhaust damper, its return air goes out past it, not on along the main", () => {
+    const points = [...BUILT_UP, pt("ead", "exhaust_damper_cmd")];
+    assert.deepEqual(layout(points, "mech.ahu", WITH_RETURN, ["a.9"])!.links, []);
+  });
+
+  test("fed by a return main, it draws with Astra's tiles", () => {
+    const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
+    for (const points of [BUILT_UP, PACKAGED]) {
+      assert.doesNotThrow(() => drawSchematic(layout(points, "mech.ahu", [RETURN_MAIN])!, tiles));
+    }
+  });
+});
+
+/**
+ * Return the schematic of the outside air of a test project:
+ * `others`, serving AHU "a.1", with `PACKAGED`'s points, fed by
+ * "a.2", and `more` AHUs fed so, each with an outside damper.
+ */
+function outsideAir(more = 1, others = OUTSIDE_AIR): Schematic {
+  const ahus: Other[] = Array.from({ length: more }, (_, i) => ({ id: `a.${5 + i}`, name: `AHU-${2 + i}`,
+    type: "mech.ahu", fedBy: ["a.2"], points: [pt("oad", "outside_damper_cmd")] }));
+  const proj = testProj(PACKAGED, "mech.ahu", [...others, ...ahus], ["a.2"], "AHU-1");
+  return new BlockTileLayout().layoutOutsideAir(proj, Systems.of(proj).outsideAir()[0]);
+}
+
+/** Rows of outside air with a heat wheel. */
+const RELIEF = 1;
+const OA = 4;
+
+/**
+ * Return the tags of `s` in row `r` as [col, label, asset,
+ * point].
+ */
+function named(s: Schematic, r: number): [number, string, string | undefined, string | undefined][] {
+  return s.tags.filter((t) => t.row === r).sort((a, b) => a.col - b.col)
+    .map((t) => [t.col, t.label, t.assetId, t.pointId]);
+}
+
+describe("BlockTileLayout for outside air", () => {
+  test("its supply runs through the heat wheel, then the fan pulling air through it", () => {
+    const s = outsideAir();
+    const wheel = s.tiles.find((t) => t.tile === "wheel")!;
+    assert.deepEqual([wheel.col, wheel.row, wheel.tone, wheel.slots.main], [7, RELIEF, "outside", "s.3.1"]);
+    assert.deepEqual(cells(s, OA).filter(([, t]) => !t.startsWith("duct") && t !== "alarm" && t !== "probe"),
+      [[10, "fan"]]);
+    assert.ok(cells(s, OA).every(([c]) => c !== 7));
+    assert.deepEqual(named(s, 3), [[10, "OAF-1", "a.2", "s.2.2"]]);
+    assert.equal(s.title, "Outside Air");
+  });
+
+  test("the building's air runs right to left above, through the wheel, then the relief fan, flipped", () => {
+    const s = outsideAir();
+    assert.deepEqual(cells(s, RELIEF).filter(([, t]) => t !== "duct"), [
+      [0, "duct-end"], [1, "probe"], [4, "fan"], [7, "wheel"], [10, "probe"], [11, "duct-end"],
+    ]);
+    const fan = s.tiles.find((t) => t.tile === "fan" && t.row === RELIEF)!;
+    assert.deepEqual([fan.flip, fan.reverse, fan.tone, fan.slots.main], [true, undefined, "exhaust", "s.4.1"]);
+    const ducts = s.tiles.filter((t) => t.row === RELIEF && t.tile.startsWith("duct"));
+    assert.ok(ducts.every((t) => (t.reverse ?? false) === (t.col !== 11) && t.runs?.join() === "s.4.1"));
+    assert.equal(ducts.find((t) => t.col === 11)!.turn, 180);
+    assert.deepEqual([2, 9].map((c) => ducts.find((t) => t.col === c)!.tone), ["exhaust", "return"]);
+  });
+
+  test("tags what the wheel does to each stream, and names each asset as a link", () => {
+    const s = outsideAir();
+    assert.deepEqual(named(s, 0), [[1, "Exhaust air", undefined, "s.3.4"], [4, "EF-1", "a.4", "s.4.2"],
+      [7, "ERW-1", "a.3", undefined], [10, "Return air", undefined, "s.3.3"]]);
+    assert.deepEqual(named(s, 5), [[1, "Outside air", undefined, id(PACKAGED, "oat")],
+      [8, "Discharge air", undefined, "s.3.2"]]);
+  });
+
+  test("each stream takes its temperature before and past the wheel", () => {
+    const s = outsideAir();
+    const air = (col: number, r: number) => s.tiles.find((t) => t.col === col && t.row === r
+      && t.tile.startsWith("duct"))!.slots.air;
+    assert.deepEqual([air(2, OA), air(8, OA), air(16, 6), air(9, RELIEF), air(2, RELIEF)],
+      [id(PACKAGED, "oat"), "s.3.2", "s.3.2", "s.3.3", "s.3.4"]);
+  });
+
+  test("branches down to each air handler it serves, named as a link, with its outside damper", () => {
+    const s = outsideAir();
+    assert.deepEqual(cells(s, OA).filter(([c]) => c >= 12), [[12, "duct"], [13, "duct-tee"], [14, "duct"],
+      [15, "duct"], [16, "duct-elbow"]]);
+    for (const col of [13, 16]) {
+      assert.deepEqual(s.tiles.filter((t) => t.col === col && t.row > OA).map((t) => [t.row, t.tile, t.turn,
+        t.reverse]), [[5, "duct", 90, undefined], [6, "duct-end", 270, true]]);
+    }
+    assert.deepEqual(named(s, 7), [[13, "AHU-1", "a.1", id(PACKAGED, "oad")], [16, "AHU-2", "a.5", "s.5.1"]]);
+    assert.deepEqual([s.cols, s.rows], [18, 8]);
+  });
+
+  test("draws no duct, though the air is followed through it, and no return main", () => {
+    const ducted: Other[] = [...WITH_RETURN.map((o) => o.id === "a.2" ? { ...o, fedBy: ["a.8"] } : o),
+      { id: "a.8", name: "OAD-1", type: "mech.duct", fedBy: ["a.3"], props: { air_stream: "outside" } }];
+    const plain = outsideAir();
+    for (const s of [outsideAir(1, WITH_RETURN), outsideAir(1, ducted)]) {
+      assert.deepEqual([s.tiles, s.tags, s.links], [plain.tiles, plain.tags, []]);
+    }
+  });
+
+  test("serving more than four, it ends beside a tile naming them, which lists them all", () => {
+    const s = outsideAir(4);
+    assert.deepEqual(cells(s, OA).slice(-2), [[13, "duct-end"], [14, "loads"]]);
+    const loads = s.tiles.find((t) => t.tile === "loads")!;
+    assert.deepEqual([loads.label, loads.assetIds?.length], ["AHU-1 and 4 more", 5]);
+    assert.ok(s.tiles.every((t) => t.row <= OA));
+  });
+
+  test("its supply flows while its fan runs, and each part shows its alarm", () => {
+    const s = outsideAir();
+    assert.ok(s.tiles.filter((t) => t.row >= OA && t.tile.startsWith("duct")).every((t) => t.runs?.join() === "s.2.1"));
+    assert.deepEqual(s.tiles.filter((t) => t.tile === "alarm").map((t) => [t.col, t.slots.main]), [[10, "s.2.3"]]);
+  });
+
+  test("with no heat wheel, it is one duct", () => {
+    const s = outsideAir(1, [OUTSIDE_AIR[0]].map((o) => ({ ...o, fedBy: [] })));
+    assert.deepEqual(cells(s, 1).filter(([, t]) => !t.startsWith("duct") && t !== "alarm" && t !== "probe"),
+      [[3, "fan"]]);
+    assert.deepEqual([s.rows, named(s, 0)], [5, [[3, "OAF-1", "a.2", "s.2.2"]]]);
+  });
+
+  test("tags in a row stay three cells apart, and it draws with Astra's tiles", () => {
+    const tiles = JSON.parse(readFileSync(new URL("../../schematics/tiles.json", import.meta.url), "utf8")) as TileSet;
+    const cases = [outsideAir(), outsideAir(4), outsideAir(1, WITH_RETURN),
+      outsideAir(1, [OUTSIDE_AIR[0]].map((o) => ({ ...o, fedBy: [] })))];
+    for (const s of cases) {
+      for (const a of s.tags) {
+        for (const b of s.tags) {
+          if (a !== b && a.row === b.row) assert.ok(Math.abs(a.col - b.col) >= 3, JSON.stringify([a, b]));
+        }
+      }
+      assert.doesNotThrow(() => drawSchematic(s, tiles));
     }
   });
 });

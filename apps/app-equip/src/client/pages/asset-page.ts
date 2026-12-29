@@ -127,18 +127,19 @@ export default class AssetPage extends Page {
    * Return a card of the asset's schematic, with what feeds it
    * linked where it joins; or for an asset with none, the live
    * values of `points`, the ones a schematic would show, and for
-   * one in a plant, a link to the plant's page, which draws it.
-   * Then its connections and the live value of each of its
+   * one in a plant or outside air group, a link to the group's
+   * page. Then its connections and the live value of each of its
    * points, each shown on demand.
    */
   #schematic(asset: Asset, points: readonly Point[]): HTMLElement {
     const cx = this.cx;
     const proj = cx.proj();
-    const plantHref = (p: { id: string }) => equipUrl(cx, p.id);
     const drawn = drawsSchematic(proj, asset)
-      ? schematic(cx, asset, { href: (a) => cx.pageUrl(a.id), plantHref })
+      ? schematic(cx, asset, { href: (a) => cx.pageUrl(a.id), groupHref: (g) => equipUrl(cx, g.id) })
       : null;
-    const plant = Systems.of(proj).plantOf(asset);
+    const group = Systems.of(proj).groupOf(asset);
+    const groupIcon = group === undefined ? undefined
+      : "makers" in group ? equipIcon(group.makers[0]?.type ?? "mech.pump") : equipIcon(group.assets[0].type);
     const all = asset.sourceIds.flatMap((id) => proj.points(id));
     const feeds = proj.assets().filter((a) => a.fedByAssetIds.includes(asset.id)).toArray();
     const fedBy = asset.fedByAssetIds.flatMap((id) => proj.asset(id) ?? []);
@@ -150,10 +151,10 @@ export default class AssetPage extends Page {
     ]);
     return html`
       <section class="asset-card asset-schematic" aria-label="${drawn?.getAttribute("aria-label") ?? "Values"}">
-        ${plant !== undefined && html`
+        ${group !== undefined && html`
           <p class="asset-part-of">
-            ${icon(equipIcon(plant.makers[0]?.type ?? "mech.pump"))}
-            Part of <a href="${plantHref(plant)}">${plant.name}</a>
+            ${icon(groupIcon!)}
+            Part of <a href="${equipUrl(cx, group.id)}">${group.name}</a>
           </p>`}
         ${drawn ?? liveVals(cx, asset, points)}
         ${more}
