@@ -2,15 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 import { byName, compareNames } from "@astra-obi/shared/by-name";
+import { equipIcon, equipKind, type EquipKind } from "@astra-obi/shared/equip-kind";
+import { projSystems, systemIcon, systemPieces } from "@astra-obi/shared/equip-tree";
 import type { Asset, System } from "@astra-obi/shared/model";
 import { systemParts } from "@astra-obi/shared/systems";
 import { Page } from "@astra-obi/client/page";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
-import { equipIcon, equipKind, type EquipKind } from "../equip-icon.ts";
-import { systemIcon } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
-import { projSystems, systemPieces } from "../proj-systems.ts";
 import { assetTypeName, systemTypeName } from "../type-names.ts";
 
 //////////////////////////////////////////////////////////////////////////

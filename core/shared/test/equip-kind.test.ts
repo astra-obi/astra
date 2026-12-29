@@ -5,10 +5,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { BY_SERVICE, equipIcon, equipKind, FAMILIES, OTHER } from "../src/client/equip-icon.ts";
+import { BY_SERVICE, equipIcon, equipKind, FAMILIES, OTHER } from "../src/equip-kind.ts";
 
 /** The icon set's dir. */
-const ICONS = join(import.meta.dirname, "../../../core/client/icons");
+const ICONS = join(import.meta.dirname, "../../client/icons");
 
 describe("equipIcon", () => {
   test("a type gets its family's icon", () => {

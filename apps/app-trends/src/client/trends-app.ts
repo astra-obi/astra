@@ -5,10 +5,9 @@ import { App } from "@astra-obi/client/app";
 import type { AppContext } from "@astra-obi/client/app-context";
 import type { AppRoute } from "@astra-obi/client/app-route";
 import { html } from "@astra-obi/client/dom";
-import { Tree, type TreeItem } from "@astra-obi/client/tree";
-import { equipIcon } from "./equip-icon.ts";
+import { Tree } from "@astra-obi/client/tree";
 import { Picked } from "./picked.ts";
-import { type PointNode, pointTree } from "./point-tree.ts";
+import { itemPoints, pointTree } from "./point-tree.ts";
 import TrendsPage from "./pages/trends-page.ts";
 
 //////////////////////////////////////////////////////////////////////////
@@ -29,50 +28,43 @@ export default class TrendsApp extends App {
 
   /**
    * Return the tree of equipment, by system, each asset with its
-   * points, each point with a checkbox to chart it; each asset
-   * and type with the icon of the type (equipIcon). A point
-   * checked is picked, and the page charts it; checked points
-   * follow the page too, as it clears them. Past the most points
-   * picked at once, a point won't check. What is expanded is
-   * kept for the browser tab's session, by project.
+   * points, each point with a checkbox to chart it, as
+   * `pointTree` has it. A point checked is picked, and the page
+   * charts it; checked points follow the page too, as it clears
+   * them. A point that is in the tree twice is checked in both.
+   * Past the most points picked at once, a point won't check.
+   * What is expanded is kept for the browser tab's session, by
+   * project.
    */
   override sidebar(cx: AppContext): HTMLElement {
     const proj = cx.proj();
-    const item = (n: PointNode): TreeItem => ({
-      id: n.id,
-      label: n.label,
-      group: n.kind === "type",
-      checkable: n.kind === "point",
-      icon: n.kind === "point" ? undefined : equipIcon(n.type),
-      children: n.children.map(item),
-    });
-    const items = pointTree(proj, cx.typeDefs()).map(item);
+    const items = pointTree(proj);
     if (items.length === 0) {
       return html`<p class="sidebar-empty">No equipment</p>`;
     }
+    const points = itemPoints(items);
     const picked = Picked.of(proj);
     const key = `astra.trends.expanded.${proj.meta.id}`;
     const tree = new Tree(items, {
       label: "Points",
       expanded: readIds(key),
       onExpand: (ids) => sessionStorage.setItem(key, JSON.stringify([...ids])),
-      checked: picked.ids,
+      checked: [...points].filter(([, point]) => picked.has(point)).map(([id]) => id),
       onCheck: (item, checked) => {
+        const point = points.get(item.id)!;
         if (checked) {
-          return picked.add(item.id);
+          return picked.add(point);
         }
-        picked.remove(item.id);
+        picked.remove(point);
       },
     });
 
-    // check what is picked, as the page changes it
-    let shown = new Set(picked.ids);
+    // check what is picked, as the page or another item for the
+    // same point changes it
     picked.watch(tree.elem, () => {
-      const now = new Set(picked.ids);
-      for (const id of shown.union(now)) {
-        tree.check(id, now.has(id));
+      for (const [id, point] of points) {
+        if (tree.isChecked(id) !== picked.has(point)) tree.check(id, picked.has(point));
       }
-      shown = now;
     });
     return tree.elem;
   }

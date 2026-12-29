@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { byName } from "@astra-obi/shared/by-name";
+import { equipIcon } from "@astra-obi/shared/equip-kind";
+import { equipTree, systemIcon, treePath } from "@astra-obi/shared/equip-tree";
 import type { Asset, Point } from "@astra-obi/shared/model";
 import { Page } from "@astra-obi/client/page";
 import { schematic } from "@astra-obi/client/schematic";
@@ -11,11 +13,9 @@ import { assetDetails } from "../asset-details.ts";
 import { breadcrumb } from "../breadcrumb.ts";
 import { cardMore, linkLists } from "../card-more.ts";
 import { drawsSchematic } from "../draws-schematic.ts";
-import { equipIcon } from "../equip-icon.ts";
-import { equipTree, systemIcon, treePath } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
 import { liveVals } from "../live-vals.ts";
-import { pagedSystems } from "../proj-systems.ts";
+import { pagedSystems } from "../paged-systems.ts";
 import { schematicPoints } from "../schematic-points.ts";
 import { trendCards } from "../trend-cards.ts";
 import { assetTypeName } from "../type-names.ts";

@@ -1,6 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { equipTree, systemIcon, systemPieces, treePath } from "@astra-obi/shared/equip-tree";
 import type { System } from "@astra-obi/shared/model";
 import { systemParts } from "@astra-obi/shared/systems";
 import { Page } from "@astra-obi/client/page";
@@ -10,9 +11,7 @@ import { icon } from "@astra-obi/client/icon";
 import { assetCards } from "../asset-cards.ts";
 import { breadcrumb } from "../breadcrumb.ts";
 import { cardMore, linkLists } from "../card-more.ts";
-import { equipTree, systemIcon, treePath } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
-import { systemPieces } from "../proj-systems.ts";
 import { schematicPoints } from "../schematic-points.ts";
 import { trendCards } from "../trend-cards.ts";
 import { systemTypeName } from "../type-names.ts";

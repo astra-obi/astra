@@ -5,6 +5,7 @@
   whichever they were published in
 * Group equipment by the systems set up in Novant, such as Hot Water, in
   place of ones worked out from what feeds what
+* Group the Trends sidebar the same way
 * Draw heat exchangers and water heaters in schematics
 * Add systems to the project model: `proj.systems()`, `systemParts()`, and
   `systemSchematic()`

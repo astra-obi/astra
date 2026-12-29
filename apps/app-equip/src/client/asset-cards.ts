@@ -1,12 +1,12 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import type { EquipItem } from "@astra-obi/shared/equip-tree";
 import type { Point, PointVal } from "@astra-obi/shared/model";
 import type { AppContext } from "@astra-obi/client/app-context";
 import { html } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import { cardPoints } from "./card-points.ts";
-import type { EquipItem } from "./equip-tree.ts";
 import { liveVals } from "./live-vals.ts";
 import { assetTypeName } from "./type-names.ts";
 

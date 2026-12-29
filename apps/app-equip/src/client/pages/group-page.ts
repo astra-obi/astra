@@ -1,12 +1,12 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { type EquipItem, equipTree } from "@astra-obi/shared/equip-tree";
 import { Page } from "@astra-obi/client/page";
 import { html } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import { assetCards } from "../asset-cards.ts";
 import { breadcrumb } from "../breadcrumb.ts";
-import { type EquipItem, equipTree } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
 
 //////////////////////////////////////////////////////////////////////////

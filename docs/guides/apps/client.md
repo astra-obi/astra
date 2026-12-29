@@ -219,9 +219,21 @@ return tree.elem;
 ```
 
 Equipment's sidebar is a `Tree` of its equipment, by system, built this
-way. A tree's options can also start some items expanded, and say when
-one is expanded or collapsed, so it can keep them for next time. An item can
-have an `icon`, a `note` at the end of its row, or a checkbox, if it is
+way. Your app can have the same one, with `equipTree()` for its items:
+
+```ts
+import { equipTree } from "@astra-obi/shared/equip-tree";
+
+const items = equipTree(cx.proj(), (id) => cx.pageUrl(id));
+const tree = new Tree(items, { label: "Equipment" });
+```
+
+It gives each item the link you return for the id of its asset, system, or
+group; leave that out for items with no links, as Trends does.
+
+A tree's options can also start some items expanded, and say when one is
+expanded or collapsed, so it can keep them for next time. An item can have
+an `icon`, a `note` at the end of its row, or a checkbox, if it is
 `checkable`, or it can be a `group` that holds others and shows how many.
 
 ## Icons
@@ -320,6 +332,8 @@ These are the modules a client side can import:
 | `@astra-obi/shared/model`       | {@link Space}, {@link Zone}, {@link Asset}, {@link Point}, ...         |
 | `@astra-obi/shared/type-defs`   | {@link TypeDefs}, as `cx.typeDefs()` returns                           |
 | `@astra-obi/shared/systems`     | {@link systemParts}, what a system is made of, and what it serves      |
+| `@astra-obi/shared/equip-tree`  | {@link equipTree}, a project's equipment by system, for a `Tree`       |
+| `@astra-obi/shared/equip-kind`  | {@link equipIcon}, {@link equipKind}, the icon and kind of a type      |
 | `@astra-obi/shared/by-name`     | {@link byName}, to sort by name: VAV-2 before VAV-10                   |
 | `@astra-obi/shared/tz`          | {@link ianaTz}, a project's `tz` as `Intl` expects it                  |
 

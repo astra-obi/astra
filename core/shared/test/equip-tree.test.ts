@@ -3,8 +3,8 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { Proj } from "@astra-obi/shared/proj";
-import { type EquipItem, equipTree, treePath } from "../src/client/equip-tree.ts";
+import type { Proj } from "../src/proj.ts";
+import { type EquipItem, equipTree, projSystems, systemPieces, treePath } from "../src/equip-tree.ts";
 import { BUILDING, testProj } from "./test-proj.ts";
 
 /** An item by its label, then those of what is under it. */
@@ -16,7 +16,14 @@ function labels(proj: Proj): Labels[] {
   return equipTree(proj, (id) => id).map(of);
 }
 
+/** Return the names of `list`. */
+const names = (list: readonly { name: string }[]) => list.map((x) => x.name);
+
 describe("equipTree", () => {
+  test("has no links if it isn't given any", () => {
+    assert.deepEqual(equipTree(BUILDING).map((i) => i.href), [undefined, undefined, undefined, undefined, undefined]);
+  });
+
   test("lists air by system, then each other system, then the rest by kind", () => {
     assert.deepEqual(labels(BUILDING), [
       ["Air",
@@ -69,5 +76,26 @@ describe("equipTree", () => {
     assert.deepEqual(labels(testProj(loop)), [["Air", ["VAV-1", ["VAV-2"]]]]);
     assert.deepEqual(labels(testProj(loop, { S: ["air", ["VAV-1", "VAV-2"]] })),
       [["Air", ["S", ["VAV-1", ["VAV-2"]]]]]);
+  });
+});
+
+describe("projSystems", () => {
+  test("lists outside air, the rest of the air, exhaust, then the others by name", () => {
+    assert.deepEqual(names(projSystems(BUILDING)),
+      ["Outside Air", "Floor 1 Air", "Toilet Exhaust", "Hot Water", "Loop"]);
+  });
+
+  test("leaves out a system with nothing to list", () => {
+    const proj = testProj([["RA-1", "mech.duct"]], { Empty: ["water", []], Ducts: ["air", ["RA-1"]] });
+    assert.deepEqual(projSystems(proj), []);
+  });
+});
+
+describe("systemPieces", () => {
+  test("starts with the head, or what makes the water then its pumps, or goes the way air does", () => {
+    const pieces = (id: string) => names(systemPieces(BUILDING, BUILDING.system(id)!));
+    assert.deepEqual(pieces("Floor 1 Air"), ["AHU-1", "VAV-2", "VAV-10"]);
+    assert.deepEqual(pieces("Hot Water"), ["B-1", "HWP-1", "CUH-1", "HX-1"]);
+    assert.deepEqual(pieces("Outside Air"), ["ERW-1", "OAF-1", "EF-1"]);
   });
 });

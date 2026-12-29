@@ -3,22 +3,31 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { Asset, Point } from "@astra-obi/shared/model";
+import type { Asset, Point, System } from "@astra-obi/shared/model";
 import { Proj } from "@astra-obi/shared/proj";
 import { chartGroups } from "../src/client/chart-groups.ts";
 import { MAX_POINTS, Picked } from "../src/client/picked.ts";
-import { type PointNode, pointTree } from "../src/client/point-tree.ts";
+import { itemPoints, type PointItem, pointTree } from "../src/client/point-tree.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Fixtures
 //////////////////////////////////////////////////////////////////////////
 
-/** Return asset `id` of type `type`, fed by `fedBy`, with source `s.{id}`. */
-function asset(id: string, name: string, type: string, fedBy: string[] = []): Asset {
+/**
+ * Return asset `id` of type `type`, fed by `fedBy`, in
+ * `systems`, with source `s.{id}`.
+ */
+function asset(id: string, name: string, type: string, fedBy: string[] = [], systems: string[] = []): Asset {
   return {
     id, name, type,
-    parentZoneIds: [], parentSystemIds: [], fedByAssetIds: fedBy, fedBySystemIds: [], sourceIds: [`s.${id}`], props: {},
+    parentZoneIds: [], parentSystemIds: systems, fedByAssetIds: fedBy, fedBySystemIds: [],
+    sourceIds: [`s.${id}`], props: {},
   };
+}
+
+/** Return system `id` of type `type`, of `assetIds`. */
+function system(id: string, name: string, type: string, assetIds: string[]): System {
+  return { id, name, type, assetIds, fedBySystemIds: [], feedsSystemIds: [], feedsSpaceIds: [], props: {} };
 }
 
 /** Return point `id` of kind `kind`, in unit `unit`. */
@@ -27,20 +36,28 @@ function point(id: string, kind: Point["kind"] = "num", unit?: string): Point {
 }
 
 /**
- * A building with an AHU feeding two VAVs, and a meter on its
- * own; each with a temperature and a fan status point.
+ * A building with an AHU feeding two VAVs, a boiler, a heat
+ * exchanger between its loop and another, and a meter in no
+ * system; each with a temperature and a fan status point.
  */
 function proj(): Proj {
   const assets = [
-    asset("ahu", "AHU-1", "mech.ahu"),
-    asset("vav10", "VAV-10", "mech.vav", ["ahu"]),
-    asset("vav2", "VAV-2", "mech.vav", ["ahu"]),
+    asset("ahu", "AHU-1", "mech.ahu", [], ["sys.3"]),
+    asset("vav10", "VAV-10", "mech.vav", ["ahu"], ["sys.3"]),
+    asset("vav2", "VAV-2", "mech.vav", ["ahu"], ["sys.3"]),
+    asset("boiler", "B-1", "mech.boiler", [], ["sys.1"]),
+    asset("hx", "HX-1", "mech.hx", ["boiler"], ["sys.1", "sys.2"]),
     asset("meter", "Main Meter", "elec.meter"),
   ];
   return new Proj({
     meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
-    spaces: [], systems: [],
+    spaces: [],
+    systems: [
+      system("sys.1", "Hot Water", "water", ["boiler", "hx"]),
+      system("sys.2", "Loop", "water", ["hx"]),
+      system("sys.3", "Floor 1 Air", "air", ["ahu", "vav10", "vav2"]),
+    ],
     assets,
     sources: assets.map((a) => ({
       id: `s.${a.id}`, name: a.name, type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1",
@@ -57,7 +74,7 @@ function proj(): Proj {
 }
 
 /** Return each item's label, with its children's, as a tree. */
-function labels(items: readonly PointNode[]): unknown[] {
+function labels(items: readonly PointItem[]): unknown[] {
   return items.map((i) => i.children.length === 0 ? i.label : [i.label, labels(i.children)]);
 }
 
@@ -71,18 +88,29 @@ function elem(isConnected = true): { isConnected: boolean } {
 //////////////////////////////////////////////////////////////////////////
 
 describe("pointTree", () => {
-  test("each asset shows its points, then the assets it feeds, by name", () => {
-    assert.deepEqual(labels(pointTree(proj(), { assetTypes: [] } as never)), [
-      ["AHU-1", ["Temp", "Fan", ["VAV-2", ["Temp", "Fan"]], ["VAV-10", ["Temp", "Fan"]]]],
-      ["elec.meter", [["Main Meter", ["Temp", "Fan"]]]],
+  test("each asset shows its points, then the assets under it, by system and then by kind", () => {
+    assert.deepEqual(labels(pointTree(proj())), [
+      ["Air", [["AHU-1", ["Temp", "Fan", ["VAV-2", ["Temp", "Fan"]], ["VAV-10", ["Temp", "Fan"]]]]]],
+      ["Hot Water", [["B-1", ["Temp", "Fan"]], ["HX-1", ["Temp", "Fan"]]]],
+      ["Loop", [["HX-1", ["Temp", "Fan"]]]],
+      ["Meters", [["Main Meter", ["Temp", "Fan"]]]],
     ]);
   });
 
-  test("assets and points carry their ids, and a type group its type", () => {
-    const [ahu, meters] = pointTree(proj(), { assetTypes: [] } as never);
-    assert.deepEqual([ahu.id, ahu.kind, ahu.type], ["ahu", "asset", "mech.ahu"]);
-    assert.deepEqual(ahu.children.slice(0, 2).map((c) => [c.id, c.kind]), [["s.ahu.1", "point"], ["s.ahu.2", "point"]]);
-    assert.deepEqual([meters.id, meters.kind, meters.type], ["type:elec.meter", "type", "elec.meter"]);
+  test("points can be checked, by their own ids, and groups and assets can't", () => {
+    const [air] = pointTree(proj());
+    const [ahu] = air.children;
+    assert.deepEqual([air.id, air.group, air.checkable], ["air", true, undefined]);
+    assert.deepEqual([ahu.id, ahu.group, ahu.checkable], ["ahu", false, undefined]);
+    assert.deepEqual(ahu.children.slice(0, 2).map((c) => [c.id, c.point, c.checkable]),
+      [["s.ahu.1", "s.ahu.1", true], ["s.ahu.2", "s.ahu.2", true]]);
+  });
+
+  test("the points of an asset in two systems are in both, each item with its own id", () => {
+    const points = itemPoints(pointTree(proj()));
+    assert.deepEqual([...points].filter(([, point]) => point === "s.hx.1").map(([id]) => id),
+      ["sys.1/hx/s.hx.1", "s.hx.1"]);
+    assert.equal(points.size, 14);
   });
 });
 

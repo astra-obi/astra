@@ -1,12 +1,12 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
+import { type EquipItem, equipTree } from "@astra-obi/shared/equip-tree";
 import { App } from "@astra-obi/client/app";
 import type { AppContext } from "@astra-obi/client/app-context";
 import type { AppRoute } from "@astra-obi/client/app-route";
 import { html } from "@astra-obi/client/dom";
 import { Tree } from "@astra-obi/client/tree";
-import { type EquipItem, equipTree } from "./equip-tree.ts";
 import { equipUrl } from "./equip-url.ts";
 import AssetPage from "./pages/asset-page.ts";
 import EquipPage from "./pages/equip-page.ts";
@@ -54,7 +54,7 @@ export default class EquipApp extends App {
       for (const item of list) {
         // an asset in several systems is selected where it has
         // its own id
-        if (item.asset === undefined || item.id === item.asset.id) {
+        if (item.href !== undefined && (item.asset === undefined || item.id === item.asset.id)) {
           byPath.set(item.href, item.id);
         }
         index(item.children);

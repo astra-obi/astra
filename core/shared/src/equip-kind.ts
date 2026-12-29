@@ -9,8 +9,8 @@
  * Return the icon of an asset of Novant type `type`, such as
  * "mech.vav": its family's, such as air for a VAV. A type no
  * family lists gets its service's icon, by its prefix, such as
- * power for "elec.ats"; else a plain box. The label beside the
- * icon names the exact type.
+ * power for "elec.ats"; else a plain box. It is the name of an
+ * icon of the `icon()` of `@astra-obi/client/icon`.
  */
 export function equipIcon(type: string): string {
   return equipKind(type).icon;
@@ -33,7 +33,7 @@ export interface EquipKind {
  * Return the kind of an asset of Novant type `type`: its
  * family, such as Air for "mech.vav"; else its service, by its
  * prefix, such as Electrical for "elec.ats"; else Other. The
- * same as equipIcon, with a name.
+ * same as `equipIcon`, with a name.
  */
 export function equipKind(type: string): EquipKind {
   return BY_TYPE.get(type) ?? SERVICES[type.split(".")[0]] ?? OTHER_KIND;
@@ -44,8 +44,8 @@ export function equipKind(type: string): EquipKind {
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * The families of equipment, each its icon and the Novant types
- * in it. A type is in one family at most.
+ * @nodoc The families of equipment, each its icon and the Novant
+ * types in it. A type is in one family at most.
  */
 export const FAMILIES: readonly (EquipKind & { types: readonly string[] })[] = [
   // moves and conditions air
@@ -88,7 +88,7 @@ export const FAMILIES: readonly (EquipKind & { types: readonly string[] })[] = [
   { label: "Controls", icon: "cpu", types: ["mech.controller", "light.controller", "mech.vfd"] },
 ];
 
-/** The icon of each service, by a type id's prefix: "elec". */
+/** @nodoc The icon of each service, by its types' prefix. */
 export const BY_SERVICE: Readonly<Record<string, string>> = {
   elec:  "bolt",
   light: "bulb",
@@ -96,7 +96,7 @@ export const BY_SERVICE: Readonly<Record<string, string>> = {
   sec:   "shield-lock",
 };
 
-/** The icon of a type no family or service has. */
+/** @nodoc The icon of a type no family or service has. */
 export const OTHER = "box";
 
 /** The kind of each service, from BY_SERVICE, by prefix. */

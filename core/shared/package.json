@@ -5,6 +5,8 @@
   "description": "Astra code shared by the browser and the server",
   "exports": {
     "./by-name": "./src/by-name.ts",
+    "./equip-kind": "./src/equip-kind.ts",
+    "./equip-tree": "./src/equip-tree.ts",
     "./model": "./src/model.ts",
     "./proj": "./src/proj.ts",
     "./systems": "./src/systems.ts",

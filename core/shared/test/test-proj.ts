@@ -1,8 +1,8 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset, System } from "@astra-obi/shared/model";
-import { Proj } from "@astra-obi/shared/proj";
+import type { Asset, System } from "../src/model.ts";
+import { Proj } from "../src/proj.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // testProj

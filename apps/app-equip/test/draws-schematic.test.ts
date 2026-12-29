@@ -3,8 +3,8 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { BUILDING, testProj } from "../../../core/shared/test/test-proj.ts";
 import { drawsSchematic } from "../src/client/draws-schematic.ts";
-import { BUILDING, testProj } from "./test-proj.ts";
 
 /** Return those of `ids` in the test building that are drawn. */
 const drawn = (...ids: string[]) => ids.filter((id) => drawsSchematic(BUILDING, BUILDING.asset(id)!));
