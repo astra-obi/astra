@@ -229,28 +229,34 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
     alarm(col, types);
   };
 
-  // Outside air in, through the outside damper. Its column
-  // holds the exhaust damper on the return duct, so there is
-  // one if either damper is.
+  // Outside air in, past its probe, then the outside damper,
+  // right beside it, as the probe is tagged below and the damper
+  // above. Its column holds the exhaust damper on the return
+  // duct, so there is one if either damper is.
   lane.push({ tile: "duct-end" }, { tile: "duct" });
   probe(1, OUTSIDE_TEMP, "Outside air", outside);
   let damperCol: number | undefined;
   if (outsideDamper !== undefined || (hasReturn && exhaustDamper !== undefined)) {
-    damperCol = lane.length + 1;
+    damperCol = lane.length;
     const damper = outsideDamper === undefined ? { tile: "duct" }
       : { tile: "damper", tone: "outside" as const, main: outsideDamper };
-    lane.push({ tile: "duct" }, damper, { tile: "duct" });
+    lane.push(damper, { tile: "duct" });
     if (outsideDamper !== undefined) band.push({ col: damperCol, point: outsideDamper, label: "Outside damper" });
     alarm(damperCol, OUTSIDE_DAMPER);
   }
 
-  // The mixing box, then two lengths of duct, the first with
-  // the mixed air probe. The return damper's tag goes beside
-  // the box, over the gap between them.
+  // The mixing box, then the mixed air probe on the duct just
+  // past it, which is the first part's, as the probe is tagged
+  // below and the part above. But with a return damper, whose
+  // tag goes beside the box, above, or a coil first, whose
+  // water's link hangs below it, two lengths of duct come
+  // between, so neither crowds the tag beside it.
   let mix: number | undefined;
   if (hasReturn) {
     mix = lane.length;
-    lane.push({ tile: "mixing-box" }, { tile: "duct" }, { tile: "duct" });
+    const first = HANDLER_PARTS.find((part) => [...part.main ?? [], ...part.tag ?? []].some((t) => pick([t])));
+    lane.push({ tile: "mixing-box" });
+    if (returnDamper !== undefined || first?.tile === "coil") lane.push({ tile: "duct" }, { tile: "duct" });
     probe(mix + 1, MIXED_TEMP, "Mixed air");
     if (returnDamper !== undefined) band.push({ col: mix + 1.5, point: returnDamper, label: "Return damper" });
   }
