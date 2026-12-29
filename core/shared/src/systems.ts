@@ -80,7 +80,7 @@ export class Systems {
     // Outside air: each set of parts joined by what feeds what,
     // named as plants are.
     const parts = outsideAirParts(proj);
-    const outside: System[] = [];
+    const outside: DerivedSystem[] = [];
     for (const a of proj.assets().toArray().sort(byName)) {
       if (!parts.has(a.id) || this.#systemOf.has(a.id)) continue;
       const system = gatherAir(proj, a, parts);
@@ -94,10 +94,10 @@ export class Systems {
 
     // Each air handler's system, then what is under it, down to
     // any air handler it feeds, which heads its own.
-    const headed = new Map<string, System>();
+    const headed = new Map<string, DerivedSystem>();
     for (const a of proj.assets().toArray().sort(byName)) {
       if (!HANDLER_TYPES.has(a.type)) continue;
-      const system: System = { id: `air:${a.id}`, name: a.name, kind: "air", head: a, assets: [a], serves: [] };
+      const system: DerivedSystem = { id: `air:${a.id}`, name: a.name, kind: "air", head: a, assets: [a], serves: [] };
       headed.set(a.id, system);
       this.#systemOf.set(a.id, system);
     }
@@ -116,7 +116,7 @@ export class Systems {
    * air handler's, then the plants, each by the name of its
    * first asset.
    */
-  all(): readonly System[] {
+  all(): readonly DerivedSystem[] {
     return this.#all;
   }
 
@@ -134,7 +134,7 @@ export class Systems {
    * outside air. What is under no air handler and in neither of
    * those, such as a return main, is in none.
    */
-  systemOf(asset: Asset): System | undefined {
+  systemOf(asset: Asset): DerivedSystem | undefined {
     return this.#systemOf.get(asset.id);
   }
 
@@ -198,19 +198,21 @@ export class Systems {
   }
 
   readonly #proj: Proj;
-  readonly #all: System[];
+  readonly #all: DerivedSystem[];
   readonly #plants: Plant[];
   readonly #outsideParts: ReadonlySet<string>;
-  readonly #systemOf = new Map<string, System>();
+  readonly #systemOf = new Map<string, DerivedSystem>();
 }
 
 //////////////////////////////////////////////////////////////////////////
-// System
+// DerivedSystem
 //////////////////////////////////////////////////////////////////////////
 
 /**
  * Equipment that works together to move air or water, and what
- * it serves. There are three sorts:
+ * it serves, worked out from what feeds what: not the `System`
+ * of a project's model, which is set up in Novant. There are
+ * three sorts:
  *
  * - An air handler, its `head`, which serves what hangs under
  *   it, such as an AHU and its VAVs.
@@ -218,7 +220,7 @@ export class Systems {
  *   outside air to the air handlers they serve. It has no head.
  * - A loop of water, which is a `Plant`. It has no head either.
  */
-export interface System {
+export interface DerivedSystem {
   /**
    * Id of the system, made from its first asset's: "air:a.3", or
    * "plant:a.34" for a plant.
@@ -262,7 +264,7 @@ export interface System {
  * A system of water: one loop, with what makes its water, such
  * as boilers, and the pumps that move it.
  */
-export interface Plant extends System {
+export interface Plant extends DerivedSystem {
   /** What it moves, always water. */
   kind: "water";
 
@@ -428,7 +430,7 @@ function outsideAirParts(proj: Proj): Set<string> {
  * then the rest, such as a relief fan, by name where the order
  * doesn't say.
  */
-function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): System {
+function gatherAir(proj: Proj, start: Asset, parts: ReadonlySet<string>): DerivedSystem {
   const assets = proj.assets().toArray().filter((a) => parts.has(a.id)).sort(byName);
   const ins = new Set([start.id]);
   for (let grew = true; grew;) {

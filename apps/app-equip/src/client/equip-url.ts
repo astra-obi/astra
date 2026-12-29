@@ -10,8 +10,8 @@ import type { AppContext } from "@astra-obi/client/app-context";
 /**
  * Return the URL of the page of `id` in the app of `cx`: an
  * asset's, by its id; a plant's or the outside air's, by its
- * `System.id`, such as "plant:a.34" or "air:a.32"; or else a
- * group's in the equipment tree, by its id there, such as
+ * `DerivedSystem.id`, such as "plant:a.34" or "air:a.32"; or
+ * else a group's in the equipment tree, by its id there, such as
  * "air", as `groupSlug` writes it. A system with a head has no
  * page of its own, so use its head's id.
  */

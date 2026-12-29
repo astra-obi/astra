@@ -22,14 +22,15 @@ import { addDays, dateIn, type RoomTallies, rollupOf, tally, tallyPoints } from 
 function space(id: string, name: string, parent?: string, fedBy: string[] = []): Space {
   return {
     id, name, type: "room", parentSpaceId: parent, parentZoneIds: [], containsAssetIds: [],
-    fedByAssetIds: fedBy, props: {},
+    fedByAssetIds: fedBy, fedBySystemIds: [], props: {},
   };
 }
 
 /** Return VAV `id`, with source `s.{id}`. */
 function vav(id: string): Asset {
   return {
-    id, name: id.toUpperCase(), type: "mech.vav", parentZoneIds: [], fedByAssetIds: [],
+    id, name: id.toUpperCase(), type: "mech.vav",
+      parentZoneIds: [], parentSystemIds: [], fedByAssetIds: [], fedBySystemIds: [],
     sourceIds: [`s.${id}`], props: {},
   };
 }
@@ -64,6 +65,7 @@ function proj(more = 0): Proj {
       space("sp.101", "Room 101", "sp.3", ["v3"]),
       ...extra.map((id) => space(`sp.${id}`, `Room ${id}`, "sp.3", [id])),
     ],
+    systems: [],
     assets: [vav("v1"), vav("v2"), vav("v3"), ...extra.map(vav)],
     sources: [["v1", "sm.1"], ["v2", "sm.2"], ["v3", "sm.3"], ...extra.map((id) => [id, "sm.1"])].map(([id, sm]) => ({
       id: `s.${id}`, name: id, type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: sm,

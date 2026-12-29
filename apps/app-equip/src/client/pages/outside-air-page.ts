@@ -5,7 +5,7 @@ import { Page } from "@astra-obi/client/page";
 import { systemSchematic } from "@astra-obi/client/schematic";
 import { html } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
-import type { System } from "@astra-obi/shared/systems";
+import type { DerivedSystem } from "@astra-obi/shared/systems";
 import { breadcrumb } from "../breadcrumb.ts";
 import { assetLists, cardMore } from "../card-more.ts";
 import { equipIcon } from "../equip-icon.ts";
@@ -85,5 +85,5 @@ export default class OutsideAirPage extends Page {
   }
 
   /** The outside air shown, once loaded. */
-  #system: System | undefined;
+  #system: DerivedSystem | undefined;
 }

@@ -3,7 +3,7 @@
 
 import type { Asset } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { type System, Systems } from "../systems.ts";
+import { type DerivedSystem, Systems } from "../systems.ts";
 import { handlerLayout, outsideAirLayout, terminalLayout } from "./air-layout.ts";
 import { boardLayout } from "./board-layout.ts";
 import type { Schematic } from "./schematic.ts";
@@ -31,7 +31,7 @@ export interface TileLayout {
    * it has one; or a plant's whole loop, with none of its assets
    * marked; or outside air, out to the air handlers it serves.
    */
-  layoutSystem(proj: Proj, system: System): Schematic;
+  layoutSystem(proj: Proj, system: DerivedSystem): Schematic;
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -52,7 +52,7 @@ export class BlockTileLayout implements TileLayout {
     return layout(proj, asset, points);
   }
 
-  layoutSystem(proj: Proj, system: System): Schematic {
+  layoutSystem(proj: Proj, system: DerivedSystem): Schematic {
     if (system.head !== undefined) return this.layout(proj, system.head);
     const plant = Systems.of(proj).plants().find((p) => p.id === system.id);
     return plant === undefined ? outsideAirLayout(proj, system) : drawPlant(proj, plant);

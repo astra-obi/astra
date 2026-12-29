@@ -25,6 +25,9 @@ export interface Space extends Entity {
   /** The assets serving this space. */
   fedByAssetIds: string[];
 
+  /** The systems serving this space as a whole. */
+  fedBySystemIds: string[];
+
   /** The props set on this space. */
   props: Props;
 }

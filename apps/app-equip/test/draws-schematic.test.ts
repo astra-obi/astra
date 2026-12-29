@@ -9,12 +9,16 @@ import { drawsSchematic } from "../src/client/draws-schematic.ts";
 
 /** Return asset `id`, `name`, of `type`, fed by `fedBy`. */
 function asset(id: string, name: string, type: string, fedBy: string[] = []): Asset {
-  return { id, name, type, parentZoneIds: [], fedByAssetIds: fedBy, sourceIds: [], props: {} };
+  return {
+    id, name, type,
+    parentZoneIds: [], parentSystemIds: [], fedByAssetIds: fedBy, fedBySystemIds: [], sourceIds: [], props: {},
+  };
 }
 
 const proj = new Proj({
   meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
   zones: [], spaces: [], sources: [], sourceMaps: [],
+  systems: [],
   assets: [
     asset("a.1", "B-1", "mech.boiler"),
     asset("a.2", "HWP-1", "mech.pump", ["a.1"]),

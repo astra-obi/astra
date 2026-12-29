@@ -3,8 +3,38 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { Finding as NovantFinding, TrendData as NovantTrendData } from "@novant/sdk";
-import { chunks, finding, monthSpans, trendFrame } from "../src/novant-dx.ts";
+import type { Finding as NovantFinding, System as NovantSystem, TrendData as NovantTrendData } from "@novant/sdk";
+import { chunks, finding, monthSpans, system, trendFrame } from "../src/novant-dx.ts";
+
+describe("system", () => {
+  /** A system as /v1/systems has it. */
+  const s: NovantSystem = {
+    id: "sys.6",
+    name: "Hot Water",
+    type: "water",
+    feeds_system_ids: ["sys.1", "sys.2"],
+    feeds_space_ids: ["sp.79"],
+    props: { fluid_loop: "hot_water" },
+    ontology: { brick: "Hot_Water_System" },
+    assets: [
+      { id: "a.34", name: "B-1", type: "mech.boiler", parent_system_ids: ["sys.6"] },
+      { id: "a.35", name: "HWP-1", type: "mech.pump", parent_system_ids: ["sys.6"], fed_by_asset_ids: ["a.34"] },
+    ],
+  };
+
+  test("its fields in Astra's names, its assets by id, and a list left out as empty", () => {
+    assert.deepEqual(system(s), {
+      id: "sys.6",
+      name: "Hot Water",
+      type: "water",
+      assetIds: ["a.34", "a.35"],
+      fedBySystemIds: [],
+      feedsSystemIds: ["sys.1", "sys.2"],
+      feedsSpaceIds: ["sp.79"],
+      props: { fluid_loop: "hot_water" },
+    });
+  });
+});
 
 describe("trendFrame", () => {
   /** Novant's trend data for two hours, as /v1/trends has it. */

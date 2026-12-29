@@ -120,9 +120,9 @@ override render(): HTMLElement {
 
 Fed by mixes air and water: a VAV is fed air by its AHU, and hot water by a
 pump. To see how equipment works together, `Systems` from
-`@astra-obi/shared/systems` works it out from fed by. Each {@link System} has
-a name, its own equipment in `assets`, and the equipment it `serves`. There
-are three sorts:
+`@astra-obi/shared/systems` works it out from fed by. Each
+{@link DerivedSystem} has a name, its own equipment in `assets`, and the
+equipment it `serves`. There are three sorts:
 
 - An air handler, such as an AHU, is a system with what it feeds, such as its
   VAVs. The air handler is also the system's `head`.

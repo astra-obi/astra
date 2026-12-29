@@ -18,12 +18,16 @@ function fakeDx(id: number) {
     },
     zones: async () => [],
     spaces: async () => [],
+    systems: async () => [],
     assets: async () => [],
     sources: async () => [],
     sourceMaps: async () => [],
     typeDefs: async () => {
       if (dx.down) throw new Error("dx down");
-      return { zoneTypes: [], spaceTypes: [], spaceProps: [], assetTypes: [{ id: `t${id}`, name: "" }], assetProps: [] };
+      return {
+        zoneTypes: [], spaceTypes: [], spaceProps: [],
+        systemTypes: [], systemProps: [], assetTypes: [{ id: `t${id}`, name: "" }], assetProps: [],
+      };
     },
   };
   return dx;

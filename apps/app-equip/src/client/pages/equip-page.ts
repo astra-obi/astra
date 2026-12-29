@@ -6,7 +6,7 @@ import { Page } from "@astra-obi/client/page";
 import { html, placeUnder } from "@astra-obi/client/dom";
 import { icon } from "@astra-obi/client/icon";
 import type { TreeItem } from "@astra-obi/client/tree";
-import { type System, Systems } from "@astra-obi/shared/systems";
+import { type DerivedSystem, Systems } from "@astra-obi/shared/systems";
 import { equipIcon, equipKind, type EquipKind } from "../equip-icon.ts";
 import { equipTree } from "../equip-tree.ts";
 import { equipUrl } from "../equip-url.ts";
@@ -130,7 +130,7 @@ export default class EquipPage extends Page {
    * asset, its name, a link to its page, then a chip per kind of
    * equipment in it, and how many pieces it has.
    */
-  #group(system: System): HTMLElement {
+  #group(system: DerivedSystem): HTMLElement {
     const { assets, serves } = system;
     return html`
       <li class="equip-system">

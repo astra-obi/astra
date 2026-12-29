@@ -16,7 +16,10 @@ import {
 
 /** Return asset `id` of type `type`, fed by `fedBy`, with source `s.{id}`. */
 function asset(id: string, name: string, type: string, fedBy: string[] = []): Asset {
-  return { id, name, type, parentZoneIds: [], fedByAssetIds: fedBy, sourceIds: [`s.${id}`], props: {} };
+  return {
+    id, name, type,
+    parentZoneIds: [], parentSystemIds: [], fedByAssetIds: fedBy, fedBySystemIds: [], sourceIds: [`s.${id}`], props: {},
+  };
 }
 
 /** Return map point `id` of type `type`. */
@@ -39,7 +42,7 @@ function proj(): Proj {
   return new Proj({
     meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
-    spaces: [],
+    spaces: [], systems: [],
     assets,
     sources: assets.map((a) => ({
       id: `s.${a.id}`, name: a.name, type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1",
@@ -83,6 +86,7 @@ describe("meters", () => {
   test("meters feeding each other in a loop don't repeat forever", () => {
     const loop = new Proj({
       ...proj().toJSON(),
+      systems: [],
       assets: [asset("a", "A", "elec.meter", ["b"]), asset("b", "B", "elec.meter", ["a"])],
     });
     assert.deepEqual(meterTree(loop), []);

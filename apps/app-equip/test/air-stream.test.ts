@@ -8,7 +8,8 @@ import { isExhaust, isReturn } from "../src/client/air-stream.ts";
 
 /** Return an asset of `type`, with `stream` as its `air_stream`. */
 function asset(type: string, stream?: string): Asset {
-  return { id: "a.1", name: "EF-1", type, parentZoneIds: [], fedByAssetIds: [], sourceIds: [],
+  return { id: "a.1", name: "EF-1", type,
+    parentZoneIds: [], parentSystemIds: [], fedByAssetIds: [], fedBySystemIds: [], sourceIds: [],
     props: stream === undefined ? {} : { air_stream: stream } };
 }
 

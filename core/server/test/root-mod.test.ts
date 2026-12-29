@@ -115,6 +115,7 @@ function fakeDx(proj: { id: number; name: string }, down: boolean, val: number) 
     },
     zones: async () => [],
     spaces: async () => [],
+    systems: async () => [],
     assets: async () => [],
     sources: async () => [],
     sourceMaps: async () => [],
@@ -145,7 +146,10 @@ function fakeDx(proj: { id: number; name: string }, down: boolean, val: number) 
       if (down) {
         throw new Error("dx down");
       }
-      return { zoneTypes: [], spaceTypes: [], spaceProps: [], assetTypes: [], assetProps: [] };
+      return {
+        zoneTypes: [], spaceTypes: [], spaceProps: [],
+        systemTypes: [], systemProps: [], assetTypes: [], assetProps: [],
+      };
     },
   };
   return dx;

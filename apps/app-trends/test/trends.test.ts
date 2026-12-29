@@ -15,7 +15,10 @@ import { type PointNode, pointTree } from "../src/client/point-tree.ts";
 
 /** Return asset `id` of type `type`, fed by `fedBy`, with source `s.{id}`. */
 function asset(id: string, name: string, type: string, fedBy: string[] = []): Asset {
-  return { id, name, type, parentZoneIds: [], fedByAssetIds: fedBy, sourceIds: [`s.${id}`], props: {} };
+  return {
+    id, name, type,
+    parentZoneIds: [], parentSystemIds: [], fedByAssetIds: fedBy, fedBySystemIds: [], sourceIds: [`s.${id}`], props: {},
+  };
 }
 
 /** Return point `id` of kind `kind`, in unit `unit`. */
@@ -37,7 +40,7 @@ function proj(): Proj {
   return new Proj({
     meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
-    spaces: [],
+    spaces: [], systems: [],
     assets,
     sources: assets.map((a) => ({
       id: `s.${a.id}`, name: a.name, type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1",

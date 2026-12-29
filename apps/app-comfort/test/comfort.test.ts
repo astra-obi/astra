@@ -18,14 +18,15 @@ import { homeSpace, spaceIcon, type SpaceNode, spaceTree } from "../src/client/s
 function space(id: string, name: string, parent?: string, fedBy: string[] = []): Space {
   return {
     id, name, type: "room", parentSpaceId: parent, parentZoneIds: [], containsAssetIds: [],
-    fedByAssetIds: fedBy, props: {},
+    fedByAssetIds: fedBy, fedBySystemIds: [], props: {},
   };
 }
 
 /** Return asset `id`, with source `s.{id}` if `points`. */
 function asset(id: string, points = true): Asset {
   return {
-    id, name: id.toUpperCase(), type: "mech.vav", parentZoneIds: [], fedByAssetIds: [],
+    id, name: id.toUpperCase(), type: "mech.vav",
+      parentZoneIds: [], parentSystemIds: [], fedByAssetIds: [], fedBySystemIds: [],
     sourceIds: points ? [`s.${id}`] : [], props: {},
   };
 }
@@ -44,6 +45,7 @@ function roomWith(points: SourceMapPoint[]) {
     meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [space("sp.1", "Floor 1"), space("sp.101", "Room 101", "sp.1", ["v1"])],
+    systems: [],
     assets: [asset("v1")],
     sources: [{ id: "s.v1", name: "v1", type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1" }],
     sourceMaps: [{ id: "sm.1", name: "VAV", points }],
@@ -81,6 +83,7 @@ function proj(): Proj {
       space("sp.202", "Room 202", "sp.2"),
       space("sp.101", "Mechanical", "sp.3"),
     ],
+    systems: [],
     assets: [vav("v1"), vav("v2"), vav("v3")],
     sources: ["v1", "v2", "v3"].map((id) => ({
       id: `s.${id}`, name: id, type: "bacnet", addr: "", enabled: true, bound: true, sourceMapId: "sm.1",

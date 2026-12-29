@@ -6,7 +6,7 @@ import { TILE_CELL, type TileSet } from "@astra-obi/shared/internal/tile";
 import { BlockTileLayout, type TileLayout } from "@astra-obi/shared/internal/tile-layout";
 import type { Asset, Point, PointVal } from "@astra-obi/shared/model";
 import type { Proj } from "@astra-obi/shared/proj";
-import { type System, Systems } from "@astra-obi/shared/systems";
+import { type DerivedSystem, Systems } from "@astra-obi/shared/systems";
 import type { AppContext } from "./app-context.ts";
 import { html, placeUnder } from "./dom.ts";
 import { fetchJson } from "./fetch-json.ts";
@@ -71,7 +71,7 @@ export function schematic(cx: AppContext, asset: Asset, opts: SchematicOpts = {}
  * handler it serves. Each asset named is a link to `opts.href`
  * of it, if given.
  */
-export function systemSchematic(cx: AppContext, system: System, opts: SchematicOpts = {}): HTMLElement {
+export function systemSchematic(cx: AppContext, system: DerivedSystem, opts: SchematicOpts = {}): HTMLElement {
   return live(cx, LAYOUT.layoutSystem(cx.proj(), system), system.name, system.head?.sourceIds ?? [], opts);
 }
 
@@ -199,7 +199,7 @@ export interface SchematicOpts {
    * one, a loop's goes to `href` of what makes its water, and
    * outside air's to `href` of what feeds the air.
    */
-  systemHref?: (system: System) => string;
+  systemHref?: (system: DerivedSystem) => string;
 }
 
 /**

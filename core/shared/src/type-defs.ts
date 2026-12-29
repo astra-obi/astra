@@ -21,6 +21,12 @@ export interface TypeDefs {
   /** Props a space can have. */
   spaceProps: PropDef[];
 
+  /** Types of system, such as "air". */
+  systemTypes: TypeDef[];
+
+  /** Props a system can have, such as "fluid_loop". */
+  systemProps: PropDef[];
+
   /** Types of asset, such as "mech.vav". */
   assetTypes: TypeDef[];
 

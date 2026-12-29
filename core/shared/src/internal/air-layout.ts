@@ -3,7 +3,7 @@
 
 import type { Asset, Point, Space } from "../model.ts";
 import type { Proj } from "../proj.ts";
-import { type System, Systems } from "../systems.ts";
+import { type DerivedSystem, Systems } from "../systems.ts";
 import { byName, feederLinks } from "./feeds.ts";
 import { alarmPoints, isAlarm, pickPoint } from "./pick-point.ts";
 import type { PlacedLink, PlacedTag, PlacedTile, Schematic, SchematicTone } from "./schematic.ts";
@@ -476,7 +476,7 @@ export function handlerLayout(proj: Proj, asset: Asset, points: readonly Point[]
  * handler's supply fan runs. The outdoor temperature is its
  * assets', or else the first handler's that has one.
  */
-export function outsideAirLayout(proj: Proj, system: System): Schematic {
+export function outsideAirLayout(proj: Proj, system: DerivedSystem): Schematic {
   const pointsOf = (a: Asset) => a.sourceIds.flatMap((id) => proj.points(id));
   const first = system.serves[0];
   const chain = first === undefined ? system.assets : Systems.of(proj).outsideAirTo(first);

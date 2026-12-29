@@ -7,13 +7,13 @@
 
 import { Dx, DxRequestError } from "@astra-obi/server/internal/dx";
 import type {
-  Asset, Finding, PointVal, ProjMeta, Props, Source, SourceMap, Space, TrendQuery, Zone,
+  Asset, Finding, PointVal, ProjMeta, Props, Source, SourceMap, Space, System, TrendQuery, Zone,
 } from "@astra-obi/shared/model";
 import { TrendFrame } from "@astra-obi/shared/trend-frame";
 import type { PropDef, TypeDef, TypeDefs } from "@astra-obi/shared/type-defs";
 import {
-  type Finding as NovantFinding, NovantClient, NovantError, type Project, type TrendData as NovantTrendData,
-  type TypedefList,
+  type Finding as NovantFinding, NovantClient, NovantError, type Project, type System as NovantSystem,
+  type TrendData as NovantTrendData, type TypedefList,
 } from "@novant/sdk";
 
 //////////////////////////////////////////////////////////////////////////
@@ -74,8 +74,14 @@ export class NovantDx extends Dx {
       parentZoneIds: s.parent_zone_ids ?? [],
       containsAssetIds: s.contains_asset_ids ?? [],
       fedByAssetIds: s.fed_by_asset_ids ?? [],
+      fedBySystemIds: s.fed_by_system_ids ?? [],
       props: props(s.props),
     }));
+  }
+
+  async systems(): Promise<System[]> {
+    const res = await this.#client.systems();
+    return res.systems.map(system);
   }
 
   async assets(): Promise<Asset[]> {
@@ -86,7 +92,9 @@ export class NovantDx extends Dx {
       type: a.type,
       parentSpaceId: a.parent_space_id,
       parentZoneIds: a.parent_zone_ids ?? [],
+      parentSystemIds: a.parent_system_ids ?? [],
       fedByAssetIds: a.fed_by_asset_ids ?? [],
+      fedBySystemIds: a.fed_by_system_ids ?? [],
       sourceIds: a.source_ids ?? [],
       props: props(a.props),
     }));
@@ -182,15 +190,18 @@ export class NovantDx extends Dx {
   }
 
   async typeDefs(): Promise<TypeDefs> {
-    const [zones, spaces, assets] = await Promise.all([
+    const [zones, spaces, systems, assets] = await Promise.all([
       this.#client.typedefZones(),
       this.#client.typedefSpaces(),
+      this.#client.typedefSystems(),
       this.#client.typedefAssets(),
     ]);
     return {
       zoneTypes:  types(zones),
       spaceTypes: types(spaces),
       spaceProps: propDefs(spaces),
+      systemTypes: types(systems),
+      systemProps: propDefs(systems),
       assetTypes: types(assets),
       assetProps: propDefs(assets),
     };
@@ -216,6 +227,23 @@ function props(raw: Record<string, unknown> | undefined): Props {
     }
   }
   return out;
+}
+
+/**
+ * Return Novant's system `s` as Astra's: its assets by id only,
+ * as `assets()` reads them.
+ */
+export function system(s: NovantSystem): System {
+  return {
+    id: s.id,
+    name: s.name,
+    type: s.type,
+    assetIds: s.assets.map((a) => a.id),
+    fedBySystemIds: s.fed_by_system_ids ?? [],
+    feedsSystemIds: s.feeds_system_ids ?? [],
+    feedsSpaceIds: s.feeds_space_ids ?? [],
+    props: props(s.props),
+  };
 }
 
 /**

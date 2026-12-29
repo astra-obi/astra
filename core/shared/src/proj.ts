@@ -1,7 +1,7 @@
 // Copyright (c) Novant, LLC
 // SPDX-License-Identifier: MIT
 
-import type { Asset, Entity, Point, ProjMeta, Source, SourceMap, Space, Zone } from "./model.ts";
+import type { Asset, Entity, Point, ProjMeta, Source, SourceMap, Space, System, Zone } from "./model.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // Proj
@@ -25,6 +25,7 @@ export class Proj {
     this.meta        = fields.meta;
     this.#zones      = Proj.#toMap(fields.zones);
     this.#spaces     = Proj.#toMap(fields.spaces);
+    this.#systems    = Proj.#toMap(fields.systems);
     this.#assets     = Proj.#toMap(fields.assets);
     this.#sources    = Proj.#toMap(fields.sources);
     this.#sourceMaps = Proj.#toMap(fields.sourceMaps);
@@ -52,7 +53,7 @@ export class Proj {
    * zone. Returns `undefined` if entity id is not found.
    */
   entity(id: string): Entity | undefined {
-    return this.zone(id) ?? this.space(id) ?? this.asset(id) ?? this.source(id);
+    return this.zone(id) ?? this.space(id) ?? this.system(id) ?? this.asset(id) ?? this.source(id);
   }
 
 //////////////////////////////////////////////////////////////////////////
@@ -91,6 +92,25 @@ export class Proj {
   /** Return the number of spaces in this project. */
   spaceSize(): number {
     return this.#spaces.size;
+  }
+
+//////////////////////////////////////////////////////////////////////////
+// Systems
+//////////////////////////////////////////////////////////////////////////
+
+  /** Return system for given `id`, or `undefined` if not found. */
+  system(id: string): System | undefined {
+    return this.#systems.get(id);
+  }
+
+  /** Return a new iterator for systems in this project. */
+  systems(): IteratorObject<System> {
+    return this.#systems.values();
+  }
+
+  /** Return the number of systems in this project. */
+  systemSize(): number {
+    return this.#systems.size;
   }
 
 //////////////////////////////////////////////////////////////////////////
@@ -184,6 +204,7 @@ export class Proj {
       meta: this.meta,
       zones: [...this.#zones.values()],
       spaces: [...this.#spaces.values()],
+      systems: [...this.#systems.values()],
       assets: [...this.#assets.values()],
       sources: [...this.#sources.values()],
       sourceMaps: [...this.#sourceMaps.values()],
@@ -196,6 +217,7 @@ export class Proj {
 
   readonly #zones: Map<string, Zone>;
   readonly #spaces: Map<string, Space>;
+  readonly #systems: Map<string, System>;
   readonly #assets: Map<string, Asset>;
   readonly #sources: Map<string, Source>;
   readonly #sourceMaps: Map<string, SourceMap>;
@@ -222,6 +244,9 @@ interface ProjFields {
 
   /** Its spaces, in Novant's order. */
   spaces: readonly Space[];
+
+  /** Its systems, in Novant's order. */
+  systems: readonly System[];
 
   /** Its assets, in Novant's order. */
   assets: readonly Asset[];

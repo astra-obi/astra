@@ -36,6 +36,7 @@ class FakeDx {
     return [];
   };
   spaces = async () => [];
+  systems = async () => [];
   assets = async () => [];
   sources = async () => [];
   sourceMaps = async () => [];

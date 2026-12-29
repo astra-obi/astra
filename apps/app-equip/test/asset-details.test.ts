@@ -9,9 +9,9 @@ import { assetDetails, sentenceCase } from "../src/client/asset-details.ts";
 
 const proj = new Proj({
   meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
-  zones: [], assets: [], sources: [], sourceMaps: [],
+  zones: [], systems: [], assets: [], sources: [], sourceMaps: [],
   spaces: [{ id: "sp.1", name: "Mechanical Room", type: "room", parentZoneIds: [], containsAssetIds: [],
-    fedByAssetIds: [], props: {} }],
+    fedByAssetIds: [], fedBySystemIds: [], props: {} }],
 });
 
 const defs = [
@@ -22,8 +22,9 @@ const defs = [
 
 /** Return the names and values of the details of an asset with `props`. */
 function details(props: Props, parentSpaceId?: string): string[][] {
-  const asset: Asset = { id: "a.1", name: "AHU-1", type: "mech.ahu", parentSpaceId, parentZoneIds: [],
-    fedByAssetIds: [], sourceIds: [], props };
+  const asset: Asset = { id: "a.1", name: "AHU-1", type: "mech.ahu", parentSpaceId,
+    parentZoneIds: [], parentSystemIds: [],
+    fedByAssetIds: [], fedBySystemIds: [], sourceIds: [], props };
   return assetDetails(proj, defs, asset).map((d) => [d.name, d.val]);
 }
 

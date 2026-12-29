@@ -26,4 +26,4 @@ export interface Entity {
 /**
  * Allowed entity kinds.
  */
-export type EntityList = "zones" | "spaces" | "assets" | "sources";
+export type EntityList = "zones" | "spaces" | "systems" | "assets" | "sources";

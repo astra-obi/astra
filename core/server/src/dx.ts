@@ -6,7 +6,7 @@
 //
 
 import type {
-  Asset, Finding, PointVal, ProjMeta, Source, SourceMap, Space, TrendQuery, Zone,
+  Asset, Finding, PointVal, ProjMeta, Source, SourceMap, Space, System, TrendQuery, Zone,
 } from "@astra-obi/shared/model";
 import type { TrendFrame } from "@astra-obi/shared/trend-frame";
 import type { TypeDefs } from "@astra-obi/shared/type-defs";
@@ -24,6 +24,9 @@ export abstract class Dx {
 
   /** Return the project's spaces. */
   abstract spaces(): Promise<Space[]>;
+
+  /** Return the project's systems. */
+  abstract systems(): Promise<System[]>;
 
   /** Return the project's assets. */
   abstract assets(): Promise<Asset[]>;

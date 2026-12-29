@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { Proj } from "../src/proj.ts";
-import { type System, Systems } from "../src/systems.ts";
+import { type DerivedSystem, Systems } from "../src/systems.ts";
 
 /**
  * An asset of a test project: id, name, type, what feeds it, and
@@ -18,8 +18,10 @@ function proj(specs: Spec[]): Proj {
     meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
     zones: [],
     spaces: [],
-    assets: specs.map(([id, name, type, fedBy = [], props = {}]) => ({ id, name, type, parentZoneIds: [],
-      fedByAssetIds: fedBy, sourceIds: [], props })),
+    systems: [],
+    assets: specs.map(([id, name, type, fedBy = [], props = {}]) => ({ id, name, type,
+      parentZoneIds: [], parentSystemIds: [],
+      fedByAssetIds: fedBy, fedBySystemIds: [], sourceIds: [], props })),
     sources: [],
     sourceMaps: [],
   });
@@ -52,7 +54,7 @@ const STM: Spec[] = [
 ];
 
 /** Return the outside air of `systems`. */
-function outsideAir(systems: Systems): System[] {
+function outsideAir(systems: Systems): DerivedSystem[] {
   return systems.all().filter((s) => s.kind === "air" && s.head === undefined);
 }
 
@@ -149,10 +151,12 @@ describe("Systems", () => {
       meta: { id: 1, name: "Test", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: "F" },
       zones: [],
       spaces: [],
+      systems: [],
       assets: ([["a.1", "EF-1", "mech.fan", [], "relief"], ["a.2", "OAF-1", "mech.fan", [], "outside"],
         ["a.3", "ERW-1", "mech.heat_wheel", ["a.1", "a.2"], undefined],
         ["a.4", "AHU-1", "mech.ahu", ["a.3"], undefined]] as const)
-        .map(([id, name, type, fedBy, stream]) => ({ id, name, type, parentZoneIds: [], fedByAssetIds: [...fedBy],
+        .map(([id, name, type, fedBy, stream]) => ({ id, name, type,
+          parentZoneIds: [], parentSystemIds: [], fedByAssetIds: [...fedBy], fedBySystemIds: [],
           sourceIds: [], props: stream === undefined ? {} : { air_stream: stream } as Record<string, string> })),
       sources: [],
       sourceMaps: [],

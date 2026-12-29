@@ -19,9 +19,10 @@ import { outsideAir, systemGroup } from "./system-group.ts";
  * "Exhaust", then a group for each kind of the rest that has
  * one, such as "Sensors", then what is left in a group "Other".
  * Each item links to `href(id)`: an asset by its id, a plant or
- * outside air by its `System.id`, "plant:a.34" or "air:a.32",
- * and any other group by its own: "air", "exhaust", "sensors",
- * or "other". Each has the icon of its type (equipIcon).
+ * outside air by its `DerivedSystem.id`, "plant:a.34" or
+ * "air:a.32", and any other group by its own: "air", "exhaust",
+ * "sensors", or "other". Each has the icon of its type
+ * (equipIcon).
  *
  * "Air" holds the outside air, then any return air that hangs
  * under nothing, as `isReturn` says, such as a return fan, then

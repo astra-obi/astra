@@ -18,8 +18,21 @@ export interface Asset extends Entity {
   /** Zones this asset belongs to. */
   parentZoneIds: string[];
 
+  /**
+   * Systems this asset belongs to: usually one, or none if it
+   * isn't in a system.
+   */
+  parentSystemIds: string[];
+
   /** Upstream assets that feed this asset, such as an AHU for a VAV. */
   fedByAssetIds: string[];
+
+  /**
+   * Systems that feed this asset as a whole, such as the hot
+   * water for a VAV's reheat. An asset can be fed by a system it
+   * belongs to, as a unit heater is by its hot water.
+   */
+  fedBySystemIds: string[];
 
   /** Sources providing live data to this asset. */
   sourceIds: string[];

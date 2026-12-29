@@ -10,7 +10,7 @@ import { formatProp } from "../src/format-prop.ts";
 function projIn(currency: string): Proj {
   return new Proj({
     meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency, localeTempUnit: "F" },
-    zones: [], spaces: [], assets: [], sources: [], sourceMaps: [],
+    zones: [], spaces: [], systems: [], assets: [], sources: [], sourceMaps: [],
   });
 }
 

@@ -18,12 +18,13 @@ import type { Dx } from "./dx.ts";
  */
 export async function readProj(dx: Dx, meta?: ProjMeta): Promise<Proj> {
   meta ??= await dx.projMeta();
-  const [zones, spaces, assets, sources, sourceMaps] = await Promise.all([
+  const [zones, spaces, systems, assets, sources, sourceMaps] = await Promise.all([
     dx.zones(),
     dx.spaces(),
+    dx.systems(),
     dx.assets(),
     dx.sources(),
     dx.sourceMaps(),
   ]);
-  return new Proj({ meta, zones, spaces, assets, sources, sourceMaps });
+  return new Proj({ meta, zones, spaces, systems, assets, sources, sourceMaps });
 }

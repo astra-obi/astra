@@ -24,6 +24,8 @@ function published(unit: ProjMeta["localeTempUnit"]): Proj {
   return new Proj({
     meta: { id: 1, name: "HQ", version: "1", city: "", tz: "New_York", currency: "USD", localeTempUnit: unit },
     zones: [], spaces: [], assets: [],
+    systems: [{ id: "sys.1", name: "Hot Water", type: "water", assetIds: [], fedBySystemIds: [], feedsSystemIds: [],
+      feedsSpaceIds: [], props: {} }],
     sources: [source("s.1"), source("s.12")],
     sourceMaps: [{ id: "sm.1", name: "AHU", points: [
       point(1, "°C"), point(2, "°F"), point(3, "L/s"), point(4, "°C", { type: "hot_water_diff_temp_sensor" }),
@@ -47,6 +49,10 @@ describe("localeProj", () => {
     const units = (proj: Proj) => proj.points("s.1").map((p) => p.unit);
     assert.deepEqual(units(localeProj(published("F"))), ["°F", "°F", "L/s", "°F"]);
     assert.deepEqual(units(localeProj(published("C"))), ["°C", "°C", "L/s", "°C"]);
+  });
+
+  test("keeps the rest of the project, such as its systems", () => {
+    assert.equal(localeProj(published("F")).system("sys.1")?.name, "Hot Water");
   });
 
   test("leaves the published project as it was", () => {
