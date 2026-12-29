@@ -204,7 +204,7 @@ whole apps to learn from. Each shows some things best:
 
 | Folder         | Shows                                                               |
 | -------------- | ------------------------------------------------------------------- |
-| `app-equip`    | A sidebar tree that follows the URL; live values; an asset's charts |
+| `app-equip`    | A sidebar tree that follows the URL; schematics; live values        |
 | `app-trends`   | A tree with checkboxes to pick points; charts grouped by unit       |
 | `app-energy`   | Meters and their submeters; usage over time; tested plain functions |
 | `app-findings` | Pages for a range of months, and for one item; safe Markdown        |

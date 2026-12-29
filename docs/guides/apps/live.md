@@ -1,12 +1,13 @@
 ---
 title: Live values and charts
-description: Show points' values as they change, and their trends in charts.
+description: Show live values, trends in charts, and drawings of equipment.
 ---
 
 A page shows a point's data in two ways: its value now, kept up to date
 with `cx.watchVals()`, and its values over time, as trends in a `Chart`.
-Both stop on their own when the page leaves the screen, so there is nothing
-to clean up.
+Astra can also draw a piece of equipment for you, as a schematic with live
+values. All of them stop on their own when the page leaves the screen, so
+there is nothing to clean up.
 
 ## Live values
 
@@ -195,6 +196,32 @@ const scores: SeriesSource = {
 A series has an `id`, a `label`, a `unit` if it has one, and its times, in
 `ts`, in epoch milliseconds, with a value for each in `vals`, `null` for
 none.
+
+## Schematics
+
+`schematic()` draws a piece of equipment from its points, and keeps the
+values live. It returns an element to put in the page:
+
+```ts title="src/client/pages/type-page.ts"
+import { schematic } from "@astra-obi/client/schematic";
+
+const drawings = this.#assets.map((a) => schematic(this.cx, a, {
+  href: (feed) => this.cx.pageUrl(feed.type),
+}));
+```
+
+The drawing links to what feeds the equipment. `href` returns the URL for
+each link, here the bin of the feed's type. Without it, the drawing only
+names what feeds it.
+
+Two more functions draw the groups that {@link Systems} finds, which
+{@link guides/apps/projects#how-they-connect} describes. `plantSchematic()`
+draws a water loop, and `outsideAirSchematic()` draws the fans and heat wheels
+that bring in outside air. For a link to one of those groups, give
+`groupHref` too, if your app has a page for it.
+
+A drawing is laid out by general rules from the model, so it shows how the
+equipment works, not exactly how it was built.
 
 ## Next
 

@@ -33,7 +33,7 @@ as needed:
 {
   "host": "127.0.0.1",
   "port": 8080,
-  "apps": ["comfort", "equip", "findings"]
+  "apps": ["comfort", "equip", "energy", "findings", "trends"]
 }
 ```
 

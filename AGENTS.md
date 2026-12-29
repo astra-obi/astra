@@ -8,17 +8,17 @@ names its file, `.ts` and all.
 
 ## Where things are
 
-| Folder         | What                                                                          |
-| -------------- | ----------------------------------------------------------------------------- |
-| `core/astra`   | The command line: `npm run astra start`, `user add`                           |
-| `core/server`  | The HTTP server, and the server side of apps                                  |
-| `core/client`  | The browser UI, and the client side of apps                                   |
-| `core/shared`  | Code both use: the project model, types, trends                               |
-| `dx/dx-novant` | Reads projects and their data from Novant                                     |
-| `apps/`        | The built-in apps, each in `app-{id}/`                                        |
-| `docs/guides/` | The guides, as on the website                                                 |
-| `spec/`        | Design notes; where they differ from the guides, the guides win               |
-| `tools/`       | `astradoc`, which makes the API reference; `icons`, which builds the icon set |
+| Folder         | What                                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| `core/astra`   | The command line: `npm run astra start`, `user add`                                             |
+| `core/server`  | The HTTP server, and the server side of apps                                                    |
+| `core/client`  | The browser UI, and the client side of apps                                                     |
+| `core/shared`  | Code both use: the project model, types, systems, trends                                        |
+| `dx/dx-novant` | Reads projects and their data from Novant                                                       |
+| `apps/`        | The built-in apps, each in `app-{id}/`                                                          |
+| `docs/guides/` | The guides, as on the website                                                                   |
+| `spec/`        | Design notes; where they differ from the guides, the guides win                                 |
+| `tools/`       | `astradoc`, `icons`, and `schematics`, which make the API reference, icons, and schematic tiles |
 
 ## Build an app
 
@@ -30,8 +30,8 @@ shows best.
 - A new app goes in `apps/app-{id}/`, and is turned on by adding its id to
   `apps` in `astra.json`.
 - Import only Astra's public modules, which the guides list. Anything
-  under `@astra-obi/client/internal/` or `@astra-obi/server/internal/` is
-  not for apps.
+  under an `internal/` folder, such as `@astra-obi/client/internal/`, is not
+  for apps.
 - Keep logic worth testing in plain functions, apart from pages, with tests
   in the app's `test/` folder.
 

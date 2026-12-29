@@ -43,6 +43,10 @@ Astra tries the routes in order and shows the first that matches, so put a
 plain segment before a `{name}` it would also match. A URL that matches no
 route shows Astra's Not found page.
 
+Routes ignore a URL's query, the part after `?`, so a page that uses one
+reads it from `location.search`. A link that changes only the query makes a
+new page, as any link does.
+
 ## Pages
 
 A page is a class that extends `Page`. Astra makes a new one for each
@@ -136,8 +140,9 @@ Each page has a context, `this.cx`, for the project it is in:
 | Member                         | What                                                |
 | ------------------------------ | --------------------------------------------------- |
 | `proj()`                       | The project: its zones, spaces, equipment, sources  |
-| `typeDefs()`                   | The types of equipment and points, with their names |
+| `typeDefs()`                   | The types of spaces, zones, and equipment, by name  |
 | `pageUrl(...path)`             | The URL of one of this app's pages                  |
+| `serverUrl(path)`              | The URL of one of this app's server routes          |
 | `fetchJson(path, init?)`       | Call one of this app's server routes                |
 | `watchVals(source, fn, opts?)` | Call `fn` with a source's live values, on each read |
 | `trends(points, opts?)`        | Trends of points, for a chart                       |
@@ -215,8 +220,9 @@ return tree.elem;
 
 Equipment's sidebar is a `Tree` of its equipment, by system, built this
 way. A tree's options can also start some items expanded, and say when
-one is expanded or collapsed, so it can keep them for next time; and an
-item can have an `icon`, or be a `group` that only holds others.
+one is expanded or collapsed, so it can keep them for next time. An item can
+have an `icon`, a `note` at the end of its row, or a checkbox, if it is
+`checkable`, or it can be a `group` that holds others and shows how many.
 
 ## Icons
 
@@ -297,6 +303,7 @@ These are the modules a client side can import:
 | `@astra-obi/shared/model`       | {@link Space}, {@link Zone}, {@link Asset}, {@link Point}, ...         |
 | `@astra-obi/shared/type-defs`   | {@link TypeDefs}, as `cx.typeDefs()` returns                           |
 | `@astra-obi/shared/systems`     | {@link Systems}, {@link Plant}, {@link OutsideAir}                     |
+| `@astra-obi/shared/tz`          | {@link ianaTz}, a project's `tz` as `Intl` expects it                  |
 
 The `@astra-obi/shared` modules work on the server side too. Every type has
 a page in the API reference, with each of its members.

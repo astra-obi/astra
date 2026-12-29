@@ -54,7 +54,8 @@ The home page counts the meters: how many are main meters, and how many are
 submeters. Then come the tiles of the first main meter (see
 {@link guides/use/energy#tiles}), and a chart of every meter's demand today,
 each line named for its meter. Meters whose demand is in different units get
-a chart each, the unit with the most meters first.
+a chart each, the unit with the most meters first. The page has at most 3
+charts, and each shows at most 8 meters.
 
 Last, a table lists every meter, each submeter indented under the meter that
 feeds it:

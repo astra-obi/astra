@@ -19,8 +19,8 @@ nothing in the building.
 
 ## Summary
 
-At the top of each building's or floor's page, four boxes sum up its
-rooms. Click a box for its details.
+At the top of each building's or floor's page, and of the page of every room
+in the project, four boxes sum up the rooms. Click a box for its details.
 
 | Box                 | Shows                                                |
 | ------------------- | ---------------------------------------------------- |
@@ -94,7 +94,8 @@ Each floor's rooms show as tiles, colored like a heatmap: a room in range
 is neutral, and one out of range is tinted warm or cold, deeper the
 further it is from its setpoint: up to 2 °F (1 °C), up to 3 °F (1.5 °C),
 and past that. A tile with no reading has a dashed edge, and a dot marks a
-room whose air is out of range.
+room whose air is out of range. Click a tile for the room's readings, what
+serves it, and a link to its page.
 
 ## Needs attention
 
@@ -113,6 +114,15 @@ empty, come before empty ones; then rooms are ranked by how far out their
 worst issue is, where a degree out of range is as bad as 100 ppm of CO₂
 over, or 5% of humidity. The worst 5 show at first; "Show more" shows the
 rest.
+
+## Room page
+
+Each room's page says whether the room is in range, what serves it, and what
+its points read now. Charts below show the trends of its temperature with its
+setpoints, its humidity, and its CO₂, for those it has. A bar above them picks
+their range: Today, Yesterday, Week, or Month, the last 7 or 30 days. The
+range picked carries over to the next room you open, for the browser tab's
+session.
 
 ## Comfort score
 

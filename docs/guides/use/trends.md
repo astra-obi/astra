@@ -12,10 +12,13 @@ Trends changes nothing in the building.
 
 ## Picking points
 
-The sidebar lists the project's equipment by system, as Equipment does,
-then the rest by type. Open a piece to see its points, from all its
-sources, then the equipment it feeds. Check a point to chart it; uncheck it
-to take it off.
+The sidebar lists the project's equipment by what feeds it: each piece is
+under the first piece in its fed by list. Equipment that nothing feeds, and
+that feeds nothing, comes last, by type. This is simpler than the sidebar in
+{@link guides/use/equip}, so a piece may be in a different place here.
+
+Open a piece to see its points, from all its sources, then the equipment it
+feeds. Check a point to chart it; uncheck it to take it off.
 
 - At most 50 points can be checked at once. Past that, a point won't check
   until you uncheck another.
@@ -47,4 +50,5 @@ When a point you want isn't in the sidebar, the model is usually why:
   no points.
 - **A point isn't under any equipment**: its source has no equipment. Only
   points of a source on a piece of equipment are listed.
-- **A piece is in the wrong system**: see Equipment's missing equipment.
+- **A piece is in the wrong place**: it is under the first piece in its fed by
+  list. To move it, put another first.
