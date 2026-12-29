@@ -584,7 +584,8 @@
   }
 
   /* the open one on a muted background, as well as its
-     chevron up; all are padded alike, so none moves */
+     chevron up, and one under the pointer on a lighter one;
+     all are padded alike, so none moves */
   .asset-more-toggle {
     display: inline-flex;
     align-items: center;
@@ -602,6 +603,10 @@
   .asset-more-toggle:hover,
   .asset-more-toggle[aria-expanded="true"] {
     color: var(--astra-color-fg);
+  }
+
+  .asset-more-toggle:hover {
+    background: color-mix(in srgb, var(--astra-color-hover) 55%, transparent);
   }
 
   .asset-more-toggle[aria-expanded="true"] {
