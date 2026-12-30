@@ -1,5 +1,7 @@
 # Changelog
 
+## Version 0.4.0 (working)
+
 ## Version 0.3.0 (30-Dec-2026)
 * Add schematics to Equipment: live drawings of equipment, of water
   systems such as Hot Water, and of outside air
