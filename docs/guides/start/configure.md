@@ -40,5 +40,5 @@ Defaults to none. Astra comes with these:
 
 ## brand
 
-Your name and artwork, in place of Astra's own; the Brand guide has the
-details. Defaults to none, for Astra's own.
+Your name and artwork, in place of Astra's own: see
+{@link guides/start/brand}. Defaults to none, for Astra's own.

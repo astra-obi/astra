@@ -139,8 +139,8 @@ Each page has a context, `this.cx`, for the project it is in:
 
 | Member                         | What                                                |
 | ------------------------------ | --------------------------------------------------- |
-| `proj()`                       | The project: its zones, spaces, equipment, sources  |
-| `typeDefs()`                   | The types of spaces, zones, and equipment, by name  |
+| `proj()`                       | The project: its spaces, zones, systems, equipment  |
+| `typeDefs()`                   | The types of space, zone, system, and equipment     |
 | `pageUrl(...path)`             | The URL of one of this app's pages                  |
 | `serverUrl(path)`              | The URL of one of this app's server routes          |
 | `fetchJson(path, init?)`       | Call one of this app's server routes                |

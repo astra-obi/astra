@@ -1,14 +1,25 @@
 # Changelog
 
-## Version 0.3.0 (working)
-* Show temperatures in the unit used where the project is, °F or °C,
-  whichever they were published in
+## Version 0.3.0 (30-Dec-2026)
+* Add schematics to Equipment: live drawings of equipment, of water
+  systems such as Hot Water, and of outside air
 * Group equipment by the systems set up in Novant, such as Hot Water, in
   place of ones worked out from what feeds what
 * Group the Trends sidebar the same way
-* Draw heat exchangers and water heaters in schematics
+* Add search to the Trends sidebar, and a menu of the points picked
+* Show temperatures in the unit used where the project is, °F or °C,
+  whichever they were published in
+* Open Comfort on the building, not on a list of every room
 * Add systems to the project model: `proj.systems()`, `systemParts()`, and
-  `systemSchematic()`
+  the systems that feed each space and piece of equipment
+* Add client APIs for apps: `schematic()`, `systemSchematic()`,
+  `formatProp()`, `placeUnder()`, and a `note` on tree items
+* Add shared APIs for apps: `equipTree()`, `equipKind()`, `equipIcon()`,
+  `byName()`, and `ProjMeta.localeTempUnit`
+* Add a guide to users and access
+* **Breaking:** apps can import only the `@astra-obi/shared` modules the
+  guides list: `@astra-obi/shared/model`, say, not `shared/model/asset`
+* **Breaking:** remove the `EntityList` type
 
 ## Version 0.2.0 (22-Dec-2026)
 * Add the Equipment app: equipment by system, with live values and trends

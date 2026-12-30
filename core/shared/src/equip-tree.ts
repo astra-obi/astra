@@ -5,7 +5,8 @@ import { byName } from "./by-name.ts";
 import { equipIcon, equipKind } from "./equip-kind.ts";
 import type { Asset, System } from "./model.ts";
 import type { Proj } from "./proj.ts";
-import { isAway, isOutsideAir, systemParts } from "./systems.ts";
+import { isAway } from "./internal/system-parts.ts";
+import { isOutsideAir, systemParts } from "./systems.ts";
 
 //////////////////////////////////////////////////////////////////////////
 // equipTree
@@ -25,7 +26,7 @@ import { isAway, isOutsideAir, systemParts } from "./systems.ts";
  * system's name. In both, each asset hangs under the first in
  * the system that feeds it, so a VAV is under its AHU; but the
  * assets of a system of water, or of outside air, are one list,
- * in the order of `systemPieces`.
+ * in the order `systemParts` gives.
  *
  * What is in no system hangs under the first of its own kind,
  * also in none, that feeds it, as a submeter does. Those of the
@@ -38,7 +39,7 @@ import { isAway, isOutsideAir, systemParts } from "./systems.ts";
  * "sys.1/a.3". Each item links to `href` of the asset, system,
  * or kind's id, if given, and has the icon of its type. An
  * asset with others under it shows how many, as a group does.
- * What `isListed` says isn't listed isn't in it.
+ * A duct with no points, such as a return main, isn't in it.
  */
 export function equipTree(proj: Proj, href?: (id: string) => string): EquipItem[] {
   const systems = projSystems(proj);
@@ -140,8 +141,8 @@ export function treePath(items: readonly EquipItem[], id: string): EquipItem[] {
 /**
  * Return the systems of `proj` in the order to list them:
  * outside air, then the other systems of air, then exhaust air,
- * then every other, each by name. One with nothing to list, as
- * `systemPieces` says, is left out.
+ * then every other, each by name. One with no equipment, or
+ * only ducts with no points, is left out.
  */
 export function projSystems(proj: Proj): System[] {
   const rank = (s: System) => s.type !== "air" ? 3 : isOutsideAir(s) ? 0 : s.props.air_stream === "exhaust" ? 2 : 1;
@@ -154,8 +155,9 @@ export function projSystems(proj: Proj): System[] {
 //////////////////////////////////////////////////////////////////////////
 
 /**
- * Return the equipment in `system`, in the order `systemParts`
- * gives, but for what `isListed` says isn't listed.
+ * @nodoc Return the equipment in `system`, in the order
+ * `systemParts` gives, but for what `isListed` says isn't
+ * listed.
  */
 export function systemPieces(proj: Proj, system: System): Asset[] {
   return systemParts(proj, system).assets.filter(isListed);
@@ -171,7 +173,7 @@ export function systemIcon(proj: Proj, system: System): string {
 }
 
 //////////////////////////////////////////////////////////////////////////
-// isListed
+// Support
 //////////////////////////////////////////////////////////////////////////
 
 /**
@@ -179,13 +181,9 @@ export function systemIcon(proj: Proj, system: System): string {
  * points, such as a return main, which is in the model only to
  * say where air goes, and is nothing to service.
  */
-export function isListed(asset: Asset): boolean {
+function isListed(asset: Asset): boolean {
   return asset.type !== "mech.duct" || asset.sourceIds.length > 0;
 }
-
-//////////////////////////////////////////////////////////////////////////
-// Support
-//////////////////////////////////////////////////////////////////////////
 
 /**
  * Return the main system of each asset in any of `systems`, by

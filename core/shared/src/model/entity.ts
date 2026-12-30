@@ -18,12 +18,3 @@ export interface Entity {
   /** Type id for this entity. */
   type: string;
 }
-
-//////////////////////////////////////////////////////////////////////////
-// EntityList
-//////////////////////////////////////////////////////////////////////////
-
-/**
- * Allowed entity kinds.
- */
-export type EntityList = "zones" | "spaces" | "systems" | "assets" | "sources";

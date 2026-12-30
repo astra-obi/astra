@@ -82,7 +82,7 @@ The context has the project the request is for, its data, and a log:
 
 | Member                  | What                                             |
 | ----------------------- | ------------------------------------------------ |
-| `proj()`                | The project: its zones, spaces, equipment        |
+| `proj()`                | The project: spaces, zones, systems, equipment   |
 | `vals(sources, types?)` | The current values of sources' points, in a list |
 | `trends(query)`         | Trend data of points, over whole days            |
 | `log`                   | Astra's log                                      |
@@ -151,8 +151,11 @@ less:
 
 Changing the building means commands, overrides, and schedules.
 
+There is no way yet to give a user `edit` or `control`: everyone has `read`,
+and admins have every level. So for now, only admins can call a route that
+needs more than `read`.
+
 Give each route the least it needs: `read` for one that only reads.
-Admins have every level on every app.
 
 A request that is not signed in gets a 401, and one without the access a
 403. A route other than `GET` also refuses a request from another site, so

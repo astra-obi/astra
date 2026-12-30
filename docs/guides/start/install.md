@@ -50,4 +50,5 @@ npm run astra user add
 npm run astra start
 ```
 
-Then open http://127.0.0.1:8080 and sign in.
+Then open http://127.0.0.1:8080 and sign in. To add more users, see
+{@link guides/start/users}.
